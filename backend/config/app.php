@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Days, weeks and months people see (today, streaks, monthly revenue) follow this timezone; storage stays UTC.
+    'local_timezone' => env('APP_LOCAL_TIMEZONE', 'Asia/Kolkata'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

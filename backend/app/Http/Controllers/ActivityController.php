@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -106,8 +107,8 @@ class ActivityController extends Controller
             ->when($f['category'] ?? null, fn ($q, $v) => $q->where('event_category', $v))
             ->when($f['action'] ?? null, fn ($q, $v) => $q->where('event_action', $v))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
-            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', Carbon::parse($v)->startOfDay()))
-            ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', Carbon::parse($v)->endOfDay()))
+            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', LocalTime::startOfDayUtc($v)))
+            ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', LocalTime::endOfDayUtc($v)))
             ->when($f['q'] ?? null, function ($q, $v) {
                 $like = '%'.addcslashes($v, '%_\\').'%';
                 $q->where(fn ($w) => $w->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('page_url', 'like', $like)->orWhere('event_label', 'like', $like));
@@ -158,7 +159,8 @@ class ActivityController extends Controller
     public function summary(Request $request): JsonResponse
     {
         $days = min(90, max(1, $request->integer('days', 7)));
-        $since = now()->subDays($days);
+        // "Today" starts at local midnight; 7 / 30 days count back from now.
+        $since = $days === 1 ? LocalTime::startOfDayUtc() : now()->subDays($days);
         $userId = $request->integer('userId') ?: null;
         // One student only, when chosen in the search box.
         $base = fn () => ActivityLog::query()->where('created_at', '>=', $since)->when($userId, fn ($q, $v) => $q->where('user_id', $v));

@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\AdaptiveEngine\AdaptiveConfig;
 use App\Services\Scoring\SkillScoreService;
 use App\Services\Subscriptions\SubscriptionService;
+use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -31,7 +32,7 @@ class AdminController extends Controller
     /** GET /admin/analytics */
     public function analytics(): JsonResponse
     {
-        $since = now()->subDays(29)->startOfDay();
+        $since = LocalTime::now()->subDays(29)->startOfDay();
         $daily = PerformanceAnalytic::query()->where('dimension', 'platform')->where('date', '>=', $since)->orderBy('date')->get()->keyBy(fn ($r) => $r->date->toDateString());
         $days = collect(range(0, 29))->map(fn ($i) => $since->copy()->addDays($i))->map(fn ($d) => ['date' => $d->toIso8601String(), 'attempts' => (int) ($daily[$d->toDateString()]->attempts ?? 0)]);
 

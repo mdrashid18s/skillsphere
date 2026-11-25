@@ -5,7 +5,8 @@ REM    MySQL (XAMPP)          127.0.0.1:3306
 REM    Laravel API            http://localhost:8010
 REM    Next.js website        http://localhost:3000
 REM    phpMyAdmin             http://localhost:8080
-REM    Scheduler (auto-submit expired tests, token clean-up)
+REM    Queue worker (auto-submit at time up, analytics, emails)
+REM    Scheduler (safety-net auto-submit, clean-ups, backups of tokens/logs)
 REM  Each runs in its own minimised window; close a window to stop that server.
 REM ---------------------------------------------------------------------------
 setlocal
@@ -25,6 +26,9 @@ if errorlevel 1 (
 
 echo  - API (port 8010)
 start "SkillSphere API" /MIN /D "%ROOT%backend" cmd /k "%PHP% artisan serve --host=127.0.0.1 --port=8010"
+
+echo  - Queue worker (emails, auto-submit, analytics)
+start "SkillSphere Queue" /MIN /D "%ROOT%backend" cmd /k "%PHP% artisan queue:work --tries=3 --sleep=2 --timeout=120"
 
 echo  - Scheduler
 start "SkillSphere Scheduler" /MIN /D "%ROOT%backend" cmd /k "%PHP% artisan schedule:work"

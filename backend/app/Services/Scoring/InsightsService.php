@@ -6,6 +6,7 @@ use App\Models\SkillScore;
 use App\Models\Subtopic;
 use App\Models\TestResult;
 use App\Models\User;
+use App\Support\LocalTime;
 use Illuminate\Support\Collection;
 
 /** Read models for the student dashboard and the Skill Score page (GET /dashboard, GET /skill-score). */
@@ -29,7 +30,7 @@ class InsightsService
             'skillScoreDelta' => (int) ($results->last()?->skill_score_delta ?? 0),
             'testsCompleted' => $results->count(),
             'averageAccuracy' => (int) round($results->avg('accuracy') ?? 0),
-            'weeklyGoal' => ['completed' => $results->where('created_at', '>=', now()->subDays(7))->count(), 'target' => 3],
+            'weeklyGoal' => ['completed' => $results->where('created_at', '>=', LocalTime::now()->startOfWeek()->utc())->count(), 'target' => 3],
             'learningProgress' => $totalSubtopics ? (int) round($mastery->count() / $totalSubtopics * 100) : 0,
             'streakDays' => $this->streak($results),
             'recentResults' => [], // filled by controller from GET /attempts to avoid duplication
@@ -107,8 +108,8 @@ class InsightsService
 
     private function streak(Collection $results): int
     {
-        $days = $results->map(fn ($r) => $r->created_at->toDateString())->unique()->flip();
-        $d = now();
+        $days = $results->map(fn ($r) => LocalTime::date($r->created_at))->unique()->flip();
+        $d = LocalTime::now();
         if (! isset($days[$d->toDateString()])) {
             $d = $d->subDay();
         }

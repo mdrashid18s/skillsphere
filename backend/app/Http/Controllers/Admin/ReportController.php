@@ -8,6 +8,7 @@ use App\Models\QuestionReport;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Subscriptions\SubscriptionService;
+use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -23,9 +24,9 @@ class ReportController extends Controller
         $sold = Subscription::query()->whereNotNull('starts_at')->whereIn('status', [Subscription::ACTIVE, Subscription::CANCELLED])
             ->get(['id', 'plan_name', 'class_id', 'entrance_exam_id', 'amount', 'starts_at', 'paid_at']);
 
-        $months = collect(range(11, 0))->map(fn ($i) => now()->startOfMonth()->subMonths($i));
+        $months = collect(range(11, 0))->map(fn ($i) => LocalTime::now()->startOfMonth()->subMonths($i));
         $byMonth = $months->map(function (Carbon $m) use ($sold) {
-            $in = $sold->filter(fn ($s) => $s->starts_at->isSameMonth($m));
+            $in = $sold->filter(fn ($s) => LocalTime::of($s->starts_at)->isSameMonth($m));
 
             return ['month' => $m->format('Y-m'), 'label' => $m->format('M y'), 'amount' => (int) $in->sum('amount'), 'count' => $in->count()];
         })->values();
@@ -42,7 +43,7 @@ class ReportController extends Controller
         return $this->ok([
             'totals' => [
                 'allTime' => (int) $sold->sum('amount'),
-                'thisMonth' => (int) $sold->filter(fn ($s) => $s->starts_at->isSameMonth(now()))->sum('amount'),
+                'thisMonth' => (int) $sold->filter(fn ($s) => LocalTime::of($s->starts_at)->isSameMonth(LocalTime::now()))->sum('amount'),
                 'last30Days' => (int) $sold->filter(fn ($s) => $s->starts_at->gte(now()->subDays(30)))->sum('amount'),
                 'packagesSold' => $sold->count(),
                 'online' => (int) $sold->whereNotNull('paid_at')->sum('amount'),
@@ -62,7 +63,7 @@ class ReportController extends Controller
     /** GET /admin/students/export — every student as a CSV file (opens in Excel). */
     public function exportStudents(SubscriptionService $subscriptions): StreamedResponse
     {
-        $name = 'students-'.now()->format('Y-m-d').'.csv';
+        $name = 'students-'.LocalTime::now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () {
             $out = fopen('php://output', 'w');
@@ -88,12 +89,12 @@ class ReportController extends Controller
                             $u->profile?->target_exam,
                             $u->status ?? 'active',
                             $u->email_verified_at ? 'Yes' : 'No',
-                            $u->created_at?->format('Y-m-d'),
+                            LocalTime::date($u->created_at),
                             $u->attempts_count,
                             $u->results_avg_accuracy !== null ? round((float) $u->results_avg_accuracy, 1) : '',
                             $u->results_max_score ?? '',
                             ($packages[$u->id] ?? collect())->pluck('plan_name')->join(', '),
-                            $u->attempts_max_started_at ? Carbon::parse($u->attempts_max_started_at)->format('Y-m-d') : '',
+                            $u->attempts_max_started_at ? LocalTime::date(Carbon::parse($u->attempts_max_started_at)) : '',
                         ]);
                     }
                 });

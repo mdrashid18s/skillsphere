@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\PerformanceAnalytic;
 use App\Models\TestAttempt;
+use App\Support\LocalTime;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class UpdatePerformanceAnalytics implements ShouldQueue
             return;
         }
         $r = $attempt->result;
-        $date = $attempt->submitted_at->toDateString();
+        $date = LocalTime::date($attempt->submitted_at);
 
         DB::transaction(function () use ($r, $date, $attempt) {
             foreach ([['platform', null], ['subject', $attempt->test->subject_id]] as [$dimension, $id]) {

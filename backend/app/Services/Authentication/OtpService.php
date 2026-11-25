@@ -48,7 +48,8 @@ class OtpService
 
         $this->lastCode = $code;
         try {
-            $user->notify(new EmailOtpNotification($code, $cfg['ttl_minutes'], $purpose));
+            // Sent at once, not queued: a code must arrive even if the queue worker is not running.
+            $user->notifyNow(new EmailOtpNotification($code, $cfg['ttl_minutes'], $purpose));
         } catch (Throwable $e) {
             Log::error('OTP email failed', ['user' => $user->id, 'error' => $e->getMessage()]);
             // While codes are shown on screen the student can still continue; otherwise say so clearly.
