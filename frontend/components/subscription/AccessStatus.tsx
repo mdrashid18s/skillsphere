@@ -1,8 +1,8 @@
 "use client";
 
-import { Crown, GraduationCap, Sparkles, Trophy } from "lucide-react";
+import { Crown } from "lucide-react";
 import type { AccessSummary, PlanCategory } from "@/types/subscription";
-import { cn } from "@/utils/cn";
+import { FreeTestsMeter } from "./FreeTestsMeter";
 
 export const TRACK_LABEL: Record<PlanCategory, string> = { class: "Class tests", entrance: "Entrance tests" };
 
@@ -15,28 +15,9 @@ export function freeTestsNote(s: AccessSummary): string {
 
 /** Free tests (one track, chosen by the first test) plus the student's active and pending plans. */
 export function AccessStatus({ summary }: { summary: AccessSummary }) {
-  const Icon = summary.freeTrack === "entrance" ? Trophy : summary.freeTrack === "class" ? GraduationCap : Sparkles;
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-navy-900 text-accent-300">
-            <Icon className="h-[18px] w-[18px]" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">Free tests{summary.freeTrack ? ` · ${TRACK_LABEL[summary.freeTrack]}` : ""}</p>
-            <p className="font-display text-xl font-bold text-navy-900">
-              {summary.freeRemaining} <span className="text-sm font-medium text-navy-400">of {summary.freeTestLimit} left</span>
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 flex gap-1" aria-hidden>
-          {Array.from({ length: Math.min(summary.freeTestLimit, 10) }, (_, i) => (
-            <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < summary.freeUsed ? "bg-accent-400" : "bg-navy-100")} />
-          ))}
-        </div>
-        <p className="mt-3 text-sm text-navy-500">{freeTestsNote(summary)}</p>
-      </div>
+      <FreeTestsMeter summary={summary} />
 
       <div className="rounded-2xl border border-navy-900 bg-navy-900 p-5 text-white shadow-card">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent-300">

@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Verify your email" };
 export default function VerifyEmailPage() {
   return (
     <AuthShell
+      step={2}
       title="Verify your email"
       subtitle="Enter the 6-digit code we sent you."
       footer={

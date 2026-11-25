@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AuthSession, Profile, SigninPayload, User } from "@/types/auth";
 import * as authApi from "@/services/auth.service";
 import { tokenStore } from "@/services/http";
+import { ApiError } from "@/types/api";
 
 type Status = "loading" | "authenticated" | "guest";
 
@@ -34,11 +35,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!tokenStore.get()) return apply(null);
-    try {
-      apply(await authApi.me());
-    } catch {
-      tokenStore.clear();
-      apply(null);
+    // Only a 401 means the session is over. A slow or unreachable API (timeout, restart, Wi-Fi drop)
+    // must not sign the student out: keep the token and try again.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        apply(await authApi.me());
+        return;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          tokenStore.clear();
+          apply(null);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(10_000, 1500 * (attempt + 1))));
+      }
     }
   }, [apply]);
 

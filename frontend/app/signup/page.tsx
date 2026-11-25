@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Create your account" };
 export default function SignupPage() {
   return (
     <AuthShell
+      step={1}
       title="Create your account"
       subtitle="Name, mobile, email and a password — that’s all. We’ll verify your email with a code."
       footer={
