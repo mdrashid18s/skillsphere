@@ -57,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signin = useCallback(
     async (p: SigninPayload) => {
       const s = await authApi.signin(p);
+      if ("twoFactor" in s) throw new authApi.TwoFactorRequired(s.challenge);
       acceptSession(s, p.remember);
       return s;
     },

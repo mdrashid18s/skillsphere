@@ -30,10 +30,36 @@ export function resendOtp(email: string): Promise<SignupResponse> {
   return http.post<SignupResponse>("/auth/email/resend", { email });
 }
 
+/** Password was right but the account uses 2-step sign-in: send the authenticator code with this challenge. */
+export interface TwoFactorChallenge {
+  twoFactor: true;
+  challenge: string;
+}
+
 /** POST /auth/signin */
-export function signin(payload: SigninPayload): Promise<AuthSession> {
+export function signin(payload: SigninPayload): Promise<AuthSession | TwoFactorChallenge> {
   if (DEMO_MODE) return demoAuth.signin(payload);
-  return http.post<AuthSession>("/auth/signin", payload);
+  return http.post<AuthSession | TwoFactorChallenge>("/auth/signin", payload);
+}
+
+/** POST /auth/2fa/verify → the session. */
+export function verifyTwoFactor(challenge: string, code: string): Promise<AuthSession> {
+  return http.post<AuthSession>("/auth/2fa/verify", { challenge, code });
+}
+
+/** Staff 2-step sign-in set-up (Account page). */
+export const twoFactorApi = {
+  setup: (): Promise<{ secret: string; otpauthUrl: string }> => http.post("/auth/2fa/setup"),
+  confirm: (code: string): Promise<{ enabled: boolean }> => http.post("/auth/2fa/confirm", { code }),
+  disable: (password: string, code: string): Promise<{ enabled: boolean }> => http.post("/auth/2fa/disable", { password, code }),
+};
+
+/** Thrown by AuthContext.signin when the authenticator code is still needed. */
+export class TwoFactorRequired extends Error {
+  constructor(readonly challenge: string) {
+    super("Enter the 6-digit code from your authenticator app.");
+    this.name = "TwoFactorRequired";
+  }
 }
 
 /** GET /auth/me */

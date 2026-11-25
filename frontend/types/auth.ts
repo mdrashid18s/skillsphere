@@ -8,6 +8,8 @@ export interface User {
   mobile: string;
   role: UserRole;
   emailVerifiedAt: string | null;
+  /** Staff: 2-step sign-in (authenticator app) is on. */
+  twoFactorEnabled?: boolean;
   createdAt: string;
 }
 

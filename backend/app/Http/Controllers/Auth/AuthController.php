@@ -23,7 +23,12 @@ class AuthController extends Controller
     /** POST /auth/signin */
     public function signin(SigninRequest $request): JsonResponse
     {
-        ['token' => $token, 'user' => $user] = $this->registration->signin($request->input('email'), $request->input('password'));
+        // Password checked; with 2-step sign-in on, the token comes only after the authenticator code.
+        $user = $this->registration->checkCredentials($request->input('email'), $request->input('password'));
+        if ($user->two_factor_confirmed_at !== null && $user->two_factor_secret !== null) {
+            return $this->ok(['twoFactor' => true, 'challenge' => TwoFactorController::challengeFor($user)]);
+        }
+        ['token' => $token, 'user' => $user] = $this->registration->session($user->load('profile'));
 
         return $this->ok((new SessionResource($user, $token))->resolve($request));
     }

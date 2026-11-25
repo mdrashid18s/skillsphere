@@ -64,6 +64,12 @@ class RegistrationService
 
     public function signin(string $email, string $password): array
     {
+        return $this->session($this->checkCredentials($email, $password)->load('profile'));
+    }
+
+    /** The user, if the email and password are right and the account may sign in; throws otherwise. */
+    public function checkCredentials(string $email, string $password): User
+    {
         $user = User::query()->where('email', strtolower(trim($email)))->first();
         if (! $user || ! Hash::check($password, $user->password)) {
             throw new ApiException(401, 'Incorrect email or password.', 'invalid_credentials');
@@ -75,7 +81,7 @@ class RegistrationService
             throw new ApiException(403, 'This account is suspended. Contact support.', 'account_suspended');
         }
 
-        return $this->session($user->load('profile'));
+        return $user;
     }
 
     /** @return array{token: string, user: User} */

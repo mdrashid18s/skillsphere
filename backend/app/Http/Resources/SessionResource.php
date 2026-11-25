@@ -28,6 +28,7 @@ class SessionResource extends JsonResource
                 'mobile' => $u->mobile,
                 'role' => $u->role,
                 'emailVerifiedAt' => $u->email_verified_at?->toIso8601String(),
+                'twoFactorEnabled' => $u->two_factor_confirmed_at !== null && $u->two_factor_secret !== null,
                 'createdAt' => $u->created_at->toIso8601String(),
             ],
             'profile' => [

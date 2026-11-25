@@ -12,6 +12,7 @@ use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\NoteController;
@@ -44,6 +45,7 @@ Route::prefix('v1')->group(function () {
         Route::post('email/resend', [EmailVerificationController::class, 'resend'])->withoutMiddleware('throttle:auth')->middleware('throttle:otp-resend')->name('auth.email.resend');
         Route::post('password/forgot', [PasswordController::class, 'forgot'])->withoutMiddleware('throttle:auth')->middleware('throttle:otp-resend')->name('auth.password.forgot');
         Route::post('password/reset', [PasswordController::class, 'reset'])->name('auth.password.reset');
+        Route::post('2fa/verify', [TwoFactorController::class, 'verify'])->name('auth.2fa.verify');
     });
 
     // Razorpay → server notification (signed with the webhook secret, no user token).
@@ -56,6 +58,9 @@ Route::prefix('v1')->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/signout', [AuthController::class, 'signout']);
         Route::put('auth/password', [PasswordController::class, 'change'])->middleware('throttle:auth');
+        Route::post('auth/2fa/setup', [TwoFactorController::class, 'setup']);
+        Route::post('auth/2fa/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:auth');
+        Route::post('auth/2fa/disable', [TwoFactorController::class, 'disable'])->middleware('throttle:auth');
 
         Route::middleware('verified.api')->group(function () {
             Route::patch('profile', [ProfileController::class, 'update']);
