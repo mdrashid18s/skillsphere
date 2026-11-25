@@ -602,7 +602,6 @@ export const HI_PHRASES: Record<string, string> = {
   "Have a coupon code? Type it here": "कूपन कोड है? यहाँ लिखें",
   "applied when you choose a package": "पैकेज चुनने पर लगेगा",
   "Coupon not applied": "कूपन नहीं लगा",
-  "Notifications": "सूचनाएँ",
   "Mark all read": "सब पढ़ा हुआ करें",
   "No notifications yet.": "अभी कोई सूचना नहीं।",
   "Coupons": "कूपन",
