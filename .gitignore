@@ -1,0 +1,25 @@
+# Dependencies and builds
+node_modules/
+vendor/
+.next/
+
+# Secrets: every .env except the examples
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Database dumps and backups (kept outside git, see backup.bat)
+*.sql
+*.sql.gz
+/backups/
+
+# Uploaded files (notes PDFs, question images) are backed up by backup.bat, not git
+backend/storage/app/private/
+backend/storage/app/public/questions/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

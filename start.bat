@@ -1,0 +1,43 @@
+@echo off
+REM ---------------------------------------------------------------------------
+REM  SkillSphere: starts everything after a restart (double-click this file).
+REM    MySQL (XAMPP)          127.0.0.1:3306
+REM    Laravel API            http://localhost:8010
+REM    Next.js website        http://localhost:3000
+REM    phpMyAdmin             http://localhost:8080
+REM    Scheduler (auto-submit expired tests, token clean-up)
+REM  Each runs in its own minimised window; close a window to stop that server.
+REM ---------------------------------------------------------------------------
+setlocal
+set ROOT=%~dp0
+set PHP=C:\xampp\php\php.exe -d opcache.enable_cli=0
+
+echo Starting SkillSphere...
+
+tasklist /FI "IMAGENAME eq mysqld.exe" 2>nul | find /I "mysqld.exe" >nul
+if errorlevel 1 (
+  echo  - MySQL
+  start "SkillSphere MySQL" /MIN C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini --standalone
+  timeout /t 4 /nobreak >nul
+) else (
+  echo  - MySQL already running
+)
+
+echo  - API (port 8010)
+start "SkillSphere API" /MIN /D "%ROOT%backend" cmd /k "%PHP% artisan serve --host=127.0.0.1 --port=8010"
+
+echo  - Scheduler
+start "SkillSphere Scheduler" /MIN /D "%ROOT%backend" cmd /k "%PHP% artisan schedule:work"
+
+echo  - Website (port 3000)
+start "SkillSphere Website" /MIN /D "%ROOT%frontend" cmd /k "npm run dev"
+
+echo  - phpMyAdmin (port 8080)
+start "SkillSphere phpMyAdmin" /MIN cmd /k "C:\xampp\php\php.exe -S 127.0.0.1:8080 -t C:\xampp\phpMyAdmin"
+
+echo.
+echo Waiting for the website to come up...
+timeout /t 12 /nobreak >nul
+start "" http://localhost:3000
+echo Done. Website: http://localhost:3000   Database: http://localhost:8080
+endlocal

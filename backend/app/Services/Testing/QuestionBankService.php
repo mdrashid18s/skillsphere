@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Services\Testing;
+
+use App\Models\Category;
+use App\Models\EntranceExam;
+use App\Models\Question;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\Subtopic;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+
+class QuestionBankService
+{
+    /** Create or update a question with its four options in one transaction. */
+    public function save(array $v, ?Question $question = null, ?int $userId = null): Question
+    {
+        return DB::transaction(function () use ($v, $question, $userId) {
+            $isClass = $v['category'] === 'class';
+            $attrs = [
+                'category_id' => Category::idFor($v['category']),
+                'class_id' => $isClass ? $v['classId'] : null,
+                'entrance_exam_id' => $isClass ? null : $v['examId'],
+                'subject_id' => $v['subjectId'],
+                'topic_id' => $v['topicId'],
+                'subtopic_id' => $v['subtopicId'],
+                'difficulty' => $v['difficulty'],
+                'text' => $v['text'],
+                'explanation' => $v['explanation'],
+                'marks' => $v['marks'],
+                'status' => $v['status'],
+            ];
+            $question ??= new Question(['created_by' => $userId]);
+            $question->fill($attrs)->save();
+
+            foreach (['A', 'B', 'C', 'D'] as $label) {
+                $question->options()->updateOrCreate(['label' => $label], ['text' => $v['options'][$label], 'is_correct' => $label === $v['correctOption']]);
+            }
+
+            return $question->load('options');
+        });
+    }
+
+    /**
+     * Import a CSV (columns in apis/admin/questions.md). Names are resolved to ids; rows
+     * that fail are reported, valid rows are saved as drafts.
+     *
+     * @return array{imported: int, failed: int, errors: array<int, string[]>}
+     */
+    public function import(UploadedFile $file, int $userId): array
+    {
+        $fh = fopen($file->getRealPath(), 'r');
+        $header = array_map(fn ($h) => strtolower(trim((string) $h)), fgetcsv($fh) ?: []);
+        $imported = 0;
+        $errors = [];
+        $line = 1;
+
+        while (($row = fgetcsv($fh)) !== false) {
+            $line++;
+            if (count(array_filter($row, fn ($c) => trim((string) $c) !== '')) === 0) {
+                continue;
+            }
+            $r = array_combine($header, array_pad(array_slice($row, 0, count($header)), count($header), ''));
+            $rowErrors = [];
+
+            $isClass = strtolower($r['category'] ?? '') === 'class';
+            $scope = $isClass
+                ? SchoolClass::query()->where('name', $r['scope'] ?? '')->first()
+                : EntranceExam::query()->where('short_name', $r['scope'] ?? '')->orWhere('name', $r['scope'] ?? '')->first();
+            $subject = Subject::query()->where('name', $r['subject'] ?? '')->first();
+            $subtopic = $subject ? Subtopic::query()->where('name', $r['subtopic'] ?? '')
+                ->whereHas('topic', fn ($q) => $q->where('subject_id', $subject->id)->where('name', $r['topic'] ?? ''))->with('topic')->first() : null;
+
+            if (! in_array(strtolower($r['category'] ?? ''), ['class', 'entrance'], true)) {
+                $rowErrors[] = 'category must be class or entrance';
+            }
+            if (! $scope) {
+                $rowErrors[] = 'unknown class/exam "'.($r['scope'] ?? '').'"';
+            }
+            if (! $subject) {
+                $rowErrors[] = 'unknown subject';
+            }
+            if (! $subtopic) {
+                $rowErrors[] = 'unknown topic/subtopic';
+            }
+            if (! in_array(strtolower($r['difficulty'] ?? ''), Question::DIFFICULTIES, true)) {
+                $rowErrors[] = 'invalid difficulty';
+            }
+            if (! in_array(strtoupper($r['correct_option'] ?? ''), ['A', 'B', 'C', 'D'], true)) {
+                $rowErrors[] = 'correct_option must be A–D';
+            }
+            foreach (['question', 'option_a', 'option_b', 'option_c', 'option_d'] as $c) {
+                if (trim($r[$c] ?? '') === '') {
+                    $rowErrors[] = "{$c} is required";
+                }
+            }
+
+            if ($rowErrors) {
+                $errors[$line] = $rowErrors;
+
+                continue;
+            }
+
+            $this->save([
+                'category' => $isClass ? 'class' : 'entrance',
+                'classId' => $isClass ? $scope->id : null,
+                'examId' => $isClass ? null : $scope->id,
+                'subjectId' => $subject->id,
+                'topicId' => $subtopic->topic_id,
+                'subtopicId' => $subtopic->id,
+                'difficulty' => strtolower($r['difficulty']),
+                'text' => trim($r['question']),
+                'options' => ['A' => trim($r['option_a']), 'B' => trim($r['option_b']), 'C' => trim($r['option_c']), 'D' => trim($r['option_d'])],
+                'correctOption' => strtoupper($r['correct_option']),
+                'explanation' => trim($r['explanation'] ?? ''),
+                'marks' => (int) (($r['marks'] ?? '') ?: 4),
+                'status' => 'draft',
+            ], null, $userId);
+            $imported++;
+        }
+        fclose($fh);
+
+        return ['imported' => $imported, 'failed' => count($errors), 'errors' => $errors];
+    }
+
+    /** Admin list representation (includes the answer key — admin only). */
+    public function present(Question $q): array
+    {
+        $q->loadMissing(['options', 'subject', 'topic', 'subtopic', 'schoolClass', 'entranceExam']);
+
+        return [
+            'id' => (string) $q->id,
+            'category' => $q->class_id ? 'class' : 'entrance',
+            'scope' => $q->schoolClass?->name ?? $q->entranceExam?->short_name,
+            'classId' => $q->class_id ? (string) $q->class_id : null,
+            'examId' => $q->entrance_exam_id ? (string) $q->entrance_exam_id : null,
+            'subjectId' => (string) $q->subject_id,
+            'topicId' => (string) $q->topic_id,
+            'subtopicId' => (string) $q->subtopic_id,
+            'subject' => $q->subject->name,
+            'topic' => $q->topic->name,
+            'subtopic' => $q->subtopic->name,
+            'difficulty' => $q->difficulty,
+            'text' => $q->text,
+            'imageUrl' => $q->imageUrl(),
+            'openReports' => (int) ($q->open_reports_count ?? 0),
+            'options' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text])->all(),
+            'correctOption' => $q->correctLabel(),
+            'explanation' => $q->explanation,
+            'marks' => $q->marks,
+            'status' => $q->status,
+            'stats' => ['attempts' => $q->attempts_count, 'correctRate' => $q->attempts_count ? round($q->correct_count / $q->attempts_count, 3) : 0],
+            'updatedAt' => $q->updated_at->toIso8601String(),
+        ];
+    }
+}

@@ -1,0 +1,54 @@
+/** super_admin runs the platform; content_manager edits the catalog and question bank. */
+export type UserRole = "student" | "content_manager" | "super_admin";
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string;
+  role: UserRole;
+  emailVerifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface Profile {
+  userId: string;
+  avatarUrl: string | null;
+  currentClass: number | null;
+  board: string | null;
+  targetExam: string | null;
+  city: string | null;
+  /** YYYY-MM-DD */
+  dateOfBirth?: string | null;
+  testsCompleted: number;
+}
+
+export interface SignupPayload {
+  name: string;
+  mobile: string;
+  email: string;
+  password: string;
+  passwordConfirmation: string;
+  /** Email used on the previous attempt (wrong email corrected) — that unverified account is replaced. */
+  previousEmail?: string;
+}
+
+export interface SigninPayload {
+  email: string;
+  password: string;
+  remember: boolean;
+}
+
+export interface SignupResponse {
+  email: string;
+  /** Seconds until the user may request another OTP. */
+  resendAvailableIn: number;
+  /** Demo mode only – real API never returns the code. */
+  demoOtp?: string;
+}
+
+export interface AuthSession {
+  token: string;
+  user: User;
+  profile: Profile;
+}

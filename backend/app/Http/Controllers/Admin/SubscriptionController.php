@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Plan;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Subscriptions\SubscriptionService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/** Super admin: plans, subscription requests, direct grants and the free-test allowance. */
+class SubscriptionController extends Controller
+{
+    public function __construct(private readonly SubscriptionService $subscriptions) {}
+
+    /** GET /admin/subscriptions?status=pending|active|all */
+    public function index(Request $request): JsonResponse
+    {
+        $status = $request->query('status', 'all');
+
+        $rows = Subscription::query()->with('user:id,name,email,mobile')
+            ->when($status === 'pending', fn ($q) => $q->where('status', Subscription::PENDING))
+            ->withCount('attempts')
+            ->when($status === 'active', fn ($q) => $q->current())
+            ->latest('id')->limit(500)->get()
+            ->map(fn (Subscription $s) => [
+                ...$s->toApi(),
+                'student' => ['id' => (string) $s->user_id, 'name' => $s->user?->name, 'email' => $s->user?->email, 'mobile' => $s->user?->mobile],
+            ]);
+
+        return $this->ok([
+            'subscriptions' => $rows,
+            'stats' => [
+                'pending' => Subscription::query()->where('status', Subscription::PENDING)->count(),
+                'active' => Subscription::query()->current()->distinct()->count('user_id'),
+                'revenue' => (int) Subscription::query()->whereIn('status', [Subscription::ACTIVE, Subscription::CANCELLED])->whereNotNull('approved_by')->sum('amount'),
+            ],
+            'freeTestLimit' => $this->subscriptions->freeTestLimit(),
+        ]);
+    }
+
+    /** POST /admin/subscriptions/{subscription}/approve */
+    public function approve(Request $request, Subscription $subscription): JsonResponse
+    {
+        $note = $request->validate(['note' => ['nullable', 'string', 'max:255']])['note'] ?? null;
+
+        return $this->ok($this->subscriptions->approve($subscription, $request->user(), $note)->toApi());
+    }
+
+    /** POST /admin/subscriptions/{subscription}/reject */
+    public function reject(Request $request, Subscription $subscription): JsonResponse
+    {
+        $note = $request->validate(['note' => ['nullable', 'string', 'max:255']])['note'] ?? null;
+
+        return $this->ok($this->subscriptions->reject($subscription, $note)->toApi());
+    }
+
+    /** POST /admin/subscriptions/{subscription}/cancel */
+    public function cancel(Request $request, Subscription $subscription): JsonResponse
+    {
+        $note = $request->validate(['note' => ['nullable', 'string', 'max:255']])['note'] ?? null;
+
+        return $this->ok($this->subscriptions->cancel($subscription, $note)->toApi());
+    }
+
+    /** POST /admin/students/{student}/subscriptions { planId, days?, note? } */
+    public function grant(Request $request, User $student): JsonResponse
+    {
+        abort_unless($student->role === User::ROLE_STUDENT, 404);
+        $data = $request->validate([
+            'planId' => ['required', 'integer', 'exists:plans,id'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:1825'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+        $this->subscriptions->grant($student, Plan::query()->findOrFail($data['planId']), $request->user(), $data['days'] ?? null, $data['note'] ?? null);
+
+        return $this->ok($this->subscriptions->summary($student), 201);
+    }
+
+    /** GET /admin/plans */
+    public function plans(): JsonResponse
+    {
+        return $this->ok($this->subscriptions->plans(false));
+    }
+
+    /** POST /admin/plans */
+    public function storePlan(Request $request): JsonResponse
+    {
+        Plan::query()->create($this->planAttributes($request));
+
+        return $this->ok($this->subscriptions->plans(false), 201);
+    }
+
+    /** PUT /admin/plans/{plan} */
+    public function updatePlan(Request $request, Plan $plan): JsonResponse
+    {
+        $plan->update($this->planAttributes($request));
+
+        return $this->ok($this->subscriptions->plans(false));
+    }
+
+    /** DELETE /admin/plans/{plan} — past subscriptions keep their plan name snapshot. */
+    public function destroyPlan(Plan $plan): JsonResponse
+    {
+        $plan->delete();
+
+        return $this->ok($this->subscriptions->plans(false));
+    }
+
+    /** PUT /admin/free-tests { limit } */
+    public function updateFreeTests(Request $request): JsonResponse
+    {
+        $limit = $request->validate(['limit' => ['required', 'integer', 'min:0', 'max:1000']])['limit'];
+
+        return $this->ok(['freeTestLimit' => $this->subscriptions->setFreeTestLimit($limit, $request->user()->id)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function planAttributes(Request $request): array
+    {
+        $v = $request->validate([
+            'category' => ['required', 'in:class,entrance'],
+            'classId' => ['required_if:category,class', 'nullable', 'integer', 'exists:classes,id'],
+            'examId' => ['required_if:category,entrance', 'nullable', 'integer', 'exists:entrance_exams,id'],
+            'name' => ['required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'price' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'durationDays' => ['required', 'integer', 'min:1', 'max:1825'],
+            'isActive' => ['sometimes', 'boolean'],
+        ]);
+
+        $isClass = $v['category'] === Plan::CLASS_WISE;
+
+        return [
+            'category' => $v['category'],
+            'class_id' => $isClass ? $v['classId'] : null,
+            'entrance_exam_id' => $isClass ? null : $v['examId'],
+            'name' => trim($v['name']),
+            'description' => $v['description'] ?? null,
+            'price' => $v['price'],
+            'test_count' => $v['testCount'] ?? null,
+            'features' => array_values(array_filter(array_map('trim', $v['features'] ?? []))),
+            'duration_days' => $v['durationDays'] ?? null,
+            'is_active' => $v['isActive'] ?? true,
+        ];
+    }
+}

@@ -1,0 +1,94 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X } from "lucide-react";
+import { cn } from "@/utils/cn";
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: ReactNode;
+  children?: ReactNode;
+  footer?: ReactNode;
+  size?: "sm" | "md" | "lg";
+  /** Prevent closing by backdrop/Escape (e.g. while submitting). */
+  locked?: boolean;
+}
+
+export function Modal({ open, onClose, title, description, children, footer, size = "md", locked }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    lastFocus.current = document.activeElement as HTMLElement;
+    const t = setTimeout(() => panel.current?.querySelector<HTMLElement>("[data-autofocus],button,input,select,textarea")?.focus(), 30);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !locked) onClose();
+      if (e.key === "Tab" && panel.current) {
+        const f = panel.current.querySelectorAll<HTMLElement>("button:not([disabled]),input,select,textarea,a[href],[tabindex]:not([tabindex='-1'])");
+        const first = f[0];
+        const last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      lastFocus.current?.focus?.();
+    };
+  }, [open, locked, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-6">
+          <motion.div className="absolute inset-0 bg-navy-950/40 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !locked && onClose()} />
+          <motion.div
+            ref={panel}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-title"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            className={cn(
+              "relative max-h-[92vh] w-full overflow-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl",
+              size === "sm" && "sm:max-w-md",
+              size === "md" && "sm:max-w-lg",
+              size === "lg" && "sm:max-w-3xl",
+            )}
+          >
+            <div className="flex items-start justify-between gap-4 px-6 pt-6">
+              <div>
+                <h2 id="modal-title" className="font-display text-lg font-semibold text-navy-900">
+                  {title}
+                </h2>
+                {description && <div className="mt-1 text-sm text-navy-500">{description}</div>}
+              </div>
+              {!locked && (
+                <button onClick={onClose} className="rounded-lg p-1.5 text-navy-400 hover:bg-navy-50 hover:text-navy-700" aria-label="Close dialog">
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+            {children && <div className="px-6 py-5">{children}</div>}
+            {footer && <div className="flex flex-col-reverse gap-2 border-t border-navy-100 px-6 py-4 sm:flex-row sm:justify-end">{footer}</div>}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}

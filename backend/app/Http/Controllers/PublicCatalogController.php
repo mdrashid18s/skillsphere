@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\EntranceExam;
+use App\Models\Plan;
+use App\Models\Question;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Services\Subscriptions\SubscriptionService;
+use App\Services\Testing\TestRules;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * Public (no sign-in) catalog for the marketing pages:
+ *   /tests/class, /tests/entrance           → every class / exam with its plan
+ *   /tests/class/{slug}, /tests/entrance/{slug} → subjects → topics → subtopics and the free mock tests
+ * Only active items are shown. Read straight from the database, so edits show immediately.
+ */
+class PublicCatalogController extends Controller
+{
+    public function __construct(private readonly SubscriptionService $subscriptions, private readonly TestRules $rules) {}
+
+    /** GET /public/catalog */
+    public function index(): JsonResponse
+    {
+        return $this->ok((function () {
+            $questions = fn (string $col) => Question::query()->where('status', 'active')->whereNotNull($col)->groupBy($col)->selectRaw("{$col} AS k, COUNT(*) AS n")->pluck('n', 'k');
+            $byClass = $questions('class_id');
+            $byExam = $questions('entrance_exam_id');
+            $plans = Plan::query()->where('is_active', true)->get();
+
+            return [
+                'freeTestLimit' => $this->subscriptions->freeTestLimit(),
+                'rules' => $this->rules->toApi(),
+                'classes' => SchoolClass::query()->where('is_active', true)->withCount(['subjects' => fn ($q) => $q->where('is_active', true)])->orderBy('level')->get()
+                    ->map(fn (SchoolClass $c) => [
+                        'slug' => $c->slug,
+                        'name' => $c->name,
+                        'level' => $c->level,
+                        'stage' => self::stage($c->level),
+                        'subjectCount' => $c->subjects_count,
+                        'questionCount' => (int) ($byClass[$c->id] ?? 0),
+                        'planPrice' => $plans->firstWhere('class_id', $c->id)?->price,
+                        'planTests' => $plans->firstWhere('class_id', $c->id)?->test_count,
+                    ])->values()->all(),
+                'exams' => EntranceExam::query()->where('is_active', true)->withCount(['subjects' => fn ($q) => $q->where('is_active', true)])->orderBy('id')->get()
+                    ->map(fn (EntranceExam $e) => [
+                        'slug' => $e->slug,
+                        'name' => $e->name,
+                        'shortName' => $e->short_name,
+                        'conductedBy' => $e->conducted_by,
+                        'description' => $e->description,
+                        'subjectCount' => $e->subjects_count,
+                        'questionCount' => (int) ($byExam[$e->id] ?? 0),
+                        'planPrice' => $plans->firstWhere('entrance_exam_id', $e->id)?->price,
+                        'planTests' => $plans->firstWhere('entrance_exam_id', $e->id)?->test_count,
+                    ])->values()->all(),
+            ];
+        })());
+    }
+
+    /** GET /public/catalog/{category}/{slug} — category: class | entrance */
+    public function show(string $category, string $slug): JsonResponse
+    {
+        return $this->ok((function () use ($category, $slug) {
+            $isClass = $category === 'class';
+            $owner = $isClass
+                ? SchoolClass::query()->where('slug', $slug)->where('is_active', true)->firstOrFail()
+                : EntranceExam::query()->where('slug', $slug)->where('is_active', true)->firstOrFail();
+
+            $subjects = $owner->subjects()->where('is_active', true)
+                ->with(['topics' => fn ($q) => $q->where('is_active', true), 'topics.subtopics' => fn ($q) => $q->where('is_active', true)])
+                ->get();
+            $counts = Question::query()->where('status', 'active')->whereIn('subject_id', $subjects->pluck('id'))
+                ->groupBy('subtopic_id')->selectRaw('subtopic_id AS k, COUNT(*) AS n')->pluck('n', 'k');
+            $plan = Plan::query()->where('is_active', true)->where($isClass ? 'class_id' : 'entrance_exam_id', $owner->id)->first();
+            $rules = $this->rules->toApi();
+
+            return [
+                'category' => $category,
+                'owner' => [
+                    'id' => (string) $owner->id,
+                    'slug' => $owner->slug,
+                    'name' => $owner->name,
+                    'shortName' => $isClass ? $owner->name : $owner->short_name,
+                    'description' => $isClass ? self::stage($owner->level) : $owner->description,
+                    'conductedBy' => $isClass ? null : $owner->conducted_by,
+                    'level' => $isClass ? $owner->level : null,
+                ],
+                'subjects' => $subjects->map(fn (Subject $s) => [
+                    'id' => (string) $s->id,
+                    'name' => $s->name,
+                    'icon' => $s->icon,
+                    'description' => $s->description,
+                    'questionCount' => $s->topics->flatMap->subtopics->sum(fn ($st) => (int) ($counts[$st->id] ?? 0)),
+                    'topics' => $s->topics->map(fn ($t) => [
+                        'id' => (string) $t->id,
+                        'name' => $t->name,
+                        'subtopics' => $t->subtopics->map(fn ($st) => ['id' => (string) $st->id, 'name' => $st->name, 'questionCount' => (int) ($counts[$st->id] ?? 0)])->values()->all(),
+                    ])->values()->all(),
+                ])->values()->all(),
+                'freeTests' => $this->freeTests($subjects, $counts, $this->subscriptions->freeTestLimit()),
+                'freeTestLimit' => $this->subscriptions->freeTestLimit(),
+                'rules' => $rules,
+                'plan' => $plan ? ['id' => (string) $plan->id, 'name' => $plan->name, 'price' => $plan->price, 'testCount' => $plan->test_count, 'features' => array_values($plan->features ?? []), 'durationDays' => $plan->duration_days] : null,
+            ];
+        })());
+    }
+
+    /**
+     * Suggested free mock tests: subtopics that have questions, taken from the subjects in turn
+     * (Physics, Chemistry, Biology, Physics, …) so the free tests cover the whole syllabus.
+     *
+     * @return list<array<string, string|int>>
+     */
+    private function freeTests($subjects, $counts, int $limit): array
+    {
+        $queues = $subjects->map(fn (Subject $s) => $s->topics->flatMap(fn ($t) => $t->subtopics->filter(fn ($st) => ($counts[$st->id] ?? 0) > 0)->map(fn ($st) => [
+            'subjectId' => (string) $s->id, 'subject' => $s->name, 'icon' => $s->icon,
+            'topicId' => (string) $t->id, 'topic' => $t->name,
+            'subtopicId' => (string) $st->id, 'subtopic' => $st->name,
+        ]))->values()->all())->filter()->values()->all();
+
+        $out = [];
+        for ($round = 0; count($out) < $limit; $round++) {
+            $added = false;
+            foreach ($queues as $q) {
+                if (isset($q[$round]) && count($out) < $limit) {
+                    $out[] = $q[$round];
+                    $added = true;
+                }
+            }
+            if (! $added) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    private static function stage(int $level): string
+    {
+        return $level <= 5 ? 'Primary' : ($level <= 8 ? 'Middle school' : ($level <= 10 ? 'Secondary' : 'Senior secondary'));
+    }
+}

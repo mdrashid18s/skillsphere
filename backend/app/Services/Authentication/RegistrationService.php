@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Services\Authentication;
+
+use App\Exceptions\ApiException;
+use App\Models\Profile;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class RegistrationService
+{
+    public function __construct(private readonly OtpService $otp) {}
+
+    /**
+     * Students sign up directly on the platform.
+     *
+     * @return array{email: string, resendAvailableIn: int, demoOtp?: string}
+     */
+    public function register(array $data): array
+    {
+        $email = strtolower(trim($data['email']));
+
+        $user = DB::transaction(function () use ($data, $email) {
+            // An unverified account with the same email is replaced (user retried sign-up), and so is the
+            // one from a wrong email the student just corrected.
+            $replace = array_filter([$email, $data['previous_email'] ?? null]);
+            User::query()->whereIn('email', $replace)->whereNull('email_verified_at')->where('role', User::ROLE_STUDENT)->delete();
+
+            return User::query()->create([
+                'name' => trim($data['name']),
+                'email' => $email,
+                'mobile' => preg_replace('/\s+/', '', $data['mobile']),
+                'password' => $data['password'],
+                'role' => User::ROLE_STUDENT,
+            ]);
+        });
+
+        $wait = $this->otp->issue($user);
+
+        return array_filter(['email' => $email, 'resendAvailableIn' => $wait, 'demoOtp' => $this->otp->codeForScreen()], fn ($v) => $v !== null);
+    }
+
+    /** Verify OTP, mark email verified, create the profile and issue a Sanctum token. */
+    public function verify(string $email, string $code): array
+    {
+        $user = User::query()->where('email', strtolower(trim($email)))->first();
+        if (! $user) {
+            throw new ApiException(404, 'Account not found.', 'not_found');
+        }
+        if ($user->isVerified()) {
+            throw new ApiException(409, 'This email is already verified. Please sign in.', 'already_verified');
+        }
+
+        $this->otp->verify($user, $code);
+
+        DB::transaction(function () use ($user) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            Profile::query()->firstOrCreate(['user_id' => $user->id]);
+        });
+
+        return $this->session($user->fresh('profile'));
+    }
+
+    public function signin(string $email, string $password): array
+    {
+        $user = User::query()->where('email', strtolower(trim($email)))->first();
+        if (! $user || ! Hash::check($password, $user->password)) {
+            throw new ApiException(401, 'Incorrect email or password.', 'invalid_credentials');
+        }
+        if (! $user->isVerified()) {
+            throw new ApiException(403, 'Please verify your email to continue.', 'email_unverified');
+        }
+        if ($user->status === 'suspended') {
+            throw new ApiException(403, 'This account is suspended. Contact support.', 'account_suspended');
+        }
+
+        return $this->session($user->load('profile'));
+    }
+
+    /** @return array{token: string, user: User} */
+    public function session(User $user): array
+    {
+        $token = $user->createToken('spa', [$user->role])->plainTextToken;
+
+        return ['token' => $token, 'user' => $user];
+    }
+}

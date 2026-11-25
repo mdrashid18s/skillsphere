@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\CatalogItemRequest;
+use App\Http\Requests\Admin\TestRulesRequest;
+use App\Services\Catalog\CatalogManagementService;
+use App\Services\Testing\TestRules;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/** /admin/catalog/* and /admin/test-rules */
+class CatalogController extends Controller
+{
+    public function __construct(private readonly CatalogManagementService $catalog) {}
+
+    /** GET /admin/catalog */
+    public function index(): JsonResponse
+    {
+        return $this->ok($this->catalog->overview());
+    }
+
+    /** POST /admin/catalog/{type} */
+    public function store(CatalogItemRequest $request, string $type): JsonResponse
+    {
+        return $this->ok($this->catalog->save($type, $request->validated()), 201);
+    }
+
+    /** PUT /admin/catalog/{type}/{id} */
+    public function update(CatalogItemRequest $request, string $type, int $id): JsonResponse
+    {
+        return $this->ok($this->catalog->save($type, $request->validated(), $id));
+    }
+
+    /** DELETE /admin/catalog/{type}/{id} */
+    public function destroy(Request $request, string $type, int $id): JsonResponse
+    {
+        return $this->ok($this->catalog->delete($type, $id));
+    }
+
+    /** GET /admin/test-rules */
+    public function testRules(TestRules $rules): JsonResponse
+    {
+        return $this->ok($rules->toApi());
+    }
+
+    /** PUT /admin/test-rules */
+    public function updateTestRules(TestRulesRequest $request, TestRules $rules): JsonResponse
+    {
+        return $this->ok($rules->update($request->validated(), $request->user()->id));
+    }
+}
