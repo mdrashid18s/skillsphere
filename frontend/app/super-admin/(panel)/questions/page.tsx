@@ -174,6 +174,12 @@ export default function AdminQuestionsPage() {
                       <span>
                         {r.scope} · {r.subject} · {r.subtopic}
                       </span>
+                      {r.source && r.source !== "practice" && (
+                        <span className="rounded bg-accent-50 px-1.5 font-semibold uppercase text-accent-700">
+                          {r.source}
+                          {r.year ? ` ${r.year}` : ""}
+                        </span>
+                      )}
                       {r.imageUrl && (
                         <span className="inline-flex items-center gap-0.5 text-navy-600">
                           <ImageIcon className="h-3 w-3" /> image

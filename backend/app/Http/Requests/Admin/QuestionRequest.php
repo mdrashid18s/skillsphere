@@ -31,6 +31,8 @@ class QuestionRequest extends FormRequest
             'explanation' => ['required', 'string', 'max:5000'],
             'marks' => ['required', 'integer', 'between:1,20'],
             'status' => ['required', 'in:draft,active,retired'],
+            'source' => ['nullable', 'in:practice,pyq,ncert,mock'],
+            'year' => ['nullable', 'required_if:source,pyq', 'integer', 'between:1990,2100'],
         ];
     }
 

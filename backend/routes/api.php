@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\CatalogController as AdminCatalogController;
 use App\Http\Controllers\Admin\ContentHealthController;
+use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\NoteController as AdminNoteController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\ReportController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\NoteController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PracticeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicCatalogController;
@@ -108,9 +110,15 @@ Route::prefix('v1')->group(function () {
             Route::post('subscription/requests', [SubscriptionController::class, 'store'])->middleware('throttle:attempt-start');
             Route::post('subscription/checkout', [SubscriptionController::class, 'checkout'])->middleware('throttle:attempt-start');
             Route::post('subscription/checkout/verify', [SubscriptionController::class, 'verify'])->middleware('throttle:attempt-start');
+            Route::post('subscription/coupon', [SubscriptionController::class, 'coupon'])->middleware('throttle:attempt-start');
 
-            // ------------------------------------------------------------ admin (RBAC)
-            Route::prefix('admin')->group(function () {
+            // ------------------------------------------------------------ in-app messages (bell)
+            Route::get('notifications', [NotificationController::class, 'index']);
+            Route::post('notifications/read', [NotificationController::class, 'read']);
+
+            // ------------------------------------------------------------ admin (RBAC); every change is audited
+            Route::prefix('admin')->middleware('audit')->group(function () {
+                Route::get('audit-logs', [ReportController::class, 'auditLogs'])->middleware('permission:audit.view');
                 Route::get('analytics', [AdminController::class, 'analytics'])->middleware('permission:analytics.view');
                 Route::get('students', [AdminController::class, 'students'])->middleware('permission:students.manage');
                 Route::get('students/export', [ReportController::class, 'exportStudents'])->middleware('permission:students.manage');
@@ -143,6 +151,11 @@ Route::prefix('v1')->group(function () {
                     Route::post('subscriptions/{subscription}/approve', [AdminSubscriptionController::class, 'approve']);
                     Route::post('subscriptions/{subscription}/reject', [AdminSubscriptionController::class, 'reject']);
                     Route::post('subscriptions/{subscription}/cancel', [AdminSubscriptionController::class, 'cancel']);
+                    Route::post('subscriptions/{subscription}/refund', [AdminSubscriptionController::class, 'refund']);
+                    Route::get('coupons', [CouponController::class, 'index']);
+                    Route::post('coupons', [CouponController::class, 'store']);
+                    Route::put('coupons/{coupon}', [CouponController::class, 'update']);
+                    Route::delete('coupons/{coupon}', [CouponController::class, 'destroy']);
                     Route::post('students/{student}/subscriptions', [AdminSubscriptionController::class, 'grant']);
                     Route::get('plans', [AdminSubscriptionController::class, 'plans']);
                     Route::post('plans', [AdminSubscriptionController::class, 'storePlan']);

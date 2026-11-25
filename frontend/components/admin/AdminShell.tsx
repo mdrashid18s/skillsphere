@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Footprints, HeartPulse, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
+import { Activity, BarChart3, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarIdentity, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,7 +19,13 @@ type Item = { path: string; label: MessageKey; icon: typeof Users; perm: Permiss
 type Group = { label: MessageKey; items: Item[] };
 
 const NAV: Group[] = [
-  { label: "nav.group.overview", items: [{ path: "", label: "nav.dashboard", icon: BarChart3, perm: "analytics.view", exact: true }] },
+  {
+    label: "nav.group.overview",
+    items: [
+      { path: "", label: "nav.dashboard", icon: BarChart3, perm: "analytics.view", exact: true },
+      { path: "/audit", label: "nav.audit", icon: History, perm: "audit.view" },
+    ],
+  },
   {
     label: "nav.group.students",
     items: [
@@ -28,6 +34,7 @@ const NAV: Group[] = [
       { path: "/activity", label: "nav.activity", icon: Footprints, perm: "students.manage" },
       { path: "/subscriptions", label: "nav.subscriptions", icon: CreditCard, perm: "subscriptions.manage" },
       { path: "/revenue", label: "nav.revenue", icon: IndianRupee, perm: "subscriptions.manage" },
+      { path: "/coupons", label: "nav.coupons", icon: TicketPercent, perm: "subscriptions.manage" },
     ],
   },
   {

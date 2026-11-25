@@ -30,18 +30,22 @@ class PaymentService
     }
 
     /** @return array<string, mixed> */
-    public function checkout(User $user, Plan $plan): array
+    public function checkout(User $user, Plan $plan, ?string $couponCode = null): array
     {
         if (! $this->enabled()) {
             throw new ApiException(503, 'Online payment is not available yet. Send a request and we will activate it after payment.', 'payments_disabled');
         }
 
-        $subscription = $this->subscriptions->request($user, $plan);
+        $subscription = $this->subscriptions->request($user, $plan, $couponCode);
+        // A coupon made it free: already active, nothing to pay.
+        if ($subscription->status === Subscription::ACTIVE) {
+            return ['free' => true, 'subscriptionId' => (string) $subscription->id];
+        }
 
         $response = Http::withBasicAuth(config('services.razorpay.key_id'), config('services.razorpay.key_secret'))
             ->timeout(20)
             ->post('https://api.razorpay.com/v1/orders', [
-                'amount' => $plan->price * 100, // paise
+                'amount' => $subscription->amount * 100, // paise (after any coupon)
                 'currency' => 'INR',
                 'receipt' => 'sub_'.$subscription->id,
                 'notes' => ['subscription_id' => (string) $subscription->id, 'plan' => $plan->name],
@@ -58,7 +62,7 @@ class PaymentService
             'subscriptionId' => (string) $subscription->id,
             'keyId' => config('services.razorpay.key_id'),
             'orderId' => $response->json('id'),
-            'amount' => $plan->price * 100,
+            'amount' => $subscription->amount * 100,
             'currency' => 'INR',
             'name' => config('app.name'),
             'description' => $plan->name.($plan->test_count ? " · {$plan->test_count} tests" : ''),
@@ -91,6 +95,18 @@ class PaymentService
         }
 
         $event = json_decode($payload, true);
+
+        // Refunds made in the Razorpay dashboard close the package here too.
+        if (in_array($event['event'] ?? '', ['refund.processed', 'payment.refunded'], true)) {
+            $refund = $event['payload']['refund']['entity'] ?? null;
+            $paymentId = $refund['payment_id'] ?? ($event['payload']['payment']['entity']['id'] ?? null);
+            $subscription = $paymentId ? Subscription::query()->where('payment_id', $paymentId)->first() : null;
+            if ($subscription) {
+                $this->subscriptions->refund($subscription, isset($refund['amount']) ? intdiv((int) $refund['amount'], 100) : null, $refund['id'] ?? null, 'Refunded in Razorpay');
+            }
+
+            return true;
+        }
         $payment = $event['payload']['payment']['entity'] ?? null;
         if (in_array($event['event'] ?? '', ['order.paid', 'payment.captured'], true) && ! empty($payment['order_id'])) {
             $subscription = Subscription::query()->where('payment_order_id', $payment['order_id'])->first();

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\QuestionReport;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Notifications\StudentMessage;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
@@ -48,6 +50,8 @@ class ReportController extends Controller
                 'packagesSold' => $sold->count(),
                 'online' => (int) $sold->whereNotNull('paid_at')->sum('amount'),
                 'manual' => (int) $sold->whereNull('paid_at')->sum('amount'),
+                'refunded' => (int) Subscription::query()->whereNotNull('refunded_at')->sum('refund_amount'),
+                'refundCount' => Subscription::query()->whereNotNull('refunded_at')->count(),
                 'pendingCount' => (clone $pending)->count(),
                 'pendingAmount' => (int) (clone $pending)->sum('amount'),
                 'byTrack' => [
@@ -121,12 +125,41 @@ class ReportController extends Controller
     public function updateQuestionReport(Request $request, QuestionReport $report): JsonResponse
     {
         $status = $request->validate(['status' => ['required', 'in:open,resolved,dismissed']])['status'];
+        $wasOpen = $report->status === 'open';
         $report->update([
             'status' => $status,
             'resolved_by' => $status === 'open' ? null : $request->user()->id,
             'resolved_at' => $status === 'open' ? null : now(),
         ]);
+        if ($wasOpen && $status === 'resolved') {
+            $report->user?->notify(new StudentMessage('report', 'Thanks! The question you reported was fixed', 'Our team checked it and corrected the question.'));
+        }
 
         return $this->ok($report->load('user:id,name', 'question')->toApi());
+    }
+
+    /** GET /admin/audit-logs?userId=&entityType=&entityId=&q=&page= — what admins changed. */
+    public function auditLogs(Request $request): JsonResponse
+    {
+        $f = $request->validate([
+            'userId' => ['nullable', 'integer'],
+            'entityType' => ['nullable', 'string', 'max:60'],
+            'entityId' => ['nullable', 'string', 'max:60'],
+            'q' => ['nullable', 'string', 'max:80'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $like = isset($f['q']) ? '%'.addcslashes($f['q'], '%_\\').'%' : null;
+
+        $page = AuditLog::query()
+            ->when($f['userId'] ?? null, fn ($q, $v) => $q->where('user_id', $v))
+            ->when($f['entityType'] ?? null, fn ($q, $v) => $q->where('entity_type', $v))
+            ->when($f['entityId'] ?? null, fn ($q, $v) => $q->where('entity_id', $v))
+            ->when($like, fn ($q) => $q->where(fn ($w) => $w->where('action', 'like', $like)->orWhere('user_name', 'like', $like)->orWhere('path', 'like', $like)))
+            ->orderByDesc('id')->paginate(50);
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (AuditLog $a) => $a->toApi()),
+            'meta' => ['page' => $page->currentPage(), 'perPage' => $page->perPage(), 'total' => $page->total()],
+        ]);
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\AuditAdminChanges;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsurePermission;
 use Illuminate\Auth\AuthenticationException;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => EnsurePermission::class,
             'verified.api' => EnsureEmailIsVerified::class,
+            'audit' => AuditAdminChanges::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -36,7 +36,7 @@ export const subscriptionService = {
   /** Public pricing (no sign-in needed). */
   publicPlans: (): Promise<{ freeTestLimit: number; plans: Plan[] }> => (DEMO_MODE ? Promise.resolve({ freeTestLimit: 5, plans: DEMO_PLANS }) : http.get("/plans")),
   summary: (): Promise<AccessSummary> => (DEMO_MODE ? Promise.resolve(DEMO_SUMMARY) : http.get("/subscription")),
-  request: (planId: string): Promise<AccessSummary> => (DEMO_MODE ? demoOnly() : http.post("/subscription/requests", { planId: Number(planId) })),
+  request: (planId: string, coupon?: string): Promise<AccessSummary> => (DEMO_MODE ? demoOnly() : http.post("/subscription/requests", { planId: Number(planId), coupon: coupon || undefined })),
 };
 
 /** Super admin side (permission subscriptions.manage). */

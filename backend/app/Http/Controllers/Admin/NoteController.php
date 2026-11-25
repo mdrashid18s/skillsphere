@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Note;
 use App\Models\Subject;
 use App\Models\Topic;
+use App\Models\User;
+use App\Notifications\StudentMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -35,8 +37,22 @@ class NoteController extends Controller
     {
         $note = new Note(['created_by' => $request->user()->id]);
         $this->save($request, $note);
+        $this->announce($note);
 
         return $this->ok($note->fresh(['subject', 'topic', 'schoolClass', 'entranceExam'])->toApi(true, withBody: true), 201);
+    }
+
+    /** Tell students who have this class / exam package that new notes are there. */
+    private function announce(Note $note): void
+    {
+        if (! $note->is_active) {
+            return;
+        }
+        $note->loadMissing('schoolClass', 'entranceExam');
+        $owner = $note->ownerName();
+        User::query()
+            ->whereHas('subscriptions', fn ($q) => $q->current()->when($note->class_id, fn ($w) => $w->where('class_id', $note->class_id), fn ($w) => $w->where('entrance_exam_id', $note->entrance_exam_id)))
+            ->chunkById(200, fn ($students) => $students->each(fn (User $s) => $s->notify(new StudentMessage('notes', "New {$owner} notes: {$note->title}", 'Open them on your Notes page.', '/notes'))));
     }
 
     /** POST /admin/notes/{note} (multipart, so a new PDF can be sent) */

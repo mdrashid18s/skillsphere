@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, Clock, Crown, IndianRupee, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminSubscriptionService, inr } from "@/services/subscription.service";
+import { adminGapsService } from "@/services/gaps.service";
 import { catalogService } from "@/services/catalog.service";
 import type { AdminSubscription, Plan, PlanInput, SubscriptionStatus } from "@/types/subscription";
 import { RequirePermission } from "@/components/admin/AdminShell";
@@ -28,6 +29,7 @@ const STATUS_BADGE: Record<SubscriptionStatus, { tone: "warning" | "success" | "
   expired: { tone: "neutral", label: "Expired" },
   rejected: { tone: "danger", label: "Rejected" },
   cancelled: { tone: "neutral", label: "Cancelled" },
+  refunded: { tone: "danger", label: "Refunded" },
 };
 
 export default function SubscriptionsPage() {
@@ -62,6 +64,27 @@ export default function SubscriptionsPage() {
       reload();
     } catch (e) {
       toast.error("Action failed", e instanceof Error ? e.message : undefined);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Record money returned (paid back in Razorpay / UPI): the package closes and leaves revenue. */
+  const refund = async (s: AdminSubscription) => {
+    const ok = await confirm({
+      title: `Refund ${s.student.name}'s ${s.planName} package?`,
+      message: `Record that ${inr(s.amount)} was paid back (do the actual refund in Razorpay or by UPI). The package closes at once and leaves the revenue figures.`,
+      confirmLabel: "Mark refunded",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusy(`refund-${s.id}`);
+    try {
+      await adminGapsService.refund(s.id);
+      toast.success("Refund recorded", `${s.planName} for ${s.student.name} is closed.`);
+      reload();
+    } catch (e) {
+      toast.error("Couldn't record the refund", e instanceof Error ? e.message : undefined);
     } finally {
       setBusy(null);
     }
@@ -159,19 +182,37 @@ export default function SubscriptionsPage() {
                       </div>
                     ),
                   },
-                  { key: "plan", header: "Plan", cell: (r) => `${r.planName} · ${inr(r.amount)}` },
+                  {
+                    key: "plan",
+                    header: "Plan",
+                    cell: (r) => (
+                      <span>
+                        {r.planName} · {inr(r.amount)}
+                        {r.couponCode && <span className="ml-1 text-xs text-accent-700">({r.couponCode})</span>}
+                        {r.refundAmount != null && <span className="block text-xs text-danger-600">Refunded {inr(r.refundAmount)}</span>}
+                      </span>
+                    ),
+                  },
                   { key: "period", header: "Tests left", cell: (r) => (r.status === "pending" || r.status === "rejected" ? "—" : r.testsLeft === null ? "Unlimited" : `${r.testsLeft} of ${r.testCount}`) },
                   { key: "status", header: "Status", cell: (r) => <Badge tone={STATUS_BADGE[r.status].tone}>{STATUS_BADGE[r.status].label}</Badge> },
                   {
                     key: "x",
                     header: "",
                     align: "right",
-                    cell: (r) =>
-                      r.status === "active" ? (
-                        <button className="text-xs font-semibold text-danger-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(r, "cancel")}>
-                          Cancel
-                        </button>
-                      ) : null,
+                    cell: (r) => (
+                      <span className="flex justify-end gap-3">
+                        {(r.status === "active" || r.status === "used_up" || r.status === "expired" || r.status === "cancelled") && r.startsAt && !r.refundedAt && r.amount > 0 && (
+                          <button className="text-xs font-semibold text-navy-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void refund(r)}>
+                            Refund
+                          </button>
+                        )}
+                        {r.status === "active" && (
+                          <button className="text-xs font-semibold text-danger-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(r, "cancel")}>
+                            Cancel
+                          </button>
+                        )}
+                      </span>
+                    ),
                   },
                 ]}
               />

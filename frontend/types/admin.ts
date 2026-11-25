@@ -26,6 +26,9 @@ export interface AdminQuestion {
   explanation: string;
   marks: number;
   status: "active" | "draft" | "retired";
+  /** practice | pyq (previous-year paper) | ncert | mock */
+  source?: QuestionSource;
+  year?: number | null;
   stats: { attempts: number; correctRate: number };
   updatedAt: string;
 }
@@ -135,6 +138,8 @@ export interface QuestionPayload {
   explanation: string;
   marks: number;
   status: "active" | "draft" | "retired";
+  source?: QuestionSource;
+  year?: number | null;
 }
 
 export interface AdminStudent {
@@ -211,6 +216,8 @@ export interface RevenueReport {
     manual: number;
     pendingCount: number;
     pendingAmount: number;
+    refunded?: number;
+    refundCount?: number;
     byTrack: { class: number; entrance: number };
   };
   byMonth: { month: string; label: string; amount: number; count: number }[];
@@ -222,3 +229,5 @@ export interface BulkImportRow {
   data: Partial<AdminQuestionInput>;
   errors: string[];
 }
+
+export type QuestionSource = "practice" | "pyq" | "ncert" | "mock";

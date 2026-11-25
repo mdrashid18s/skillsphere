@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Plan;
+use App\Services\Subscriptions\CouponService;
 use App\Services\Subscriptions\PaymentService;
 use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Http\JsonResponse;
@@ -32,8 +33,8 @@ class SubscriptionController extends Controller
     /** POST /subscription/requests { planId } — manual flow: the super admin approves after payment. */
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate(['planId' => ['required', 'integer', 'exists:plans,id']]);
-        $this->subscriptions->request($request->user(), Plan::query()->findOrFail($data['planId']));
+        $data = $request->validate(['planId' => ['required', 'integer', 'exists:plans,id'], 'coupon' => ['nullable', 'string', 'max:40']]);
+        $this->subscriptions->request($request->user(), Plan::query()->findOrFail($data['planId']), $data['coupon'] ?? null);
 
         return $this->ok($this->state($request), 201);
     }
@@ -41,9 +42,18 @@ class SubscriptionController extends Controller
     /** POST /subscription/checkout { planId } — opens a Razorpay order. */
     public function checkout(Request $request): JsonResponse
     {
-        $data = $request->validate(['planId' => ['required', 'integer', 'exists:plans,id']]);
+        $data = $request->validate(['planId' => ['required', 'integer', 'exists:plans,id'], 'coupon' => ['nullable', 'string', 'max:40']]);
 
-        return $this->ok($this->payments->checkout($request->user(), Plan::query()->findOrFail($data['planId'])), 201);
+        return $this->ok($this->payments->checkout($request->user(), Plan::query()->findOrFail($data['planId']), $data['coupon'] ?? null), 201);
+    }
+
+    /** POST /subscription/coupon { planId, code } — price after the coupon, before buying. */
+    public function coupon(Request $request, CouponService $coupons): JsonResponse
+    {
+        $data = $request->validate(['planId' => ['required', 'integer', 'exists:plans,id'], 'code' => ['required', 'string', 'max:40']]);
+        $q = $coupons->quote($data['code'], Plan::query()->findOrFail($data['planId']), $request->user());
+
+        return $this->ok(['code' => $q['coupon']->code, 'description' => $q['coupon']->description, 'listPrice' => $q['listPrice'], 'discount' => $q['discount'], 'finalPrice' => $q['finalPrice']]);
     }
 
     /** POST /subscription/checkout/verify { orderId, paymentId, signature } — activates the package. */

@@ -65,6 +65,14 @@ class SubscriptionController extends Controller
         return $this->ok($this->subscriptions->cancel($subscription, $note)->toApi());
     }
 
+    /** POST /admin/subscriptions/{subscription}/refund { amount?, note? } — record money returned (paid back by Razorpay / UPI). */
+    public function refund(Request $request, Subscription $subscription): JsonResponse
+    {
+        $v = $request->validate(['amount' => ['nullable', 'integer', 'min:0'], 'note' => ['nullable', 'string', 'max:255']]);
+
+        return $this->ok($this->subscriptions->refund($subscription, $v['amount'] ?? null, null, $v['note'] ?? null)->toApi());
+    }
+
     /** POST /admin/students/{student}/subscriptions { planId, days?, note? } */
     public function grant(Request $request, User $student): JsonResponse
     {
@@ -127,7 +135,8 @@ class SubscriptionController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:255'],
             'price' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'durationDays' => ['required', 'integer', 'min:1', 'max:1825'],
+            // Empty = no expiry (the package lasts until its tests are used).
+            'durationDays' => ['nullable', 'integer', 'min:1', 'max:1825'],
             'isActive' => ['sometimes', 'boolean'],
         ]);
 

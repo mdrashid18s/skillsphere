@@ -21,7 +21,7 @@ export interface Plan {
   isActive: boolean;
 }
 
-export type SubscriptionStatus = "pending" | "active" | "used_up" | "expired" | "rejected" | "cancelled";
+export type SubscriptionStatus = "pending" | "active" | "used_up" | "expired" | "rejected" | "cancelled" | "refunded";
 
 /** Mirrors backend App\Models\Subscription::toApi(). */
 export interface Subscription {
@@ -44,6 +44,12 @@ export interface Subscription {
   note: string | null;
   /** Bought with online payment (Razorpay). */
   paidOnline?: boolean;
+  /** Price before the coupon, and the coupon used. */
+  listPrice?: number | null;
+  couponCode?: string | null;
+  /** Money returned: the package is closed. */
+  refundedAt?: string | null;
+  refundAmount?: number | null;
   paymentId?: string | null;
   paidAt?: string | null;
   createdAt: string;

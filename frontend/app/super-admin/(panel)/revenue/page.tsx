@@ -42,7 +42,7 @@ export default function RevenuePage() {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat dark label="This month" value={inr(data.totals.thisMonth)} note={`Last 30 days: ${inr(data.totals.last30Days)}`} />
-            <Stat label="All time" value={inr(data.totals.allTime)} note={`${data.totals.packagesSold} packages sold`} />
+            <Stat label="All time" value={inr(data.totals.allTime)} note={`${data.totals.packagesSold} packages sold${data.totals.refunded ? ` · ${inr(data.totals.refunded)} refunded` : ""}`} />
             <Stat label="Paid online / manual" value={`${inr(data.totals.online)} / ${inr(data.totals.manual)}`} note="Razorpay vs approved by admin" />
             <Stat label="Pending requests" value={String(data.totals.pendingCount)} note={`Worth ${inr(data.totals.pendingAmount)} once approved`} />
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import type { AdminCatalog, AdminQuestion, QuestionPayload } from "@/types/admin";
+import type { AdminCatalog, AdminQuestion, QuestionPayload, QuestionSource } from "@/types/admin";
 import type { OptionKey } from "@/types/test";
 import { Button } from "@/components/common/Button";
 import { Field } from "@/components/common/Input";
@@ -44,6 +44,8 @@ function initialPayload(q: AdminQuestion | undefined, catalog: AdminCatalog): Qu
       explanation: q.explanation,
       marks: q.marks,
       status: q.status,
+      source: q.source ?? "practice",
+      year: q.year ?? null,
     };
   }
   return {
@@ -60,6 +62,8 @@ function initialPayload(q: AdminQuestion | undefined, catalog: AdminCatalog): Qu
     explanation: "",
     marks: 4,
     status: "draft",
+    source: "practice",
+    year: null,
   };
 }
 
@@ -198,6 +202,15 @@ export function QuestionForm({ initial, catalog, onSubmit, onCancel, saving }: {
           <option value="active">Active (used in tests)</option>
           <option value="retired">Retired</option>
         </Select>
+        <Select id="qf-source" label="Source" value={q.source ?? "practice"} onChange={(v) => setQ((p) => ({ ...p, source: v as QuestionSource, year: v === "practice" ? null : p.year }))}>
+          <option value="practice">Practice question</option>
+          <option value="pyq">Previous year paper (PYQ)</option>
+          <option value="ncert">NCERT</option>
+          <option value="mock">Mock test</option>
+        </Select>
+        {q.source && q.source !== "practice" && (
+          <Field label={q.source === "pyq" ? "Exam year" : "Year (optional)"} type="number" min={1990} max={2100} value={q.year ?? ""} onChange={(e) => set("year", e.target.value ? Number(e.target.value) : null)} error={errors.year} />
+        )}
       </div>
 
       <div className="flex flex-col-reverse gap-2 border-t border-navy-100 pt-4 sm:flex-row sm:justify-end">

@@ -23,11 +23,14 @@ class Subscription extends Model
 
     public const CANCELLED = 'cancelled';
 
-    protected $fillable = ['user_id', 'plan_id', 'class_id', 'entrance_exam_id', 'plan_name', 'amount', 'test_count', 'features', 'duration_days', 'status', 'starts_at', 'ends_at', 'note', 'approved_by'];
+    /** Money returned: the package stopped and is left out of revenue. */
+    public const REFUNDED = 'refunded';
+
+    protected $fillable = ['user_id', 'plan_id', 'class_id', 'entrance_exam_id', 'plan_name', 'amount', 'test_count', 'features', 'duration_days', 'status', 'starts_at', 'ends_at', 'note', 'approved_by', 'coupon_id', 'coupon_code', 'list_price'];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'paid_at' => 'datetime', 'amount' => 'integer', 'test_count' => 'integer', 'features' => 'array', 'duration_days' => 'integer'];
+        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'paid_at' => 'datetime', 'refunded_at' => 'datetime', 'refund_amount' => 'integer', 'list_price' => 'integer', 'amount' => 'integer', 'test_count' => 'integer', 'features' => 'array', 'duration_days' => 'integer'];
     }
 
     public function user(): BelongsTo
@@ -93,6 +96,10 @@ class Subscription extends Model
             'endsAt' => $this->ends_at?->toIso8601String(),
             'note' => $this->note,
             'paidOnline' => $this->paid_at !== null,
+            'listPrice' => $this->list_price,
+            'couponCode' => $this->coupon_code,
+            'refundedAt' => $this->refunded_at?->toIso8601String(),
+            'refundAmount' => $this->refund_amount,
             'paymentId' => $this->payment_id,
             'paidAt' => $this->paid_at?->toIso8601String(),
             'createdAt' => $this->created_at->toIso8601String(),

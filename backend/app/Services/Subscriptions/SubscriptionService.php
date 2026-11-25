@@ -3,11 +3,13 @@
 namespace App\Services\Subscriptions;
 
 use App\Exceptions\ApiException;
+use App\Models\Coupon;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\Test;
 use App\Models\User;
+use App\Notifications\StudentMessage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -149,24 +151,30 @@ class SubscriptionService
             ->orderBy('sort_order')->orderBy('price')->get()->map(fn (Plan $p) => $p->toApi(forStudents: $onlyActive))->all();
     }
 
-    /** A student asks for a plan; the super admin approves it after receiving payment. */
-    public function request(User $user, Plan $plan): Subscription
+    /**
+     * A student asks for a plan; the super admin approves it after receiving payment.
+     * With a coupon the price is reduced; a coupon that makes it free activates the package at once.
+     */
+    public function request(User $user, Plan $plan, ?string $couponCode = null): Subscription
     {
         if (! $plan->is_active) {
             throw new ApiException(422, 'This plan is not available right now.', 'plan_inactive');
         }
+        $quote = filled($couponCode) ? app(CouponService::class)->quote($couponCode, $plan, $user) : null;
 
-        return DB::transaction(function () use ($user, $plan) {
+        $subscription = DB::transaction(function () use ($user, $plan, $quote) {
             // One open request per exam/class: a new request for the same scope replaces the old one.
             Subscription::query()->where('user_id', $user->id)->where('status', Subscription::PENDING)
                 ->where('class_id', $plan->class_id)->where('entrance_exam_id', $plan->entrance_exam_id)
                 ->update(['status' => Subscription::CANCELLED, 'note' => 'Replaced by a newer request']);
 
-            return Subscription::query()->create($this->fromPlan($user, $plan) + ['status' => Subscription::PENDING]);
+            return Subscription::query()->create($this->fromPlan($user, $plan, $quote) + ['status' => Subscription::PENDING]);
         });
+
+        return $quote && $quote['finalPrice'] === 0 ? $this->activate($subscription, null, "Free with coupon {$quote['coupon']->code}") : $subscription;
     }
 
-    /** Approve a pending request. Time is added after any active plan for the same exam/class. */
+    /** Approve a pending request. */
     public function approve(Subscription $subscription, User $admin, ?string $note = null): Subscription
     {
         if ($subscription->status !== Subscription::PENDING) {
@@ -193,6 +201,7 @@ class SubscriptionService
             throw new ApiException(409, 'Only pending requests can be rejected.', 'not_pending');
         }
         $subscription->update(['status' => Subscription::REJECTED, 'note' => $note]);
+        $subscription->user?->notify(new StudentMessage('package', "{$subscription->plan_name} request not approved", $note ?: 'Contact us if you have already paid.', '/subscription'));
 
         return $subscription;
     }
@@ -207,8 +216,37 @@ class SubscriptionService
         return $subscription;
     }
 
-    /** @return array<string, mixed> */
-    private function fromPlan(User $user, Plan $plan): array
+    /**
+     * Money returned to the student: the package stops at once and is left out of revenue.
+     * Safe to call again (from the Razorpay webhook after a manual refund).
+     */
+    public function refund(Subscription $subscription, ?int $amount = null, ?string $refundId = null, ?string $note = null): Subscription
+    {
+        if ($subscription->refunded_at) {
+            return $subscription;
+        }
+        if (! in_array($subscription->status, [Subscription::ACTIVE, Subscription::CANCELLED], true) || ! $subscription->starts_at) {
+            throw new ApiException(409, 'Only a package that was started can be refunded.', 'not_refundable');
+        }
+        $amount = min($subscription->amount, $amount ?? $subscription->amount);
+        $subscription->forceFill([
+            'status' => Subscription::REFUNDED,
+            'ends_at' => now(),
+            'refunded_at' => now(),
+            'refund_amount' => $amount,
+            'refund_id' => $refundId,
+            'note' => $note ?? $subscription->note,
+        ])->save();
+        $subscription->user?->notify(new StudentMessage('package', "{$subscription->plan_name} refunded", "₹{$amount} has been refunded. The package is now closed.", '/subscription'));
+
+        return $subscription;
+    }
+
+    /**
+     * @param  array{coupon: Coupon, listPrice: int, discount: int, finalPrice: int}|null  $quote
+     * @return array<string, mixed>
+     */
+    private function fromPlan(User $user, Plan $plan, ?array $quote = null): array
     {
         return [
             'user_id' => $user->id,
@@ -216,7 +254,10 @@ class SubscriptionService
             'class_id' => $plan->class_id,
             'entrance_exam_id' => $plan->entrance_exam_id,
             'plan_name' => $plan->name,
-            'amount' => $plan->price,
+            'amount' => $quote ? $quote['finalPrice'] : $plan->price,
+            'list_price' => $plan->price,
+            'coupon_id' => $quote ? $quote['coupon']->id : null,
+            'coupon_code' => $quote ? $quote['coupon']->code : null,
             'test_count' => $plan->test_count,
             'features' => $plan->features,
             'duration_days' => $plan->duration_days,
@@ -239,6 +280,12 @@ class SubscriptionService
             'approved_by' => $admin?->id,
             'note' => $note ?? $subscription->note,
         ])->save();
+
+        if ($subscription->coupon_id) {
+            Coupon::query()->whereKey($subscription->coupon_id)->increment('used_count');
+        }
+        $tests = $subscription->test_count ? "{$subscription->test_count} tests" : 'Unlimited tests';
+        $subscription->user?->notify(new StudentMessage('package', "{$subscription->plan_name} package is active", "{$tests} are unlocked. Start a test whenever you are ready.", '/test/start'));
 
         return $subscription;
     }

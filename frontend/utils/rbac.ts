@@ -14,7 +14,8 @@ export type Permission =
   | "questions.import"
   | "adaptive.manage"
   | "skill.configure"
-  | "tests.configure";
+  | "tests.configure"
+  | "audit.view";
 
 const MAP: Record<UserRole, Permission[]> = {
   student: [],
@@ -30,6 +31,7 @@ const MAP: Record<UserRole, Permission[]> = {
     "adaptive.manage",
     "skill.configure",
     "tests.configure",
+    "audit.view",
   ],
 };
 

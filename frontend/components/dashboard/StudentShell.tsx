@@ -11,6 +11,7 @@ import { useSite } from "@/contexts/SiteContext";
 import { usePrefs } from "@/contexts/PreferencesContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { PlanSidebarCard } from "@/components/subscription/PlanSidebarCard";
+import { NotificationBell } from "@/components/common/NotificationBell";
 import { testService } from "@/services/test.service";
 import type { TestAttempt } from "@/types/test";
 import type { MessageKey } from "@/utils/i18n";
@@ -135,7 +136,14 @@ export function StudentShell({ children }: { children: ReactNode }) {
             page={page}
             profileHref={href("/profile")}
             onMenu={() => setDrawer(true)}
-            right={user && <AccountMenu name={user.name} email={user.email} role={t("role.student")} entries={entries} />}
+            right={
+              user && (
+                <>
+                  <NotificationBell />
+                  <AccountMenu name={user.name} email={user.email} role={t("role.student")} entries={entries} />
+                </>
+              )
+            }
           />
         }
       >

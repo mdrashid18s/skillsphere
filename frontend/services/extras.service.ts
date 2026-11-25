@@ -27,7 +27,8 @@ export const passwordService = {
 /* ------------------------------------------------------------------ payment */
 
 export const paymentService = {
-  checkout: (planId: string): Promise<CheckoutOrder> => http.post("/subscription/checkout", { planId: Number(planId) }),
+  /** A coupon that makes the package free returns { free: true } (already active, nothing to pay). */
+  checkout: (planId: string, coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionId: string }> => http.post("/subscription/checkout", { planId: Number(planId), coupon: coupon || undefined }),
   verify: (p: { orderId: string; paymentId: string; signature: string }): Promise<AccessSummary> => http.post("/subscription/checkout/verify", p),
 };
 

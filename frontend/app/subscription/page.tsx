@@ -1,9 +1,9 @@
 "use client";
 
 import { track } from "@/utils/tracker";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BadgeCheck, CreditCard, Send } from "lucide-react";
+import { BadgeCheck, CreditCard, Send, TicketPercent } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService, inr } from "@/services/subscription.service";
 import { useConfirm } from "@/contexts/ConfirmContext";
@@ -14,6 +14,8 @@ import { PlanPicker } from "@/components/subscription/PlanPicker";
 import { CardSkeleton, ErrorState, FullPageLoader } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
 import { paymentService } from "@/services/extras.service";
+import { couponService } from "@/services/gaps.service";
+import type { Plan } from "@/types/subscription";
 import { payWithRazorpay } from "@/utils/razorpay";
 
 const STEPS = [
@@ -34,6 +36,21 @@ function Plans() {
   const { t, locale } = usePrefs();
   const params = useSearchParams();
   const { data, loading, error, reload, setData } = useAsync(() => subscriptionService.summary(), []);
+  const [coupon, setCoupon] = useState("");
+
+  /** With a coupon typed in: check it for this package and return the price after it (null = stop). */
+  const priceWithCoupon = async (p: Plan): Promise<{ price: number; code?: string } | null> => {
+    const code = coupon.trim();
+    if (!code) return { price: p.price };
+    try {
+      const q = await couponService.quote(p.id, code);
+      toast.success(`Coupon ${q.code} applied`, `${inr(q.discount)} off: ${p.name} now ${inr(q.finalPrice)}.`);
+      return { price: q.finalPrice, code: q.code };
+    } catch (e) {
+      toast.error("Coupon not applied", e instanceof Error ? e.message : undefined);
+      return null;
+    }
+  };
 
   return (
     <>
@@ -51,7 +68,18 @@ function Plans() {
           <AccessStatus summary={data} />
           <section>
             <h2 className="mb-1 text-center font-display text-xl font-semibold text-navy-900">Test packages</h2>
-            <p className="mb-6 text-center text-sm text-navy-500">Each package gives a set number of tests plus notes for that exam or class.</p>
+            <p className="mb-4 text-center text-sm text-navy-500">Each package gives a set number of tests plus notes for that exam or class.</p>
+            <div className="mx-auto mb-6 flex max-w-md items-center gap-2 rounded-2xl border border-dashed border-accent-300 bg-accent-50/60 p-2 pl-3">
+              <TicketPercent className="h-4 w-4 shrink-0 text-accent-600" />
+              <input
+                value={coupon}
+                onChange={(e) => setCoupon(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 40))}
+                placeholder="Have a coupon code? Type it here"
+                aria-label="Coupon code"
+                className="min-w-0 flex-1 bg-transparent text-sm font-semibold tracking-wider text-navy-900 outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-navy-400"
+              />
+              {coupon && <span className="shrink-0 text-xs text-navy-500">applied when you choose a package</span>}
+            </div>
             <PlanPicker
               plans={data.plans}
               active={data.active}
@@ -59,9 +87,17 @@ function Plans() {
               highlightId={params.get("plan")}
               actionLabel={data.onlinePayment ? "Buy now" : "Choose plan"}
               onRequest={async (p) => {
+                const offer = await priceWithCoupon(p);
+                if (!offer) return;
                 if (data.onlinePayment) {
                   try {
-                    const paid = await payWithRazorpay(await paymentService.checkout(p.id));
+                    const order = await paymentService.checkout(p.id, offer.code);
+                    if ("free" in order) {
+                      setData(await subscriptionService.summary());
+                      toast.success(`${p.name} package activated`, "Free with your coupon. Your tests are unlocked.");
+                      return;
+                    }
+                    const paid = await payWithRazorpay(order);
                     if (!paid) return;
                     setData(await paymentService.verify(paid));
                     track({ category: "payment", action: "paid", status: "success", label: p.name, data: { planId: p.id, amount: p.price } });
@@ -75,12 +111,12 @@ function Plans() {
                 }
                 const ok = await confirm({
                   title: t("confirm.requestPlan.title", { plan: p.name }),
-                  message: t("confirm.requestPlan.body", { price: inr(p.price), tests: p.testCount ? (locale === "hi" ? `${p.testCount} टेस्ट + नोट्स` : `${p.testCount} tests + notes`) : locale === "hi" ? "असीमित टेस्ट" : "unlimited tests" }),
+                  message: t("confirm.requestPlan.body", { price: offer.code ? `${inr(offer.price)} (coupon ${offer.code})` : inr(p.price), tests: p.testCount ? (locale === "hi" ? `${p.testCount} टेस्ट + नोट्स` : `${p.testCount} tests + notes`) : locale === "hi" ? "असीमित टेस्ट" : "unlimited tests" }),
                   confirmLabel: t("confirm.requestPlan.ok"),
                 });
                 if (!ok) return;
                 try {
-                  setData(await subscriptionService.request(p.id));
+                  setData(await subscriptionService.request(p.id, offer.code));
                   track({ category: "payment", action: "request", status: "success", label: p.name, data: { planId: p.id, amount: p.price } });
                   toast.success(`${p.name} plan requested`, "Tests unlock as soon as the admin approves it.");
                 } catch (e) {
