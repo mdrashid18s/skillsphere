@@ -146,7 +146,7 @@ class SubscriptionService
     public function plans(bool $onlyActive = true): array
     {
         return Plan::query()->with('schoolClass', 'entranceExam')->when($onlyActive, fn ($q) => $q->where('is_active', true))
-            ->orderBy('sort_order')->orderBy('price')->get()->map(fn (Plan $p) => $p->toApi())->all();
+            ->orderBy('sort_order')->orderBy('price')->get()->map(fn (Plan $p) => $p->toApi(forStudents: $onlyActive))->all();
     }
 
     /** A student asks for a plan; the super admin approves it after receiving payment. */

@@ -20,6 +20,10 @@ export interface Profile {
   city: string | null;
   /** YYYY-MM-DD */
   dateOfBirth?: string | null;
+  /** Settings: email the result after each test (default on). */
+  notifyResults?: boolean;
+  /** Settings: Monday progress digest (default off). */
+  notifyWeekly?: boolean;
   testsCompleted: number;
 }
 

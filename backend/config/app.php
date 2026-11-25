@@ -68,6 +68,9 @@ return [
     'timezone' => 'UTC',
 
     // Days, weeks and months people see (today, streaks, monthly revenue) follow this timezone; storage stays UTC.
+    // Links in emails (results, digest) point to the website.
+    'frontend_url' => env('FRONTEND_URL', explode(',', (string) env('FRONTEND_URLS', 'http://localhost:3000'))[0]),
+
     'local_timezone' => env('APP_LOCAL_TIMEZONE', 'Asia/Kolkata'),
 
     /*

@@ -37,6 +37,8 @@ class ProfileUpdateRequest extends FormRequest
             'targetExam' => ['sometimes', 'nullable', 'string', 'max:64'],
             'city' => ['sometimes', 'nullable', 'string', 'max:120', 'regex:/^\pL+([ .-]\pL+)*\.?$/u'],
             // No future dates and nothing in the last 2 years.
+            'notifyResults' => ['sometimes', 'boolean'],
+            'notifyWeekly' => ['sometimes', 'boolean'],
             'dateOfBirth' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:1940-01-01', 'before_or_equal:'.now()->subYears(2)->toDateString()],
         ];
     }

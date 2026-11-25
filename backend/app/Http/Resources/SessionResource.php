@@ -38,6 +38,8 @@ class SessionResource extends JsonResource
                 'targetExam' => $p?->target_exam,
                 'city' => $p?->city,
                 'dateOfBirth' => $p?->date_of_birth?->toDateString(),
+                'notifyResults' => $p?->notify_results ?? true,
+                'notifyWeekly' => $p?->notify_weekly ?? false,
                 'testsCompleted' => $u->results()->count(),
             ],
         ];

@@ -39,8 +39,27 @@ class Plan extends Model
         return $this->hasMany(Subscription::class);
     }
 
-    /** @return array<string, mixed> */
-    public function toApi(): array
+    /**
+     * Features as students see them: a "notes" line is shown only once this class / exam has
+     * at least one active note, so a package never promises notes that are not there yet.
+     *
+     * @return list<string>
+     */
+    public function promisedFeatures(): array
+    {
+        $features = array_values($this->features ?? []);
+        $owners = once(fn () => Note::query()->active()->select('class_id', 'entrance_exam_id')->distinct()->get()
+            ->map(fn (Note $n) => $n->class_id ? 'c'.$n->class_id : 'e'.$n->entrance_exam_id)->flip()->all());
+        $key = $this->class_id ? 'c'.$this->class_id : 'e'.$this->entrance_exam_id;
+
+        return isset($owners[$key]) ? $features : array_values(array_filter($features, fn ($f) => ! preg_match('/\bnotes?\b/i', $f)));
+    }
+
+    /**
+     * @param  bool  $forStudents  true: features as promised to students (see promisedFeatures); false: as saved (admin form)
+     * @return array<string, mixed>
+     */
+    public function toApi(bool $forStudents = true): array
     {
         $this->loadMissing('schoolClass', 'entranceExam');
 
@@ -55,7 +74,7 @@ class Plan extends Model
             'description' => $this->description,
             'price' => $this->price,
             'testCount' => $this->test_count,
-            'features' => array_values($this->features ?? []),
+            'features' => $forStudents ? $this->promisedFeatures() : array_values($this->features ?? []),
             'durationDays' => $this->duration_days,
             'isActive' => $this->is_active,
         ];

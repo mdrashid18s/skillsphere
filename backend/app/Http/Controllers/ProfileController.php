@@ -17,7 +17,7 @@ class ProfileController extends Controller
 
         DB::transaction(function () use ($user, $v) {
             $user->fill(array_intersect_key($v, array_flip(['name', 'mobile'])))->save();
-            $map = ['currentClass' => 'current_class', 'board' => 'board', 'targetExam' => 'target_exam', 'city' => 'city', 'dateOfBirth' => 'date_of_birth'];
+            $map = ['currentClass' => 'current_class', 'board' => 'board', 'targetExam' => 'target_exam', 'city' => 'city', 'dateOfBirth' => 'date_of_birth', 'notifyResults' => 'notify_results', 'notifyWeekly' => 'notify_weekly'];
             $profile = [];
             foreach ($map as $in => $col) {
                 if (array_key_exists($in, $v)) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Footprints, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
+import { Activity, BarChart3, Footprints, HeartPulse, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarIdentity, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { useAuth } from "@/contexts/AuthContext";
@@ -34,6 +34,7 @@ const NAV: Group[] = [
     label: "nav.group.content",
     items: [
       { path: "/catalog", label: "nav.catalog", icon: FolderTree, perm: "catalog.manage" },
+      { path: "/content", label: "nav.content", icon: HeartPulse, perm: "catalog.manage" },
       { path: "/questions", label: "nav.questions", icon: FileQuestion, perm: "questions.manage" },
       { path: "/reports", label: "nav.reports", icon: Flag, perm: "questions.manage" },
       { path: "/notes", label: "nav.notes", icon: BookOpenText, perm: "catalog.manage" },

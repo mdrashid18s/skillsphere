@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\CatalogController as AdminCatalogController;
+use App\Http\Controllers\Admin\ContentHealthController;
 use App\Http\Controllers\Admin\NoteController as AdminNoteController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\ReportController;
@@ -145,6 +146,7 @@ Route::prefix('v1')->group(function () {
                     Route::put('free-tests', [AdminSubscriptionController::class, 'updateFreeTests']);
                 });
                 Route::get('catalog/tree', [AdminController::class, 'catalogTree'])->middleware('permission:catalog.manage');
+                Route::get('content-health', ContentHealthController::class)->middleware('permission:catalog.manage,questions.manage');
 
                 // Catalog management: classes, boards, exams, subjects, topics, subtopics
                 // Read access also for question editors (the question form is filled from it).

@@ -10,6 +10,7 @@ use App\Models\StudentAnswer;
 use App\Models\TestAttempt;
 use App\Models\TestResult;
 use App\Models\User;
+use App\Notifications\TestResultNotification;
 use App\Services\AdaptiveEngine\AdaptiveEngineService;
 use App\Services\AdaptiveEngine\ScopeKey;
 use App\Services\Scoring\ResultCalculator;
@@ -120,12 +121,14 @@ class AttemptService
 
     public function submit(TestAttempt $attempt, bool $auto = false): TestResult
     {
-        $result = DB::transaction(function () use ($attempt, $auto) {
+        $justSubmitted = false;
+        $result = DB::transaction(function () use ($attempt, $auto, &$justSubmitted) {
             /** @var TestAttempt $locked */
             $locked = TestAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isInProgress()) {
                 return $locked->result()->firstOrFail();
             }
+            $justSubmitted = true;
 
             $now = now();
             $pastDeadline = $now->greaterThanOrEqualTo($locked->expires_at);
@@ -138,8 +141,18 @@ class AttemptService
         });
 
         $attempt->refresh();
+        // A repeated submit (retry, auto-submit racing a manual one) returns the same result and does nothing else.
+        if (! $justSubmitted) {
+            return $result;
+        }
         RecalculateDifficultyStats::dispatch(ScopeKey::fromTest($attempt->test))->afterCommit();
         UpdatePerformanceAnalytics::dispatch($attempt->id)->afterCommit();
+
+        // Result email, unless the student turned it off in Settings.
+        $student = $attempt->user()->with('profile')->first();
+        if ($student && $student->role === User::ROLE_STUDENT && ($student->profile?->notify_results ?? true)) {
+            $student->notify(new TestResultNotification($attempt->id));
+        }
 
         return $result;
     }

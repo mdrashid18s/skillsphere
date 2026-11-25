@@ -103,7 +103,7 @@ class PublicCatalogController extends Controller
                 'freeTests' => $this->freeTests($subjects, $counts, $this->subscriptions->freeTestLimit()),
                 'freeTestLimit' => $this->subscriptions->freeTestLimit(),
                 'rules' => $rules,
-                'plan' => $plan ? ['id' => (string) $plan->id, 'name' => $plan->name, 'price' => $plan->price, 'testCount' => $plan->test_count, 'features' => array_values($plan->features ?? []), 'durationDays' => $plan->duration_days] : null,
+                'plan' => $plan ? ['id' => (string) $plan->id, 'name' => $plan->name, 'price' => $plan->price, 'testCount' => $plan->test_count, 'features' => $plan->promisedFeatures(), 'durationDays' => $plan->duration_days] : null,
             ];
         })());
     }

@@ -1,0 +1,196 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, BookOpenText, CheckCircle2, FileQuestion, Upload } from "lucide-react";
+import { useAsync } from "@/hooks/useAsync";
+import { http } from "@/services/http";
+import { RequirePermission } from "@/components/admin/AdminShell";
+import { SearchInput, selectSm } from "@/components/admin/DataTable";
+import { PageHeader } from "@/components/dashboard/StudentShell";
+import { Card, CardHeader } from "@/components/common/Card";
+import { ButtonLink } from "@/components/common/Button";
+import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
+import { cn } from "@/utils/cn";
+
+interface ContentHealth {
+  target: number;
+  summary: { subtopics: number; ready: number; empty: number; questionsNeeded: number };
+  owners: { name: string; category: "class" | "entrance"; questions: number; subtopics: number; readySubtopics: number; questionsNeeded: number; notes: number }[];
+  subtopics: { subtopicId: string; owner: string; category: string; subject: string; topic: string; subtopic: string; easy: number; medium: number; hard: number; total: number; missing: number }[];
+}
+
+/** Red below half the target, amber below the target, green when a full test can come from this subtopic alone. */
+const tone = (n: number, target: number) => (n >= target ? "text-success-700 bg-success-50" : n >= target / 2 ? "text-warning-700 bg-warning-50" : "text-danger-700 bg-danger-50");
+const bar = (n: number, target: number) => (n >= target ? "bg-success-500" : n >= target / 2 ? "bg-warning-500" : "bg-danger-500");
+
+/** Where questions or notes are missing, so the content team knows what to add next. */
+export default function ContentHealthPage() {
+  const { data, loading, error, reload } = useAsync(() => http.get<ContentHealth>("/admin/content-health"), []);
+  const [owner, setOwner] = useState("all");
+  const [q, setQ] = useState("");
+  const [onlyShort, setOnlyShort] = useState(true);
+
+  const rows = useMemo(
+    () =>
+      (data?.subtopics ?? [])
+        .filter((r) => (owner === "all" || r.owner === owner) && (!onlyShort || r.missing > 0) && `${r.subject} ${r.topic} ${r.subtopic}`.toLowerCase().includes(q.trim().toLowerCase()))
+        .sort((a, b) => a.total - b.total),
+    [data, owner, q, onlyShort],
+  );
+
+  return (
+    <RequirePermission perm="catalog.manage">
+      <PageHeader
+        title="Content health"
+        description={data ? `A test has ${data.target} questions. A subtopic is ready when it alone has ${data.target} active questions; until then tests borrow questions from other topics of the subject.` : "Questions and notes per class, exam and subtopic."}
+        action={
+          <ButtonLink href="/super-admin/import" leftIcon={<Upload className="h-4 w-4" />}>
+            Bulk import questions
+          </ButtonLink>
+        }
+      />
+
+      {loading && !data ? (
+        <CardSkeleton lines={6} />
+      ) : error || !data ? (
+        <ErrorState message={error?.message ?? "Couldn't load content health."} onRetry={reload} />
+      ) : (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { l: "Subtopics", v: data.summary.subtopics, i: FileQuestion },
+              { l: "Ready (full test)", v: data.summary.ready, i: CheckCircle2 },
+              { l: "With no questions", v: data.summary.empty, i: AlertTriangle },
+              { l: "Questions still needed", v: data.summary.questionsNeeded, i: Upload },
+            ].map((x) => (
+              <div key={x.l} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">{x.l}</p>
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-navy-900 text-accent-300">
+                    <x.i className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold tabular-nums text-navy-900">{x.v.toLocaleString("en-IN")}</p>
+              </div>
+            ))}
+          </div>
+
+          <Card>
+            <CardHeader title="By class and exam" subtitle="Questions in the bank, subtopics ready for a full test, and notes uploaded" />
+            <div className="overflow-x-auto px-2 pb-2 sm:px-4 sm:pb-4">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-navy-400">
+                    <th className="px-2 py-2">Class / exam</th>
+                    <th className="px-2 py-2">Subtopics ready</th>
+                    <th className="px-2 py-2 text-right">Questions</th>
+                    <th className="px-2 py-2 text-right">Still needed</th>
+                    <th className="px-2 py-2 text-right">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-navy-100">
+                  {data.owners.map((o) => {
+                    const pct = o.subtopics ? Math.round((o.readySubtopics / o.subtopics) * 100) : 0;
+                    return (
+                      <tr key={o.name} className="cursor-pointer hover:bg-surface" onClick={() => setOwner(o.name)}>
+                        <td className="px-2 py-2.5 font-semibold text-navy-900">{o.name}</td>
+                        <td className="px-2 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 w-28 rounded-full bg-navy-100">
+                              <div className={cn("h-full rounded-full", pct === 100 ? "bg-success-500" : pct >= 50 ? "bg-warning-500" : "bg-danger-500")} style={{ width: `${Math.max(pct, 3)}%` }} />
+                            </div>
+                            <span className="tabular-nums text-navy-600">
+                              {o.readySubtopics}/{o.subtopics}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-2 py-2.5 text-right tabular-nums">{o.questions.toLocaleString("en-IN")}</td>
+                        <td className={cn("px-2 py-2.5 text-right font-semibold tabular-nums", o.questionsNeeded ? "text-danger-700" : "text-success-700")}>{o.questionsNeeded ? o.questionsNeeded.toLocaleString("en-IN") : "—"}</td>
+                        <td className="px-2 py-2.5 text-right">
+                          {o.notes ? (
+                            <span className="font-semibold text-success-700">{o.notes}</span>
+                          ) : (
+                            <Link href="/super-admin/notes" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs font-semibold text-danger-700 hover:underline">
+                              <BookOpenText className="h-3.5 w-3.5" /> none, add
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h3 className="font-display text-[15px] font-semibold text-navy-900">Subtopics</h3>
+                <p className="text-sm text-navy-500">Fewest questions first. Add questions to the red ones before the rest.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchInput value={q} onChange={setQ} placeholder="Subject, topic or subtopic" />
+                <select value={owner} onChange={(e) => setOwner(e.target.value)} className={selectSm} aria-label="Class or exam">
+                  <option value="all">All classes & exams</option>
+                  {data.owners.map((o) => (
+                    <option key={o.name}>{o.name}</option>
+                  ))}
+                </select>
+                <label className="flex items-center gap-2 text-sm text-navy-600">
+                  <input type="checkbox" checked={onlyShort} onChange={(e) => setOnlyShort(e.target.checked)} className="h-4 w-4 rounded border-navy-300" /> Only short
+                </label>
+              </div>
+            </div>
+            <div className="max-h-[640px] overflow-auto">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead className="sticky top-0 bg-white">
+                  <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-navy-400">
+                    <th className="px-4 py-2">Subtopic</th>
+                    <th className="px-2 py-2 text-right">Easy</th>
+                    <th className="px-2 py-2 text-right">Medium</th>
+                    <th className="px-2 py-2 text-right">Hard</th>
+                    <th className="px-2 py-2">Total / {data.target}</th>
+                    <th className="px-4 py-2 text-right">Add</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-navy-100">
+                  {rows.map((r) => (
+                    <tr key={r.subtopicId} className="hover:bg-surface/70">
+                      <td className="px-4 py-2.5">
+                        <p className="font-medium text-navy-900">{r.subtopic}</p>
+                        <p className="text-xs text-navy-500">
+                          {r.owner} · {r.subject} · {r.topic}
+                        </p>
+                      </td>
+                      <td className="px-2 py-2.5 text-right tabular-nums text-navy-600">{r.easy}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums text-navy-600">{r.medium}</td>
+                      <td className="px-2 py-2.5 text-right tabular-nums text-navy-600">{r.hard}</td>
+                      <td className="px-2 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 w-24 rounded-full bg-navy-100">
+                            <div className={cn("h-full rounded-full", bar(r.total, data.target))} style={{ width: `${Math.min(100, Math.max(3, (r.total / data.target) * 100))}%` }} />
+                          </div>
+                          <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums", tone(r.total, data.target))}>{r.total}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-danger-700">{r.missing ? `+${r.missing}` : <span className="text-success-700">Ready</span>}</td>
+                    </tr>
+                  ))}
+                  {!rows.length && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-navy-500">
+                        Nothing here. Every subtopic in this view has enough questions.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+    </RequirePermission>
+  );
+}

@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/contexts/ToastContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { readJSON, writeJSON } from "@/utils/storage";
 import { DEMO_MODE } from "@/utils/config";
 import { resetDb } from "@/services/demo/db";
@@ -37,32 +38,47 @@ function Toggle({ checked, onChange, label, description }: { checked: boolean; o
   );
 }
 
-/** Notification preferences are stored per device until the preferences endpoint exists. */
+/** Email preferences are saved on the account (profile), so they apply on every device. */
 export default function SettingsPage() {
   const { href } = useSite();
   const toast = useToast();
+  const { profile, user, updateProfile } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  useEffect(() => setPrefs(readJSON("ss_prefs", DEFAULTS)), []);
+  useEffect(() => {
+    if (DEMO_MODE) setPrefs(readJSON("ss_prefs", DEFAULTS));
+    else if (profile) setPrefs({ emailResults: profile.notifyResults ?? true, weeklyDigest: profile.notifyWeekly ?? false });
+  }, [profile]);
 
-  const update = (patch: Partial<Prefs>) => {
+  const update = async (patch: Partial<Prefs>) => {
+    const before = prefs;
     const next = { ...prefs, ...patch };
     setPrefs(next);
-    writeJSON("ss_prefs", next);
-    toast.success("Preference updated", "Saved on this device.");
+    if (DEMO_MODE) {
+      writeJSON("ss_prefs", next);
+      toast.success("Preference updated", "Saved on this device.");
+      return;
+    }
+    try {
+      await updateProfile({ notifyResults: next.emailResults, notifyWeekly: next.weeklyDigest });
+      toast.success("Preference updated", next.emailResults || next.weeklyDigest ? `Emails go to ${user?.email ?? "your account email"}.` : "You won't get these emails.");
+    } catch (e) {
+      setPrefs(before);
+      toast.error("Couldn't save", e instanceof Error ? e.message : undefined);
+    }
   };
 
   return (
     <>
-      <PageHeader title="Settings" description="Password, notifications and app preferences." />
+      <PageHeader title="Settings" description="Password, email notifications and app preferences." />
       <div className="grid max-w-3xl gap-6">
         {!DEMO_MODE && <ChangePasswordCard />}
         <Card>
-          <CardHeader title="Notifications" subtitle="Saved on this device for now; they will sync once the preferences API is connected." action={<Bell className="h-5 w-5 text-navy-400" />} />
+          <CardHeader title="Email notifications" subtitle="Saved on your account and sent to the email you signed up with." action={<Bell className="h-5 w-5 text-navy-400" />} />
           <CardBody className="divide-y divide-navy-100 pt-1">
-            <Toggle checked={prefs.emailResults} onChange={(v) => update({ emailResults: v })} label="Email me my results" description="A summary after each test you submit." />
-            <Toggle checked={prefs.weeklyDigest} onChange={(v) => update({ weeklyDigest: v })} label="Weekly progress digest" description="Skill score movement and recommended topics." />
+            <Toggle checked={prefs.emailResults} onChange={(v) => void update({ emailResults: v })} label="Email me my results" description="Score, accuracy, skill score and what to practise next, after each test you submit." />
+            <Toggle checked={prefs.weeklyDigest} onChange={(v) => void update({ weeklyDigest: v })} label="Weekly progress digest" description="Every Monday morning: your tests, scores and topics to practise from the last 7 days." />
           </CardBody>
         </Card>
         {DEMO_MODE && (
