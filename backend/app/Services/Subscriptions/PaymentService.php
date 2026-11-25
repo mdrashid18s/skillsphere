@@ -53,6 +53,8 @@ class PaymentService
 
         if (! $response->successful()) {
             Log::error('Razorpay order failed', ['status' => $response->status(), 'body' => $response->json('error.description')]);
+            // Don't leave a pending request behind for a payment that never started.
+            $subscription->update(['status' => Subscription::CANCELLED, 'note' => 'Online payment could not start']);
             throw new ApiException(502, "Couldn't start the payment. Please try again.", 'payment_failed');
         }
 
