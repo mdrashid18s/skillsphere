@@ -19,7 +19,7 @@ function NoteCard({ n, onRead, onOpenFile }: { n: NoteItem; onRead: () => void; 
   return (
     <div className={cn("flex flex-col rounded-2xl border bg-white p-5 shadow-card", n.locked ? "border-navy-100" : "border-navy-100 hover:border-navy-300")}>
       <div className="flex items-start gap-3">
-        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", n.locked ? "bg-navy-50 text-navy-400" : "bg-navy-900 text-accent-300")}>
+        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", n.locked ? "bg-navy-50 text-navy-400" : "icon-chip")}>
           {n.locked ? <Lock className="h-[18px] w-[18px]" /> : n.hasFile ? <FileText className="h-[18px] w-[18px]" /> : <BookOpenText className="h-[18px] w-[18px]" />}
         </span>
         <div className="min-w-0 flex-1">

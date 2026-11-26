@@ -65,7 +65,7 @@ function ActiveTestBanner() {
     <div className="border-b border-accent-200 bg-accent-50">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <span className="flex items-center gap-2 text-navy-800">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-navy-900 text-accent-300">
+          <span className="grid h-7 w-7 place-items-center rounded-lg icon-chip">
             <Timer className="h-4 w-4" />
           </span>
           Test in progress: <span className="font-semibold">{active.title}</span>

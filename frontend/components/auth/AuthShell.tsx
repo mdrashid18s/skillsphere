@@ -92,11 +92,11 @@ export function AuthShell({ title, subtitle, children, footer, portal, step }: {
               ))}
             </div>
 
-            <ul className="mt-8 space-y-4">
+            <ul className="on-dark mt-8 space-y-4">
               {FEATURES.map((x) => (
                 <li key={x.t} className="flex gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10">
-                    <x.icon className="h-4 w-4 text-accent-300" />
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl icon-chip">
+                    <x.icon className="h-4 w-4" />
                   </span>
                   <div>
                     <p className="text-sm font-semibold">{x.t}</p>

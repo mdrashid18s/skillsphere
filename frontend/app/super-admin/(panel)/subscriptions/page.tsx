@@ -233,7 +233,7 @@ export default function SubscriptionsPage() {
                 <CardBody className="space-y-2.5">
                   {(plans.data ?? []).map((p) => (
                     <div key={p.id} className="flex items-center gap-3 rounded-xl border border-navy-100 p-3.5">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-900 text-accent-300">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg icon-chip">
                         <Crown className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">

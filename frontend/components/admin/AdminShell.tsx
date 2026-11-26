@@ -64,7 +64,7 @@ export function RequirePermission({ perm, children }: { perm: Permission; childr
   if (!can(user?.role, perm))
     return (
       <div className="rounded-2xl border border-navy-100 bg-white p-10 text-center shadow-card">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-navy-900 text-accent-300">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl icon-chip">
           <Lock className="h-5 w-5" />
         </span>
         <p className="mt-4 font-semibold text-navy-900">You don’t have access to this section</p>

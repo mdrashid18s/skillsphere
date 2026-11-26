@@ -91,7 +91,7 @@ export function NotificationBell() {
                 return (
                   <li key={m.id}>
                     <button onClick={() => openItem(m)} className={cn("flex w-full gap-3 px-4 py-3 text-left hover:bg-surface", !m.read && "bg-accent-50/60")}>
-                      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-navy-50 text-navy-700">
+                      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg icon-chip">
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">

@@ -23,7 +23,7 @@ export function ExamPreview() {
           <ul className="mt-8 grid gap-5 sm:grid-cols-2">
             {POINTS.map((p) => (
               <li key={p.title} className="flex gap-3">
-                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy-900 text-accent-300">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl icon-chip">
                   <p.icon className="h-4.5 w-4.5" />
                 </span>
                 <div>

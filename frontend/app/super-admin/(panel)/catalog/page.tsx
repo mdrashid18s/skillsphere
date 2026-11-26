@@ -171,7 +171,7 @@ export default function AdminCatalogPage() {
                     <Card key={c.id} className={cn("p-5", !c.isActive && "opacity-70")}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <span className="grid h-11 w-11 place-items-center rounded-xl bg-navy-900 font-display text-lg font-bold text-accent-300">{c.level}</span>
+                          <span className="grid h-11 w-11 place-items-center rounded-xl icon-chip font-display text-lg font-bold">{c.level}</span>
                           <div>
                             <p className="font-display font-semibold text-navy-900">{c.name}</p>
                             <p className="text-xs text-navy-500">
@@ -257,7 +257,7 @@ export default function AdminCatalogPage() {
                 <Card className="divide-y divide-navy-100">
                   {data.boards.map((b) => (
                     <div key={b.id} className="flex items-center gap-4 px-5 py-4">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-700">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
                         <School className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">

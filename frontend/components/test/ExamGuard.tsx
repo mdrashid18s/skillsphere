@@ -79,7 +79,7 @@ export function ExamGuard({ attemptId, initialLosses = 0, otherDevice = false, a
     return (
       <div className="fixed inset-0 z-[90] grid place-items-center bg-navy-950/70 p-4 backdrop-blur-sm" role="alertdialog" aria-label="Test open on another device">
         <div className="w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-navy-900 text-accent-300">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl icon-chip">
             <MonitorSmartphone className="h-6 w-6" />
           </span>
           <p className="mt-4 font-display text-lg font-semibold text-navy-900">This test is open on another device</p>

@@ -158,7 +158,7 @@ function PlanCard({ group, tab, active, pending, highlightId, busy, onRequest, c
         </span>
       )}
       <div className="flex items-center gap-3">
-        <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-lg bg-navy-50 px-1.5 text-navy-800 ring-1 ring-inset ring-navy-100">
+        <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-lg icon-chip px-1.5">
           {tab === "class" && first.classLevel ? (
             <span className="font-display text-sm font-bold tabular-nums">{many ? `${first.classLevel}–${last.classLevel}` : first.classLevel}</span>
           ) : (

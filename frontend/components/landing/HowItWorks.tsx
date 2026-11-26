@@ -22,7 +22,7 @@ export function HowItWorks() {
           <div className="absolute left-0 right-0 top-6 hidden h-px bg-gradient-to-r from-transparent via-navy-200 to-transparent md:block" aria-hidden />
           {STEPS.map((s, i) => (
             <motion.li key={s.title} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className="relative flex gap-4 md:block">
-              <div className="relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-navy-900 text-accent-300 shadow-[0_10px_22px_-10px_rgba(24,32,47,0.6)]">
+              <div className="relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-2xl icon-chip shadow-[0_10px_22px_-10px_rgba(24,32,47,0.6)]">
                 <s.icon className="h-5 w-5" />
                 <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-accent-400 text-[10px] font-bold text-navy-900 ring-2 ring-white">{i + 1}</span>
               </div>

@@ -188,7 +188,7 @@ export default function ActivityPage() {
               <div key={x.l} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">{x.l}</p>
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-navy-900 text-accent-300">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl icon-chip">
                     <x.i className="h-4 w-4" />
                   </span>
                 </div>

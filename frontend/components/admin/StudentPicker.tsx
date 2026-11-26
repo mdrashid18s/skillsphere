@@ -53,7 +53,7 @@ export function StudentPicker({ value, onChange }: { value: ActivityStudent | nu
   if (value) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent-300 bg-accent-50 px-4 py-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-navy-900 text-sm font-bold text-accent-300">{value.name.slice(0, 2).toUpperCase()}</span>
+        <span className="grid h-10 w-10 place-items-center rounded-xl icon-chip text-sm font-bold">{value.name.slice(0, 2).toUpperCase()}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-navy-900">
             {value.name} <span className="font-normal text-navy-500">· ID {value.id}</span>
@@ -106,7 +106,7 @@ export function StudentPicker({ value, onChange }: { value: ActivityStudent | nu
                   onClick={() => pick(s)}
                   className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left", i === active ? "bg-surface" : "")}
                 >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-navy-50 text-navy-600">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg icon-chip">
                     <UserRound className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">

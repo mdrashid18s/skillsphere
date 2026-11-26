@@ -102,7 +102,7 @@ function QuickActions() {
       <CardBody className="grid gap-2.5">
         {actions.map((a) => (
           <Link key={a.to} href={a.to} className="group flex items-start gap-3 rounded-xl border border-navy-100 p-3.5 transition hover:border-accent-300 hover:bg-accent-50/40">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-50 text-navy-700 ring-1 ring-inset ring-primary-100 transition group-hover:bg-navy-900 group-hover:text-accent-300 group-hover:ring-navy-900">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg icon-chip">
               <a.icon className="h-[18px] w-[18px]" />
             </span>
             <span className="min-w-0 flex-1">

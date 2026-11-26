@@ -32,7 +32,7 @@ function FreeTestCard({ d, t, n, onStart }: { d: PublicOwnerDetail; t: FreeTest;
     <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: n * 0.05 }} className="flex flex-col rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
       <div className="flex items-center justify-between">
         <span className="rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-accent-700">Free test {n}</span>
-        <span className="grid h-9 w-9 place-items-center rounded-lg bg-navy-50 text-navy-700 ring-1 ring-inset ring-navy-100">
+        <span className="grid h-9 w-9 place-items-center rounded-lg icon-chip">
           <Icon className="h-[18px] w-[18px]" />
         </span>
       </div>
@@ -151,7 +151,7 @@ export default function OwnerDetailPage() {
                     return (
                       <div key={s.id} className="rounded-2xl border border-navy-100 bg-surface">
                         <button onClick={() => setOpen((o) => ({ ...o, [s.id]: !isOpen }))} aria-expanded={isOpen} className="flex w-full items-center gap-3 p-5 text-left">
-                          <span className="grid h-11 w-11 place-items-center rounded-xl bg-navy-900 text-accent-300">
+                          <span className="grid h-11 w-11 place-items-center rounded-xl icon-chip">
                             <Icon className="h-5 w-5" />
                           </span>
                           <span className="min-w-0 flex-1">

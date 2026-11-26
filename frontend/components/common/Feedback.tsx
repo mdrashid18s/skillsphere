@@ -27,7 +27,7 @@ export function CardSkeleton({ lines = 3, className }: { lines?: number; classNa
 export function EmptyState({ icon, title, description, action, className }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-12 text-center", className)}>
-      {icon && <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-navy-900 text-accent-300 shadow-[0_8px_18px_-8px_rgba(24,32,47,0.55)]">{icon}</div>}
+      {icon && <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl icon-chip shadow-[0_8px_18px_-8px_rgba(24,32,47,0.55)]">{icon}</div>}
       <h3 className="font-display text-base font-semibold text-navy-900">{title}</h3>
       {description && <p className="mt-1 max-w-sm text-sm text-navy-500">{description}</p>}
       {action && <div className="mt-5">{action}</div>}

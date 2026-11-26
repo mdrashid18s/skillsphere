@@ -130,7 +130,7 @@ function Plans() {
             <ol className="mt-4 grid gap-4 sm:grid-cols-3">
               {(data.onlinePayment ? ONLINE_STEPS : STEPS).map((s, i) => (
                 <li key={s.title} className="flex gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-900 text-accent-300">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg icon-chip">
                     <s.icon className="h-[18px] w-[18px]" />
                   </span>
                   <span>

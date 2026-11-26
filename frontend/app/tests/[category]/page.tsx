@@ -27,7 +27,7 @@ function ClassCard({ c }: { c: PublicClass }) {
   return (
     <Link href={`/tests/class/${c.slug}`} className="group flex flex-col rounded-2xl border border-navy-100 bg-white p-5 shadow-card transition-colors hover:border-navy-300">
       <div className="flex items-center gap-3">
-        <span className="grid h-11 w-11 place-items-center rounded-xl bg-navy-900 font-display text-lg font-bold text-accent-300">{c.level}</span>
+        <span className="grid h-11 w-11 place-items-center rounded-xl icon-chip font-display text-lg font-bold">{c.level}</span>
         <div>
           <p className="font-display text-base font-semibold text-navy-900">{c.name}</p>
           <p className="text-xs text-navy-500">{c.stage}</p>
@@ -110,7 +110,7 @@ export default function TestsCategoryPage() {
                 {data.exams.map((e) => (
                   <Link key={e.slug} href={`/tests/entrance/${e.slug}`} className="group flex flex-col rounded-2xl border border-navy-100 bg-white p-6 shadow-card transition-colors hover:border-navy-300">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="grid h-12 w-12 place-items-center rounded-xl bg-navy-900 text-accent-300">
+                      <span className="grid h-12 w-12 place-items-center rounded-xl icon-chip">
                         <Trophy className="h-6 w-6" />
                       </span>
                       {e.conductedBy && <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-navy-600 ring-1 ring-inset ring-navy-100">by {e.conductedBy}</span>}

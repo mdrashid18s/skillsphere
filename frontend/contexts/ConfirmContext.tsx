@@ -82,7 +82,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   className="relative w-full max-w-[420px] rounded-2xl bg-white p-6 text-navy-900 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.5)]"
                 >
                   <div className="flex gap-4">
-                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${opts.tone === "danger" ? "bg-danger-50 text-danger-600" : "bg-navy-900 text-accent-300"}`}>
+                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${opts.tone === "danger" ? "bg-danger-50 text-danger-600" : "icon-chip"}`}>
                       <Icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">

@@ -106,7 +106,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
               className="group relative flex flex-col rounded-2xl border border-navy-100 bg-white p-6 shadow-card transition hover:-translate-y-0.5 hover:border-accent-300 hover:shadow-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-100"
             >
               <div className="flex items-start justify-between">
-                <span className="grid h-12 w-12 place-items-center rounded-xl bg-navy-900 text-accent-300">
+                <span className="grid h-12 w-12 place-items-center rounded-xl icon-chip">
                   <p.icon className="h-6 w-6" />
                 </span>
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-primary-50 text-navy-700 transition group-hover:bg-accent-400 group-hover:text-navy-900">
@@ -135,7 +135,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
               {STEPS.map((s, i) => (
                 <li key={s.title}>
                   <div className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-navy-900 font-display text-sm font-bold text-accent-300">{i + 1}</span>
+                    <span className="grid h-9 w-9 place-items-center rounded-full icon-chip font-display text-sm font-bold">{i + 1}</span>
                     <s.icon className="h-4 w-4 text-navy-400" aria-hidden />
                   </div>
                   <p className="mt-3 font-semibold text-navy-900">{fill(s.title)}</p>
@@ -155,7 +155,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
             <ul className="mt-5 space-y-4">
               {UNLOCKS.map((u) => (
                 <li key={u.title} className="flex gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-navy-700 ring-1 ring-inset ring-primary-100">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
                     <u.icon className="h-5 w-5" />
                   </span>
                   <div>

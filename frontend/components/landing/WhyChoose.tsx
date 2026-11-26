@@ -18,7 +18,7 @@ export function WhyChoose() {
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {ITEMS.map((it) => (
             <div key={it.title} data-card className="flex gap-4 rounded-2xl border border-navy-100/70 bg-white p-5">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-900 text-accent-300">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl icon-chip">
                 <it.icon className="h-5 w-5" />
               </span>
               <div>

@@ -53,7 +53,7 @@ export function Pricing() {
                 <Sparkles className="h-3 w-3" /> {c.label} · Free
               </span>
               <div className="mt-4 flex items-center gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-accent-300">
+                <span className="grid h-11 w-11 place-items-center rounded-xl icon-chip">
                   <c.icon className="h-5 w-5" />
                 </span>
                 <p className="font-display text-2xl font-bold">{c.title}</p>

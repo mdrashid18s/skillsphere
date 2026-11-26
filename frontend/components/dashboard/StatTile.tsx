@@ -30,7 +30,7 @@ export function StatTile({ label, value, format = (v) => String(Math.round(v)), 
       <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-primary-50 transition group-hover:bg-accent-50" aria-hidden />
       <div className="relative flex items-start justify-between gap-3">
         <p className="text-[13px] font-medium text-navy-500">{label}</p>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy-900 text-accent-300 shadow-[0_6px_14px_-6px_rgba(24,32,47,0.5)] [&_svg]:h-[18px] [&_svg]:w-[18px]">{icon}</span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip shadow-[0_6px_14px_-6px_rgba(24,32,47,0.5)] [&_svg]:h-[18px] [&_svg]:w-[18px]">{icon}</span>
       </div>
       <p className="relative mt-2 font-display text-[30px] font-bold leading-none tabular-nums text-navy-900" style={valueColor ? { color: valueColor } : undefined}>{format(n)}</p>
       {delta && delta.value !== 0 && (
