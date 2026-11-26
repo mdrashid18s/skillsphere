@@ -23,7 +23,7 @@ class User extends Authenticatable
     /** Platform owner: manages students, tests, results, subscriptions and content. */
     public const ROLE_SUPER_ADMIN = 'super_admin';
 
-    protected $fillable = ['name', 'email', 'mobile', 'password', 'role', 'status'];
+    protected $fillable = ['name', 'email', 'mobile', 'password', 'role', 'status', 'referral_code', 'referred_by', 'referral_rewarded_at', 'bonus_free_tests'];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret'];
 
@@ -32,6 +32,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
+            'referral_rewarded_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

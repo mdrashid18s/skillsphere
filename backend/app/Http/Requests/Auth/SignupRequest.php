@@ -36,6 +36,8 @@ class SignupRequest extends FormRequest
             'password' => ['required', 'string', 'max:72', Password::min(8)->letters()->numbers()],
             // Set when the student corrected a wrong email: that unverified sign-up is discarded.
             'previous_email' => ['nullable', 'email:rfc', 'max:120'],
+            // A friend's invite code (optional); unknown codes are ignored rather than blocking sign-up.
+            'referral_code' => ['nullable', 'string', 'max:16'],
         ];
     }
 

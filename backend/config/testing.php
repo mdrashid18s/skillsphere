@@ -12,6 +12,15 @@ return [
     'negative_marks' => 1,
 
     // Answers arriving this many seconds after expires_at are still accepted (network latency).
+    // Full mock test: a whole-subject paper (questions spread over every topic).
+    'mock_questions' => (int) env('TEST_MOCK_QUESTIONS', 90),
+    'mock_minutes' => (int) env('TEST_MOCK_MINUTES', 120),
+    // Previous-year (PYQ) papers can be shorter when fewer PYQs exist, but never below this.
+    'pyq_min_questions' => 10,
+    // Free tests a student and their friend each get when the friend signs up with their code.
+    'referral_bonus_tests' => (int) env('REFERRAL_BONUS_TESTS', 2),
+    'referral_max_rewards' => (int) env('REFERRAL_MAX_REWARDS', 10),
+
     'grace_seconds' => (int) env('TEST_GRACE_SECONDS', 5),
 
     'otp' => [

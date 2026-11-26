@@ -53,12 +53,14 @@ class PracticeController extends Controller
         $items = $answers->filter(fn (StudentAnswer $a) => $a->question !== null)->map(fn (StudentAnswer $a) => [
             'questionId' => (string) $a->question_id,
             'text' => $a->question->text,
+            'textHi' => $a->question->text_hi,
             'imageUrl' => $a->question->imageUrl(),
             // Canonical order A–D here (not the shuffled order of the attempt).
-            'options' => $a->question->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text])->values()->all(),
+            'options' => $a->question->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'textHi' => $o->text_hi])->values()->all(),
             'selected' => $a->selected_label,
             'correctOption' => $a->question->correctLabel(),
             'explanation' => $a->question->explanation,
+            'explanationHi' => $a->question->explanation_hi,
             'subject' => $a->question->subject?->name,
             'topic' => $a->question->subtopic?->topic?->name,
             'subtopic' => $a->question->subtopic?->name,

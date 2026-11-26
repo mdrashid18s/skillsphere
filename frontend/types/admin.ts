@@ -29,6 +29,10 @@ export interface AdminQuestion {
   /** practice | pyq (previous-year paper) | ncert | mock */
   source?: QuestionSource;
   year?: number | null;
+  /** Hindi medium (optional). */
+  textHi?: string | null;
+  optionsHi?: Partial<Record<OptionKey, string | null>>;
+  explanationHi?: string | null;
   stats: { attempts: number; correctRate: number };
   updatedAt: string;
 }
@@ -140,6 +144,10 @@ export interface QuestionPayload {
   status: "active" | "draft" | "retired";
   source?: QuestionSource;
   year?: number | null;
+  /** Hindi medium (optional). */
+  textHi?: string | null;
+  optionsHi?: Partial<Record<"A" | "B" | "C" | "D", string | null>>;
+  explanationHi?: string | null;
 }
 
 export interface AdminStudent {

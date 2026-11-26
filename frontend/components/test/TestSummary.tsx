@@ -10,8 +10,7 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
     { k: "Category", v: labels.category },
     labels.class ? { k: "Class", v: `${labels.class}${labels.board ? ` · ${labels.board}` : ""}` } : { k: "Exam", v: labels.exam },
     { k: "Subject", v: labels.subject },
-    { k: "Topic", v: labels.topic },
-    { k: "Subtopic", v: labels.subtopic },
+    ...(labels.mode && !labels.subtopic ? [{ k: "Test type", v: labels.mode }] : [{ k: "Topic", v: labels.topic }, { k: "Subtopic", v: labels.subtopic }]),
   ];
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
@@ -62,7 +61,10 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
           </li>
         </ul>
         <p className="mt-5 flex gap-2 rounded-xl bg-warning-50 px-3.5 py-3 text-xs text-warning-700">
-          <AlertTriangle className="h-4 w-4 shrink-0" /> If there aren’t enough questions in this subtopic, related subtopics from the same topic are included.
+          <AlertTriangle className="h-4 w-4 shrink-0" />{" "}
+          {labels.subtopic
+            ? "If there aren’t enough questions in this subtopic, related subtopics from the same topic are included."
+            : "Questions come from every topic of the subject, like the real exam. Plan your time across the whole paper."}
         </p>
       </div>
     </motion.div>

@@ -37,6 +37,8 @@ export interface SignupPayload {
   passwordConfirmation: string;
   /** Email used on the previous attempt (wrong email corrected) — that unverified account is replaced. */
   previousEmail?: string;
+  /** A friend's invite code (both get extra free tests after verification). */
+  referralCode?: string;
 }
 
 export interface SigninPayload {

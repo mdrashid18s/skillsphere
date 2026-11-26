@@ -10,6 +10,7 @@ import { useConfirm } from "@/contexts/ConfirmContext";
 import { usePrefs } from "@/contexts/PreferencesContext";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { AccessStatus } from "@/components/subscription/AccessStatus";
+import { ReferralCard } from "@/components/profile/ReferralCard";
 import { PlanPicker } from "@/components/subscription/PlanPicker";
 import { CardSkeleton, ErrorState, FullPageLoader } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
@@ -66,6 +67,7 @@ function Plans() {
       ) : (
         <div className="space-y-10">
           <AccessStatus summary={data} />
+          <ReferralCard />
           <section>
             <h2 className="mb-1 text-center font-display text-xl font-semibold text-navy-900">Test packages</h2>
             <p className="mb-4 text-center text-sm text-navy-500">Each package gives a set number of tests plus notes for that exam or class.</p>

@@ -14,13 +14,16 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ParentReportController;
 use App\Http\Controllers\PracticeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicCatalogController;
+use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\SubscriptionController;
 use App\Services\Catalog\CatalogManagementService;
@@ -37,6 +40,8 @@ Route::prefix('v1')->group(function () {
 
     // ---------------------------------------------------------------- public catalog (marketing pages)
     Route::get('public/catalog', [PublicCatalogController::class, 'index']);
+    // Read-only progress page a parent opens from the private link (no sign-in).
+    Route::get('public/parent-report/{token}', [ParentReportController::class, 'publicReport'])->where('token', '[A-Za-z0-9]{32,64}')->middleware('throttle:60,1');
     Route::get('public/catalog/{category}/{slug}', [PublicCatalogController::class, 'show'])->whereIn('category', ['class', 'entrance'])->where('slug', '[a-z0-9-]+');
 
     // ---------------------------------------------------------------- auth (public, throttled)
@@ -79,6 +84,7 @@ Route::prefix('v1')->group(function () {
 
             // ------------------------------------------------------------ testing
             Route::get('tests/config', [AttemptController::class, 'config']);
+            Route::get('tests/modes', [AttemptController::class, 'modes']);
             Route::get('attempts', [AttemptController::class, 'index']);
             Route::get('attempts/active', [AttemptController::class, 'active']);
             Route::post('attempts', [AttemptController::class, 'store'])->middleware('throttle:attempt-start');
@@ -91,6 +97,17 @@ Route::prefix('v1')->group(function () {
             // ------------------------------------------------------------ practice extras
             Route::get('mistakes', [PracticeController::class, 'mistakes']);
             Route::get('leaderboard', [PracticeController::class, 'leaderboard']);
+            Route::get('bookmarks', [BookmarkController::class, 'index']);
+            Route::get('bookmarks/ids', [BookmarkController::class, 'ids']);
+            Route::post('bookmarks/{question}', [BookmarkController::class, 'store'])->whereNumber('question')->middleware('throttle:autosave');
+            Route::delete('bookmarks/{question}', [BookmarkController::class, 'destroy'])->whereNumber('question');
+
+            // ------------------------------------------------------------ parent report and referrals
+            Route::get('parent-report', [ParentReportController::class, 'settings']);
+            Route::put('parent-report', [ParentReportController::class, 'update']);
+            Route::post('parent-report/send', [ParentReportController::class, 'send'])->middleware('throttle:otp-resend');
+            Route::post('parent-report/link', [ParentReportController::class, 'rotateLink']);
+            Route::get('referrals', [ReferralController::class, 'show']);
             Route::post('questions/{question}/report', [PracticeController::class, 'report'])->middleware('throttle:attempt-start');
 
             // ------------------------------------------------------------ notes

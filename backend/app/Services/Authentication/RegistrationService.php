@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Hash;
 
 class RegistrationService
 {
-    public function __construct(private readonly OtpService $otp) {}
+    public function __construct(private readonly OtpService $otp, private readonly ReferralService $referrals) {}
 
     /**
      * Students sign up directly on the platform.
@@ -33,6 +33,7 @@ class RegistrationService
                 'mobile' => preg_replace('/\s+/', '', $data['mobile']),
                 'password' => $data['password'],
                 'role' => User::ROLE_STUDENT,
+                'referred_by' => $this->referrals->referrerFor($data['referral_code'] ?? null)?->id,
             ]);
         });
 
@@ -58,6 +59,7 @@ class RegistrationService
             $user->forceFill(['email_verified_at' => now()])->save();
             Profile::query()->firstOrCreate(['user_id' => $user->id]);
         });
+        $this->referrals->reward($user->fresh());
 
         return $this->session($user->fresh('profile'));
     }

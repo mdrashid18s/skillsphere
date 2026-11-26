@@ -9,6 +9,8 @@ import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { QuestionImage, RichText } from "@/components/common/RichText";
 import { useToast } from "@/contexts/ToastContext";
+import { BookmarkButton } from "@/components/test/BookmarkButton";
+import { useQuestionLang } from "@/components/test/QuestionLang";
 import { practiceService, type ReportReason } from "@/services/extras.service";
 import { formatDuration } from "@/utils/format";
 import { cn } from "@/utils/cn";
@@ -91,6 +93,7 @@ function ReportButton({ questionId, reported }: { questionId: string; reported?:
 }
 
 export function ReviewQuestion({ q }: { q: ReviewedQuestion }) {
+  const { pick } = useQuestionLang();
   const status = !q.selected ? "skipped" : q.selected === q.correctOption ? "correct" : "wrong";
   return (
     <article className="break-inside-avoid rounded-2xl border border-navy-100 bg-white p-5 shadow-card sm:p-6 print:shadow-none" aria-labelledby={`rq-${q.id}`}>
@@ -107,11 +110,14 @@ export function ReviewQuestion({ q }: { q: ReviewedQuestion }) {
               <Clock className="h-3 w-3" /> {formatDuration(q.timeSpent)}
             </span>
           )}
+          <span className="print:hidden">
+            <BookmarkButton questionId={q.id} />
+          </span>
           <ReportButton questionId={q.id} reported={q.reported} />
         </span>
       </div>
       <p id={`rq-${q.id}`} className="mt-3 font-medium leading-relaxed text-navy-900">
-        <RichText text={q.text} />
+        <RichText text={pick(q.text, q.textHi)} />
       </p>
       <QuestionImage src={q.imageUrl} />
       <ul className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -127,7 +133,7 @@ export function ReviewQuestion({ q }: { q: ReviewedQuestion }) {
               )}
             >
               <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold", isCorrect ? "bg-success-600 text-white" : isChosen ? "bg-danger-600 text-white" : "bg-navy-50 text-navy-500")}>{o.key}</span>
-              <RichText text={o.text} className="min-w-0 flex-1" />
+              <RichText text={pick(o.text, o.textHi)} className="min-w-0 flex-1" />
               {isCorrect && <span className="text-xs font-semibold">Correct answer</span>}
               {isChosen && !isCorrect && <span className="text-xs font-semibold">Your answer</span>}
             </li>
@@ -138,7 +144,7 @@ export function ReviewQuestion({ q }: { q: ReviewedQuestion }) {
         <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" />
         <div>
           <span className="font-semibold text-navy-900">Explanation. </span>
-          <RichText text={q.explanation} />
+          <RichText text={pick(q.explanation, q.explanationHi)} />
         </div>
       </div>
     </article>

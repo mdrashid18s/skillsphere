@@ -149,11 +149,13 @@ export const adminNotesService = {
 export interface MistakeItem {
   questionId: string;
   text: string;
+  textHi?: string | null;
   imageUrl?: string | null;
-  options: { key: OptionKey; text: string }[];
+  options: { key: OptionKey; text: string; textHi?: string | null }[];
   selected: OptionKey;
   correctOption: OptionKey;
   explanation: string;
+  explanationHi?: string | null;
   subject?: string;
   topic?: string;
   subtopic?: string;

@@ -5,11 +5,12 @@ import { useSite } from "@/contexts/SiteContext";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Dna, FlaskConical, GraduationCap, Layers, Microscope, PlayCircle, Sigma, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Atom, BookOpen, Dna, FileClock, FlaskConical, GraduationCap, Layers, Microscope, PlayCircle, Sigma, Target, Timer, Trophy } from "lucide-react";
 import type { CatalogItem, SelectionLabels, TestCategory, TestSelection } from "@/types/catalog";
 import type { TestSummaryConfig } from "@/types/test";
 import { catalogService } from "@/services/catalog.service";
 import { testService } from "@/services/test.service";
+import { testModeService, type TestModes } from "@/services/features.service";
 import { ApiError } from "@/types/api";
 import { useToast } from "@/contexts/ToastContext";
 import { accessToast } from "@/utils/testAccess";
@@ -21,16 +22,17 @@ import { OptionCard } from "./OptionCard";
 import { SelectionBreadcrumb } from "./SelectionBreadcrumb";
 import { TestSummary } from "./TestSummary";
 
-type StepKey = "class" | "board" | "exam" | "subject" | "topic" | "subtopic";
-type Field = "classId" | "boardId" | "examId" | "subjectId" | "topicId" | "subtopicId";
+type StepKey = "class" | "board" | "exam" | "subject" | "mode" | "topic" | "subtopic";
+type Field = "classId" | "boardId" | "examId" | "subjectId" | "mode" | "topicId" | "subtopicId";
 
-const FIELD: Record<StepKey, Field> = { class: "classId", board: "boardId", exam: "examId", subject: "subjectId", topic: "topicId", subtopic: "subtopicId" };
-const LABEL_KEY: Record<StepKey, keyof SelectionLabels> = { class: "class", board: "board", exam: "exam", subject: "subject", topic: "topic", subtopic: "subtopic" };
+const FIELD: Record<StepKey, Field> = { class: "classId", board: "boardId", exam: "examId", subject: "subjectId", mode: "mode", topic: "topicId", subtopic: "subtopicId" };
+const LABEL_KEY: Record<StepKey, keyof SelectionLabels> = { class: "class", board: "board", exam: "exam", subject: "subject", mode: "mode", topic: "topic", subtopic: "subtopic" };
 const STEP_TITLE: Record<StepKey, { title: string; hint: string }> = {
   class: { title: "Select your class", hint: "Questions follow your class syllabus." },
   board: { title: "Select your board", hint: "We align topics to your curriculum." },
   exam: { title: "Select an entrance exam", hint: "Questions follow the exam pattern." },
   subject: { title: "Select a subject", hint: "Choose what you want to practise." },
+  mode: { title: "Select test type", hint: "One topic, a full-length mock test, or previous year questions." },
   topic: { title: "Select a topic", hint: "Narrow it down to a chapter." },
   subtopic: { title: "Select a subtopic", hint: "The test focuses here first." },
 };
@@ -40,14 +42,56 @@ const SUBJECT_ICON = { atom: Atom, flask: FlaskConical, sigma: Sigma, dna: Dna, 
 interface Opt extends CatalogItem {
   meta?: string;
   icon?: keyof typeof SUBJECT_ICON;
+  /** Test type not available yet (e.g. no previous year questions for this subject). */
+  unavailable?: string;
 }
 
-function stepsFor(c: TestCategory): StepKey[] {
-  return c === "class" ? ["class", "board", "subject", "topic", "subtopic"] : ["exam", "subject", "topic", "subtopic"];
+const MODE_ICON = { topic: Target, mock: Timer, pyq: FileClock } as const;
+
+function stepsFor(c: TestCategory, mode?: TestSelection["mode"]): StepKey[] {
+  const head: StepKey[] = c === "class" ? ["class", "board", "subject", "mode"] : ["exam", "subject", "mode"];
+  // A full mock test / PYQ paper covers the whole subject: no topic or subtopic to pick.
+  return mode === "mock" || mode === "pyq" ? head : [...head, "topic", "subtopic"];
+}
+
+/** The value of a step in a selection ("pyq:2023" for one year of previous year questions). */
+function valueOf(step: StepKey, sel: TestSelection): string | undefined {
+  if (step === "mode") return sel.mode === "pyq" && sel.year ? `pyq:${sel.year}` : sel.mode;
+  return sel[FIELD[step] as Exclude<Field, "mode">];
+}
+
+/** Questions and minutes of the paper for the chosen test type. */
+function configFor(base: TestSummaryConfig, sel: TestSelection, modes: TestModes | null): TestSummaryConfig {
+  if (sel.mode === "mock" && modes) return { ...base, totalQuestions: modes.mock.questions, durationMinutes: modes.mock.minutes };
+  if (sel.mode === "pyq" && modes) {
+    const pool = sel.year ? (modes.pyq.years.find((y) => String(y.year) === sel.year)?.questions ?? 0) : modes.pyq.questions;
+    const total = Math.min(base.totalQuestions, pool);
+    return { ...base, totalQuestions: total, durationMinutes: Math.max(5, Math.ceil((base.durationMinutes * total) / Math.max(1, base.totalQuestions))) };
+  }
+  return base;
+}
+
+async function modeOptions(sel: TestSelection, config: TestSummaryConfig | null): Promise<{ options: Opt[]; modes: TestModes }> {
+  const m = await testModeService.forSubject(sel.subjectId ?? "");
+  const q = config?.totalQuestions ?? 50;
+  const min = config?.durationMinutes ?? 60;
+  const options: Opt[] = [
+    { id: "topic", name: "Topic test", meta: `${q} questions · ${min} min · pick a topic and subtopic` },
+    m.mock.available
+      ? { id: "mock", name: "Full mock test", meta: `${m.mock.questions} questions · ${m.mock.minutes} min · all ${m.mock.topics} topics` }
+      : { id: "mock", name: "Full mock test", meta: "Not enough questions in this subject yet", unavailable: "A full mock test needs more questions in this subject. Try a topic test for now." },
+    m.pyq.available
+      ? { id: "pyq", name: "Previous year questions", meta: `${m.pyq.questions} questions from past papers · all years` }
+      : { id: "pyq", name: "Previous year questions", meta: "Coming soon for this subject", unavailable: "Previous year questions for this subject are being added. Try a topic or mock test for now." },
+    ...m.pyq.years.map((y) => ({ id: `pyq:${y.year}`, name: `Previous year · ${y.year}`, meta: `${y.questions} questions from the ${y.year} paper` })),
+  ];
+  return { options, modes: m };
 }
 
 async function loadOptions(step: StepKey, sel: TestSelection): Promise<Opt[]> {
   switch (step) {
+    case "mode":
+      return (await modeOptions(sel, null)).options;
     case "class":
       return (await catalogService.classes()).map((c) => ({ ...c, meta: c.description }));
     case "board":
@@ -73,8 +117,10 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
   const { href } = useSite();
   const router = useRouter();
   const toast = useToast();
-  const steps = useMemo(() => stepsFor(category), [category]);
-  const [sel, setSel] = useState<TestSelection>(() => ({ ...(initial ?? {}), category }));
+  // A deep link to a subtopic (e.g. a recommended test) is a topic test.
+  const [sel, setSel] = useState<TestSelection>(() => ({ ...(initial ?? {}), category, mode: initial?.mode ?? (initial?.subtopicId ? "topic" : undefined) }));
+  const steps = useMemo(() => stepsFor(category, sel.mode), [category, sel.mode]);
+  const [modes, setModes] = useState<TestModes | null>(null);
   const [labels, setLabels] = useState<SelectionLabels>({ category: category === "class" ? "Class-wise" : "Entrance Exam" });
   const [stepIdx, setStepIdx] = useState(0);
   const [showSummary, setShowSummary] = useState(false);
@@ -88,7 +134,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
   const [resolving, setResolving] = useState(!!initial);
 
   const step = steps[stepIdx] as StepKey;
-  const value = sel[FIELD[step]];
+  const value = valueOf(step, sel);
 
   useEffect(() => {
     testService.config().then(setConfig).catch(() => setConfig({ totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 }));
@@ -101,11 +147,17 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
     (async () => {
       const lbl: SelectionLabels = { category: category === "class" ? "Class-wise" : "Entrance Exam" };
       let reached = 0;
+      const start: TestSelection = { ...initial, mode: initial.mode ?? (initial.subtopicId ? "topic" : undefined) };
       for (const [i, s] of steps.entries()) {
-        const v = initial[FIELD[s]];
+        const v = valueOf(s, start);
         if (!v) break;
         try {
-          const opts = await loadOptions(s, initial);
+          let opts: Opt[];
+          if (s === "mode") {
+            const r = await modeOptions(start, null);
+            if (!cancelled) setModes(r.modes);
+            opts = r.options;
+          } else opts = await loadOptions(s, start);
           const hit = opts.find((o) => o.id === v);
           if (!hit) break;
           lbl[LABEL_KEY[s]] = hit.name;
@@ -116,7 +168,10 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
       }
       if (cancelled) return;
       const clean: TestSelection = { category };
-      steps.slice(0, reached).forEach((s) => (clean[FIELD[s]] = initial[FIELD[s]]));
+      steps.slice(0, reached).forEach((s) => {
+        if (s === "mode") Object.assign(clean, { mode: start.mode, year: start.year });
+        else clean[FIELD[s] as Exclude<Field, "mode">] = start[FIELD[s] as Exclude<Field, "mode">];
+      });
       setSel(clean);
       setLabels(lbl);
       if (reached === steps.length) setShowSummary(true);
@@ -134,7 +189,14 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
     let cancelled = false;
     setOptions(null);
     setLoadErr(null);
-    loadOptions(step, sel)
+    const load =
+      step === "mode"
+        ? modeOptions(sel, config).then((r) => {
+            if (!cancelled) setModes(r.modes);
+            return r.options;
+          })
+        : loadOptions(step, sel);
+    load
       .then((o) => !cancelled && setOptions(o))
       .catch((e: unknown) => !cancelled && setLoadErr(e instanceof Error ? e.message : "Couldn’t load options."));
     return () => {
@@ -142,15 +204,28 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
     };
     // Reload only when the step or its parent choices change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, showSummary, resolving, nonce, sel.classId, sel.examId, sel.subjectId, sel.topicId]);
+  }, [step, showSummary, resolving, nonce, sel.classId, sel.examId, sel.subjectId, sel.topicId, config]);
 
   const choose = (o: Opt) => {
+    if (o.unavailable) {
+      toast.info(`${o.name} isn’t available yet`, o.unavailable);
+      return;
+    }
     const idx = steps.indexOf(step);
-    const next: TestSelection = { ...sel, [FIELD[step]]: o.id };
+    const next: TestSelection = { ...sel };
+    if (step === "mode") {
+      const [mode, year] = o.id.split(":");
+      next.mode = mode as TestSelection["mode"];
+      next.year = year;
+    } else next[FIELD[step] as Exclude<Field, "mode">] = o.id;
     const nextLabels: SelectionLabels = { ...labels, [LABEL_KEY[step]]: o.name };
-    // Clear everything after the changed step.
-    steps.slice(idx + 1).forEach((s) => {
-      delete next[FIELD[s]];
+    // Clear everything after the changed step (topic and subtopic too when the test type changes).
+    const later = step === "mode" ? (["topic", "subtopic"] as StepKey[]) : steps.slice(idx + 1);
+    later.forEach((s) => {
+      if (s === "mode") {
+        delete next.mode;
+        delete next.year;
+      } else delete next[FIELD[s] as Exclude<Field, "mode">];
       delete nextLabels[LABEL_KEY[s]];
     });
     setSel(next);
@@ -240,7 +315,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
                 <h2 className="text-lg font-bold text-navy-900">Review and start</h2>
                 <p className="text-sm text-navy-500">Check your selection. The clock starts when you press Start Test.</p>
               </div>
-              {config && <TestSummary labels={labels} config={config} />}
+              {config && <TestSummary labels={labels} config={configFor(config, sel, modes)} />}
             </motion.div>
           ) : (
             <motion.div key={step} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
@@ -271,8 +346,8 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {options.map((o, i) => {
-                    const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "class" ? GraduationCap : step === "exam" ? Trophy : Layers;
-                    return <OptionCard key={o.id} index={i} selected={value === o.id} onClick={() => choose(o)} title={o.name} description={o.meta} icon={<Icon className="h-5 w-5" />} />;
+                    const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "mode" ? MODE_ICON[o.id.split(":")[0] as keyof typeof MODE_ICON] : step === "class" ? GraduationCap : step === "exam" ? Trophy : Layers;
+                    return <OptionCard key={o.id} index={i} selected={value === o.id} onClick={() => choose(o)} title={o.name} description={o.meta} icon={<Icon className="h-5 w-5" />} muted={!!o.unavailable} />;
                   })}
                 </div>
               )}

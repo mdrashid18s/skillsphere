@@ -7,8 +7,10 @@ use App\Http\Requests\Testing\SaveAnswerRequest;
 use App\Http\Requests\Testing\StartAttemptRequest;
 use App\Http\Resources\AttemptResource;
 use App\Http\Resources\ResultResource;
+use App\Models\Subject;
 use App\Models\TestAttempt;
 use App\Services\Testing\AttemptService;
+use App\Services\Testing\TestGenerationService;
 use App\Services\Testing\TestRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,14 @@ class AttemptController extends Controller
     public function config(TestRules $rules): JsonResponse
     {
         return $this->ok($rules->toApi());
+    }
+
+    /** GET /tests/modes?subject_id= — what the full mock test and the PYQ papers of a subject look like. */
+    public function modes(Request $request, TestGenerationService $generator): JsonResponse
+    {
+        $subject = Subject::query()->where('is_active', true)->findOrFail($request->integer('subject_id'));
+
+        return $this->ok($generator->modesFor($subject));
     }
 
     /** GET /attempts */
@@ -40,7 +50,7 @@ class AttemptController extends Controller
     /** POST /attempts */
     public function store(StartAttemptRequest $request): JsonResponse
     {
-        $attempt = $this->attempts->start($request->user(), $request->validated());
+        $attempt = $this->attempts->start($request->user(), $request->selection());
 
         return $this->ok((new AttemptResource($attempt))->resolve($request), 201);
     }

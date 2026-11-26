@@ -167,6 +167,7 @@ class AttemptService
                 'title' => $a->test->title,
                 'subject' => $a->test->subject->name,
                 'category' => $a->test->class_id ? 'class' : 'entrance',
+                'mode' => $a->test->mode ?? 'topic',
                 'status' => $a->status,
                 'score' => $a->result?->score ?? 0,
                 'maxScore' => $a->test->total_questions * $a->test->marks_per_question,

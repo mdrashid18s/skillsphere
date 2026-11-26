@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/dashboard/StudentShell";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { ReviewQuestion } from "@/components/results/ReviewQuestion";
 import { cn } from "@/utils/cn";
+import { QuestionLangToggle } from "@/components/test/QuestionLang";
 
 type Filter = "all" | "correct" | "wrong" | "skipped";
 
@@ -70,6 +71,8 @@ export default function AnalysisPage() {
               </button>
             ))}
           </div>
+          <div className="flex items-center gap-3">
+          <QuestionLangToggle available={(data ?? []).some((q) => !!q.textHi)} />
           <label className="flex items-center gap-2 text-sm text-navy-600">
             <span className="whitespace-nowrap">Subtopic</span>
             <select value={subtopic} onChange={(e) => setSubtopic(e.target.value)} className="h-9 rounded-lg border border-navy-200 bg-white px-2 text-sm focus:outline-none focus:ring-4 focus:ring-primary-100">
@@ -79,6 +82,7 @@ export default function AnalysisPage() {
               ))}
             </select>
           </label>
+          </div>
         </div>
       </div>
       {loading ? (

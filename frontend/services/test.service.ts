@@ -21,6 +21,8 @@ export const testService = {
           subject_id: sel.subjectId,
           topic_id: sel.topicId,
           subtopic_id: sel.subtopicId,
+          mode: sel.mode ?? "topic",
+          year: sel.year ? Number(sel.year) : undefined,
         }),
 
   /** GET /attempts/active – the student's in-progress attempt, if any. */

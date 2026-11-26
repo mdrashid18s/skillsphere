@@ -8,9 +8,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Test extends Model
 {
+    public const MODE_TOPIC = 'topic';
+
+    public const MODE_MOCK = 'mock';
+
+    public const MODE_PYQ = 'pyq';
+
+    public const MODES = [self::MODE_TOPIC, self::MODE_MOCK, self::MODE_PYQ];
+
     protected $fillable = [
         'category_id', 'class_id', 'board_id', 'entrance_exam_id', 'subject_id', 'topic_id', 'subtopic_id',
-        'title', 'total_questions', 'duration_minutes', 'marks_per_question', 'negative_marks',
+        'mode', 'pyq_year', 'title', 'total_questions', 'duration_minutes', 'marks_per_question', 'negative_marks',
     ];
 
     public function category(): BelongsTo

@@ -42,10 +42,12 @@ class AttemptResource extends JsonResource
                 'id' => (string) $s->question_id,
                 'number' => $s->position,
                 'text' => $s->question->text,
+                'textHi' => $s->question->text_hi,
                 'imageUrl' => $s->question->imageUrl(),
                 'options' => collect($s->option_order)->values()->map(fn ($stored, $i) => [
                     'key' => ['A', 'B', 'C', 'D'][$i],
                     'text' => $s->question->options->firstWhere('label', $stored)?->text,
+                    'textHi' => $s->question->options->firstWhere('label', $stored)?->text_hi,
                 ])->all(),
                 'marks' => $s->question->marks,
                 'topic' => $s->question->subtopic->topic->name,
@@ -71,7 +73,7 @@ class AttemptResource extends JsonResource
     public static function access(TestAttempt $a): array
     {
         $subscriptions = app(SubscriptionService::class);
-        $limit = $subscriptions->freeTestLimit();
+        $limit = $subscriptions->freeTestLimitFor($a->user);
         $track = $subscriptions->freeTrack($a->user);
         $used = $track ? $subscriptions->testsStarted($a->user)[$track] : 0;
         $package = $a->subscription_id ? Subscription::query()->withCount('attempts')->find($a->subscription_id) : null;
@@ -94,8 +96,11 @@ class AttemptResource extends JsonResource
             'boardId' => $t->board_id ? (string) $t->board_id : null,
             'examId' => $t->entrance_exam_id ? (string) $t->entrance_exam_id : null,
             'subjectId' => (string) $t->subject_id,
-            'topicId' => (string) $t->topic_id,
-            'subtopicId' => (string) $t->subtopic_id,
+            'mode' => $t->mode ?? Test::MODE_TOPIC,
+            'year' => $t->pyq_year ? (string) $t->pyq_year : null,
+            // A mock / PYQ paper covers the whole subject: its anchor topic is not a choice the student made.
+            'topicId' => self::isTopicTest($t) ? (string) $t->topic_id : null,
+            'subtopicId' => self::isTopicTest($t) ? (string) $t->subtopic_id : null,
         ]);
     }
 
@@ -109,8 +114,18 @@ class AttemptResource extends JsonResource
             'board' => $t->board?->name,
             'exam' => $t->entranceExam?->short_name,
             'subject' => $t->subject->name,
-            'topic' => $t->topic->name,
-            'subtopic' => $t->subtopic->name,
+            'mode' => match ($t->mode) {
+                Test::MODE_MOCK => 'Full mock test',
+                Test::MODE_PYQ => $t->pyq_year ? "Previous year questions {$t->pyq_year}" : 'Previous year questions',
+                default => null,
+            },
+            'topic' => self::isTopicTest($t) ? $t->topic->name : null,
+            'subtopic' => self::isTopicTest($t) ? $t->subtopic->name : null,
         ]);
+    }
+
+    public static function isTopicTest(Test $t): bool
+    {
+        return ($t->mode ?? Test::MODE_TOPIC) === Test::MODE_TOPIC;
     }
 }

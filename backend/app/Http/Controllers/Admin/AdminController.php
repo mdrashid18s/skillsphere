@@ -81,7 +81,7 @@ class AdminController extends Controller
                 'testsTaken' => $u->results_count,
                 'testsStarted' => $u->attempts_count,
                 'freeTrack' => $firstTrack[$u->id] ?? null,
-                'freeTestsLeft' => max(0, $freeLimit - (int) (isset($firstTrack[$u->id]) ? ($firstTrack[$u->id] === 'class' ? $byTrack[$u->id]->c : $byTrack[$u->id]->e) : 0)),
+                'freeTestsLeft' => max(0, $freeLimit + (int) $u->bonus_free_tests - (int) (isset($firstTrack[$u->id]) ? ($firstTrack[$u->id] === 'class' ? $byTrack[$u->id]->c : $byTrack[$u->id]->e) : 0)),
                 'plans' => ($active[$u->id] ?? collect())->map(fn (Subscription $s) => ['planName' => $s->plan_name, 'testsLeft' => $s->testsLeft(), 'endsAt' => $s->ends_at?->toIso8601String()])->values(),
                 'pendingPlans' => ($pending[$u->id] ?? collect())->pluck('plan_name')->values(),
                 'skillScore' => (int) ($scores[$u->id] ?? 0),

@@ -27,7 +27,9 @@ class QuestionBankService
                 'subtopic_id' => $v['subtopicId'],
                 'difficulty' => $v['difficulty'],
                 'text' => $v['text'],
+                'text_hi' => filled($v['textHi'] ?? null) ? $v['textHi'] : null,
                 'explanation' => $v['explanation'],
+                'explanation_hi' => filled($v['explanationHi'] ?? null) ? $v['explanationHi'] : null,
                 'marks' => $v['marks'],
                 'status' => $v['status'],
                 'source' => $v['source'] ?? 'practice',
@@ -37,7 +39,7 @@ class QuestionBankService
             $question->fill($attrs)->save();
 
             foreach (['A', 'B', 'C', 'D'] as $label) {
-                $question->options()->updateOrCreate(['label' => $label], ['text' => $v['options'][$label], 'is_correct' => $label === $v['correctOption']]);
+                $question->options()->updateOrCreate(['label' => $label], ['text' => $v['options'][$label], 'text_hi' => filled($v['optionsHi'][$label] ?? null) ? $v['optionsHi'][$label] : null, 'is_correct' => $label === $v['correctOption']]);
             }
 
             return $question->load('options');
@@ -116,6 +118,9 @@ class QuestionBankService
                 'options' => ['A' => trim($r['option_a']), 'B' => trim($r['option_b']), 'C' => trim($r['option_c']), 'D' => trim($r['option_d'])],
                 'correctOption' => strtoupper($r['correct_option']),
                 'explanation' => trim($r['explanation'] ?? ''),
+                'textHi' => trim($r['question_hi'] ?? ''),
+                'optionsHi' => ['A' => trim($r['option_a_hi'] ?? ''), 'B' => trim($r['option_b_hi'] ?? ''), 'C' => trim($r['option_c_hi'] ?? ''), 'D' => trim($r['option_d_hi'] ?? '')],
+                'explanationHi' => trim($r['explanation_hi'] ?? ''),
                 'marks' => (int) (($r['marks'] ?? '') ?: 4),
                 'status' => 'draft',
                 'source' => in_array(strtolower(trim($r['source'] ?? '')), ['pyq', 'ncert', 'mock'], true) ? strtolower(trim($r['source'])) : 'practice',
@@ -152,6 +157,9 @@ class QuestionBankService
             'options' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text])->all(),
             'correctOption' => $q->correctLabel(),
             'explanation' => $q->explanation,
+            'textHi' => $q->text_hi,
+            'optionsHi' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text_hi])->all(),
+            'explanationHi' => $q->explanation_hi,
             'marks' => $q->marks,
             'status' => $q->status,
             'source' => $q->source ?? 'practice',

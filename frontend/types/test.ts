@@ -11,9 +11,11 @@ export interface AttemptQuestion {
   id: string;
   number: number;
   text: string;
+  /** Hindi-medium text, when the question has one. */
+  textHi?: string | null;
   /** Diagram / photo shown with the question. */
   imageUrl?: string | null;
-  options: { key: OptionKey; text: string }[];
+  options: { key: OptionKey; text: string; textHi?: string | null }[];
   marks: number;
   topic: string;
   subtopic: string;
@@ -84,6 +86,7 @@ export interface AttemptListItem {
   title: string;
   subject: string;
   category: "class" | "entrance";
+  mode?: "topic" | "mock" | "pyq";
   status: AttemptStatus;
   score: number;
   maxScore: number;

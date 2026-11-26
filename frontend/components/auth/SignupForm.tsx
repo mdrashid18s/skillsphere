@@ -4,7 +4,7 @@ import { track } from "@/utils/tracker";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Mail, PencilLine, Phone, User } from "lucide-react";
+import { Gift, Lock, Mail, PencilLine, Phone, User } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { Field, PasswordField } from "@/components/common/Input";
 import { PasswordStrength } from "./PasswordStrength";
@@ -30,6 +30,9 @@ export function SignupForm() {
   const [errors, setErrors] = useState<FieldErrors<Form>>({});
   const [touched, setTouched] = useState<Partial<Record<keyof Form, boolean>>>({});
   const [loading, setLoading] = useState(false);
+  // Invite code from a friend's link (?ref=CODE) or typed in.
+  const [referral, setReferral] = useState(() => (params.get("ref") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16));
+  const [showReferral, setShowReferral] = useState(false);
 
   // Coming back from "Wrong email? Edit details": restore everything they typed.
   useEffect(() => {
@@ -67,7 +70,7 @@ export function SignupForm() {
     if (hasErrors(v)) return;
     setLoading(true);
     try {
-      const res = await signup({ ...clean, passwordConfirmation: clean.password, previousEmail: previousEmail && previousEmail !== clean.email ? previousEmail : undefined });
+      const res = await signup({ ...clean, passwordConfirmation: clean.password, previousEmail: previousEmail && previousEmail !== clean.email ? previousEmail : undefined, referralCode: referral || undefined });
       signupDraft.save(clean);
       writeJSON("ss_pending_verification", { email: res.email, resendAvailableIn: res.resendAvailableIn, demoOtp: res.demoOtp, at: Date.now() }, "session");
       track({ category: "auth", action: "signup", step: 1, status: "success", label: "Details submitted, code sent" });
@@ -111,6 +114,23 @@ export function SignupForm() {
           <PasswordStrength password={form.password} />
         </div>
       </div>
+      {referral && !showReferral ? (
+        <p className="flex items-center gap-2 rounded-xl border border-dashed border-accent-300 bg-accent-50/70 px-3.5 py-2 text-sm text-navy-700">
+          <Gift className="h-4 w-4 shrink-0 text-accent-600" />
+          <span>
+            Invite code <b translate="no">{referral}</b> applied: you get extra free tests after verifying your email.
+          </span>
+          <button type="button" onClick={() => setShowReferral(true)} className="ml-auto text-xs font-semibold text-navy-600 hover:text-navy-900">
+            Change
+          </button>
+        </p>
+      ) : showReferral ? (
+        <Field label="Friend's invite code (optional)" icon={<Gift className="h-4 w-4" />} placeholder="e.g. AARAV7K2Q" value={referral} onChange={(e) => setReferral(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))} />
+      ) : (
+        <button type="button" onClick={() => setShowReferral(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-600 hover:text-navy-900">
+          <Gift className="h-4 w-4 text-accent-600" /> Have a friend's invite code?
+        </button>
+      )}
       <Button type="submit" size="lg" className="w-full" loading={loading}>
         {editing && previousEmail ? "Save & send new code" : "Create account"}
       </Button>

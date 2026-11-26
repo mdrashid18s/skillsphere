@@ -5,6 +5,8 @@ import { Bookmark } from "lucide-react";
 import type { AnswerState, AttemptQuestion, OptionKey } from "@/types/test";
 import { cn } from "@/utils/cn";
 import { QuestionImage, RichText } from "@/components/common/RichText";
+import { BookmarkButton } from "./BookmarkButton";
+import { QuestionLangToggle, useQuestionLang } from "./QuestionLang";
 
 interface Props {
   question: AttemptQuestion;
@@ -14,6 +16,8 @@ interface Props {
 }
 
 export function QuestionView({ question, answer, total, onSelect }: Props) {
+  const { pick } = useQuestionLang();
+  const hasHindi = !!question.textHi;
   return (
     <AnimatePresence mode="wait">
       <motion.section key={question.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} aria-labelledby={`q-${question.id}`}>
@@ -31,11 +35,13 @@ export function QuestionView({ question, answer, total, onSelect }: Props) {
               </span>
             )}
             <span className="rounded-full bg-navy-50 px-2 py-0.5 font-medium">+{question.marks} / −1</span>
+            <QuestionLangToggle available={hasHindi} />
+            <BookmarkButton questionId={question.id} compact />
           </span>
         </div>
 
         <p id={`q-${question.id}`} className="mt-4 text-[17px] font-medium leading-relaxed text-navy-900 sm:text-lg">
-          <RichText text={question.text} />
+          <RichText text={pick(question.text, question.textHi)} />
         </p>
         <QuestionImage src={question.imageUrl} />
 
@@ -54,7 +60,7 @@ export function QuestionView({ question, answer, total, onSelect }: Props) {
                 )}
               >
                 <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl font-display text-sm font-bold transition", checked ? "bg-primary-700 text-white" : "bg-navy-50 text-navy-600 group-hover:bg-primary-100 group-hover:text-primary-800")}>{o.key}</span>
-                <RichText text={o.text} className={cn("min-w-0 text-[15px]", checked ? "font-semibold text-primary-950" : "text-navy-800")} />
+                <RichText text={pick(o.text, o.textHi)} className={cn("min-w-0 text-[15px]", checked ? "font-semibold text-primary-950" : "text-navy-800")} />
               </button>
             );
           })}

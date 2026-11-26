@@ -11,12 +11,15 @@ import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedba
 import { QuestionImage, RichText } from "@/components/common/RichText";
 import type { OptionKey } from "@/types/test";
 import { cn } from "@/utils/cn";
+import { BookmarkButton } from "@/components/test/BookmarkButton";
+import { QuestionLangToggle, useQuestionLang } from "@/components/test/QuestionLang";
 
 const DIFF_TONE = { easy: "success", medium: "warning", hard: "danger" } as const;
 
 /** One past mistake: answer it again, then see the right answer and the explanation. */
 function MistakeCard({ m, index }: { m: MistakeItem; index: number }) {
   const [pick, setPick] = useState<OptionKey | null>(null);
+  const lang = useQuestionLang();
   const done = pick !== null;
   const right = pick === m.correctOption;
 
@@ -26,11 +29,12 @@ function MistakeCard({ m, index }: { m: MistakeItem; index: number }) {
         <span className="font-semibold text-navy-900">Q{index + 1}</span>
         {m.subject && <span>{m.subject}</span>}
         {m.topic && <span>· {m.topic}</span>}
-        <Badge tone={DIFF_TONE[m.difficulty]} className="ml-auto capitalize">
+        <BookmarkButton questionId={m.questionId} compact className="ml-auto" />
+        <Badge tone={DIFF_TONE[m.difficulty]} className="capitalize">
           {m.difficulty}
         </Badge>
       </div>
-      <RichText as="p" text={m.text} className="mt-3 text-[15px] font-medium leading-relaxed text-navy-900" />
+      <RichText as="p" text={lang.pick(m.text, m.textHi)} className="mt-3 text-[15px] font-medium leading-relaxed text-navy-900" />
       <QuestionImage src={m.imageUrl} />
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -50,7 +54,7 @@ function MistakeCard({ m, index }: { m: MistakeItem; index: number }) {
               )}
             >
               <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold", isCorrect ? "bg-success-600 text-white" : isWrongPick ? "bg-danger-600 text-white" : "bg-navy-50 text-navy-700")}>{o.key}</span>
-              <RichText text={o.text} className="pt-0.5" />
+              <RichText text={lang.pick(o.text, o.textHi)} className="pt-0.5" />
             </button>
           );
         })}
@@ -66,7 +70,7 @@ function MistakeCard({ m, index }: { m: MistakeItem; index: number }) {
           {m.explanation && (
             <div className="mt-3 flex gap-2 text-navy-700">
               <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
-              <RichText as="div" text={m.explanation} />
+              <RichText as="div" text={lang.pick(m.explanation, m.explanationHi)} />
             </div>
           )}
           <button type="button" onClick={() => setPick(null)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-navy-700 hover:text-navy-900">
@@ -97,9 +101,12 @@ export default function MistakesPage() {
         description="Questions you got wrong in your tests. Answer them again; the right answer and explanation show after you pick."
         action={
           items.length > 1 ? (
+            <div className="flex items-center gap-2">
+            <QuestionLangToggle available={items.some((m) => !!m.textHi)} />
             <Button variant="outline" size="sm" leftIcon={<Shuffle className="h-4 w-4" />} onClick={() => setSeed((s) => s + 1)}>
               Shuffle
             </Button>
+            </div>
           ) : undefined
         }
       />

@@ -46,6 +46,9 @@ function initialPayload(q: AdminQuestion | undefined, catalog: AdminCatalog): Qu
       status: q.status,
       source: q.source ?? "practice",
       year: q.year ?? null,
+      textHi: q.textHi ?? "",
+      optionsHi: { A: q.optionsHi?.A ?? "", B: q.optionsHi?.B ?? "", C: q.optionsHi?.C ?? "", D: q.optionsHi?.D ?? "" },
+      explanationHi: q.explanationHi ?? "",
     };
   }
   return {
@@ -64,12 +67,16 @@ function initialPayload(q: AdminQuestion | undefined, catalog: AdminCatalog): Qu
     status: "draft",
     source: "practice",
     year: null,
+    textHi: "",
+    optionsHi: { A: "", B: "", C: "", D: "" },
+    explanationHi: "",
   };
 }
 
 export function QuestionForm({ initial, catalog, onSubmit, onCancel, saving }: { initial?: AdminQuestion; catalog: AdminCatalog; onSubmit: (q: QuestionPayload) => void; onCancel: () => void; saving: boolean }) {
   const [q, setQ] = useState<QuestionPayload>(() => initialPayload(initial, catalog));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [showHindi, setShowHindi] = useState(() => !!initial?.textHi);
   const set = <K extends keyof QuestionPayload>(k: K, v: QuestionPayload[K]) => setQ((p) => ({ ...p, [k]: v }));
 
   // Cascade: class/exam → its subjects → topics → subtopics.
@@ -193,6 +200,30 @@ export function QuestionForm({ initial, catalog, onSubmit, onCancel, saving }: {
         </label>
         <textarea id="qf-exp" rows={2} value={q.explanation} onChange={(e) => set("explanation", e.target.value)} className={cn(area, errors.explanation ? bad : ok)} />
         {errors.explanation && <p className="mt-1.5 text-[13px] text-danger-600">{errors.explanation}</p>}
+      </div>
+
+      <div className="rounded-xl border border-navy-100 bg-surface/60">
+        <button type="button" onClick={() => setShowHindi((s) => !s)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-navy-800" aria-expanded={showHindi}>
+          <span>
+            Hindi medium <span className="font-normal text-navy-500">(optional) — students who pick हिं in the test see this text</span>
+          </span>
+          <span className="text-xs text-navy-500">{q.textHi ? "Added" : showHindi ? "Hide" : "Add"}</span>
+        </button>
+        {showHindi && (
+          <div translate="no" className="space-y-3 border-t border-navy-100 px-4 pb-4 pt-3">
+            <textarea rows={3} value={q.textHi ?? ""} onChange={(e) => set("textHi", e.target.value)} placeholder="प्रश्न हिंदी में" aria-label="Question in Hindi" className={cn(area, ok)} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {KEYS.map((k) => (
+                <label key={k} className="flex items-center gap-2 rounded-xl border border-navy-200 bg-white p-1.5 pl-3">
+                  <span className="w-5 text-sm font-bold text-navy-500">{k}</span>
+                  <input value={q.optionsHi?.[k] ?? ""} onChange={(e) => set("optionsHi", { ...q.optionsHi, [k]: e.target.value })} aria-label={`Option ${k} in Hindi`} placeholder={`विकल्प ${k}`} className="h-9 min-w-0 flex-1 rounded-lg bg-transparent px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200" />
+                </label>
+              ))}
+            </div>
+            <textarea rows={2} value={q.explanationHi ?? ""} onChange={(e) => set("explanationHi", e.target.value)} placeholder="व्याख्या हिंदी में" aria-label="Explanation in Hindi" className={cn(area, ok)} />
+            <p className="text-xs text-navy-500">Leave a box empty to show the English text for that part.</p>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

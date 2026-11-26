@@ -4,7 +4,9 @@ namespace App\Http\Requests\Testing;
 
 use App\Models\Subject;
 use App\Models\Subtopic;
+use App\Models\Test;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StartAttemptRequest extends FormRequest
@@ -14,16 +16,26 @@ class StartAttemptRequest extends FormRequest
         return true;
     }
 
+    /** topic (one subtopic first), mock (whole subject) or pyq (previous-year questions of the subject). */
+    public function mode(): string
+    {
+        return in_array($this->input('mode'), Test::MODES, true) ? $this->input('mode') : Test::MODE_TOPIC;
+    }
+
     public function rules(): array
     {
+        $needsTopic = fn () => $this->mode() === Test::MODE_TOPIC;
+
         return [
             'category' => ['required', 'in:class,entrance'],
+            'mode' => ['nullable', Rule::in(Test::MODES)],
+            'year' => ['nullable', 'integer', 'between:1990,2100'],
             'class_id' => ['required_if:category,class', 'nullable', 'integer', 'exists:classes,id'],
             'board_id' => ['required_if:category,class', 'nullable', 'integer', 'exists:boards,id'],
             'exam_id' => ['required_if:category,entrance', 'nullable', 'integer', 'exists:entrance_exams,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'topic_id' => ['required', 'integer', 'exists:topics,id'],
-            'subtopic_id' => ['required', 'integer', 'exists:subtopics,id'],
+            'topic_id' => [Rule::requiredIf($needsTopic), 'nullable', 'integer', 'exists:topics,id'],
+            'subtopic_id' => [Rule::requiredIf($needsTopic), 'nullable', 'integer', 'exists:subtopics,id'],
         ];
     }
 
@@ -34,11 +46,13 @@ class StartAttemptRequest extends FormRequest
             if ($v->errors()->isNotEmpty()) {
                 return;
             }
-            $sub = Subtopic::query()->with('topic')->find($this->integer('subtopic_id'));
-            if (! $sub || $sub->topic_id !== $this->integer('topic_id') || $sub->topic->subject_id !== $this->integer('subject_id')) {
-                $v->errors()->add('subtopic_id', 'This subtopic does not belong to the selected topic and subject.');
+            if ($this->mode() === Test::MODE_TOPIC) {
+                $sub = Subtopic::query()->with('topic')->find($this->integer('subtopic_id'));
+                if (! $sub || $sub->topic_id !== $this->integer('topic_id') || $sub->topic->subject_id !== $this->integer('subject_id')) {
+                    $v->errors()->add('subtopic_id', 'This subtopic does not belong to the selected topic and subject.');
 
-                return;
+                    return;
+                }
             }
             // The subject must belong to the chosen class / exam (subjects.class_id / subjects.entrance_exam_id).
             $offered = Subject::query()->whereKey($this->integer('subject_id'))->where('is_active', true)
@@ -48,5 +62,11 @@ class StartAttemptRequest extends FormRequest
                 $v->errors()->add('subject_id', 'This subject is not offered for the selected class or exam.');
             }
         }];
+    }
+
+    /** The validated selection with the mode filled in. */
+    public function selection(): array
+    {
+        return $this->validated() + ['mode' => $this->mode()];
     }
 }

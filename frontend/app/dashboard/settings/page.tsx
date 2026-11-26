@@ -14,6 +14,7 @@ import { DEMO_MODE } from "@/utils/config";
 import { resetDb } from "@/services/demo/db";
 import { tokenStore } from "@/services/http";
 import { ChangePasswordCard } from "@/components/common/ChangePasswordCard";
+import { ParentReportCard } from "@/components/profile/ParentReportCard";
 
 interface Prefs {
   emailResults: boolean;
@@ -71,7 +72,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Password, email notifications and app preferences." />
+      <PageHeader title="Settings" description="Password, email notifications, parent report and app preferences." />
       <div className="grid max-w-3xl gap-6">
         {!DEMO_MODE && <ChangePasswordCard />}
         <Card>
@@ -81,6 +82,7 @@ export default function SettingsPage() {
             <Toggle checked={prefs.weeklyDigest} onChange={(v) => void update({ weeklyDigest: v })} label="Weekly progress digest" description="Every Monday morning: your tests, scores and topics to practise from the last 7 days." />
           </CardBody>
         </Card>
+        {!DEMO_MODE && <ParentReportCard />}
         {DEMO_MODE && (
           <Card>
             <CardHeader title="Demo data" subtitle="Demo mode keeps all accounts and tests in this browser only." />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, Award, BarChart3, BookOpenText, ClipboardList, Crown, LayoutDashboard, LogOut, PlayCircle, RotateCcw, Settings, ShieldCheck, Timer, Trophy, UserRound } from "lucide-react";
+import { ArrowRight, Award, BarChart3, BookmarkCheck, BookOpenText, ClipboardList, Crown, LayoutDashboard, LogOut, PlayCircle, RotateCcw, Settings, ShieldCheck, Timer, Trophy, UserRound } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { ButtonLink } from "@/components/common/Button";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
@@ -25,6 +25,7 @@ const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; ico
       { path: "/dashboard/tests", label: "nav.myTests", icon: ClipboardList },
       { path: "/notes", label: "nav.notes", icon: BookOpenText },
       { path: "/mistakes", label: "nav.mistakes", icon: RotateCcw },
+      { path: "/bookmarks", label: "nav.bookmarks", icon: BookmarkCheck },
     ],
   },
   {

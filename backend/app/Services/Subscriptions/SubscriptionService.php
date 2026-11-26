@@ -30,6 +30,12 @@ class SubscriptionService
         return (int) PlatformSetting::get('free_tests', self::DEFAULT_FREE_TESTS);
     }
 
+    /** The platform allowance plus the extra free tests this student earned by inviting friends. */
+    public function freeTestLimitFor(User $user): int
+    {
+        return $this->freeTestLimit() + (int) $user->bonus_free_tests;
+    }
+
     public function setFreeTestLimit(int $limit, int $adminId): int
     {
         PlatformSetting::put('free_tests', $limit, $adminId);
@@ -80,7 +86,7 @@ class SubscriptionService
         $track = $test->class_id ? Plan::CLASS_WISE : Plan::ENTRANCE;
         $freeTrack = $this->freeTrack($user);
 
-        return ($freeTrack === null || $freeTrack === $track) && $this->testsStarted($user)[$track] < $this->freeTestLimit();
+        return ($freeTrack === null || $freeTrack === $track) && $this->testsStarted($user)[$track] < $this->freeTestLimitFor($user);
     }
 
     public function canStart(User $user, Test $test): bool
@@ -105,7 +111,7 @@ class SubscriptionService
         $scope = $test->schoolClass?->name ?? $test->entranceExam?->short_name ?? 'this exam';
         $track = $test->class_id ? Plan::CLASS_WISE : Plan::ENTRANCE;
         $freeTrack = $this->freeTrack($user);
-        $limit = $this->freeTestLimit();
+        $limit = $this->freeTestLimitFor($user);
         $plan = Plan::query()->where('is_active', true)
             ->when($test->class_id, fn ($q) => $q->where('class_id', $test->class_id), fn ($q) => $q->where('entrance_exam_id', $test->entrance_exam_id))
             ->value('id');
@@ -129,7 +135,7 @@ class SubscriptionService
      */
     public function summary(User $user): array
     {
-        $limit = $this->freeTestLimit();
+        $limit = $this->freeTestLimitFor($user);
         $freeTrack = $this->freeTrack($user);
         $used = $freeTrack ? $this->testsStarted($user)[$freeTrack] : 0;
 

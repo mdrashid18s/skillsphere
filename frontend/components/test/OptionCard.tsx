@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { cn } from "@/utils/cn";
 
-export function OptionCard({ selected, onClick, title, description, icon, index = 0 }: { selected: boolean; onClick: () => void; title: string; description?: string; icon?: ReactNode; index?: number }) {
+export function OptionCard({ selected, onClick, title, description, icon, index = 0, muted = false }: { selected: boolean; onClick: () => void; title: string; description?: string; icon?: ReactNode; index?: number; muted?: boolean }) {
   return (
     <motion.button
       type="button"
@@ -17,6 +17,7 @@ export function OptionCard({ selected, onClick, title, description, icon, index 
       className={cn(
         "group relative flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200",
         selected ? "border-primary-400 bg-primary-50/70 shadow-[0_0_0_4px_rgba(24,32,47,0.10)]" : "border-navy-100 bg-white hover:-translate-y-0.5 hover:border-navy-200 hover:shadow-soft",
+        muted && "opacity-60",
       )}
     >
       {icon && <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl transition", selected ? "bg-primary-700 text-white" : "bg-navy-50 text-navy-600 group-hover:bg-primary-50 group-hover:text-primary-700")}>{icon}</span>}
