@@ -21,6 +21,8 @@ export interface TestResult {
   title: string;
   labels: SelectionLabels;
   status: "submitted" | "auto_submitted";
+  /** Why it was auto-submitted; null when the student submitted. */
+  submitReason?: "time_up" | "left_window" | null;
   score: number;
   maxScore: number;
   correct: number;

@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ContactMessageRequest;
+use App\Models\ContactMessage;
+use App\Models\PlatformSetting;
+use App\Models\User;
+use App\Notifications\ContactMessageReceived;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
+
+/** Public Contact us page: the contact details the admin set, and the message form. */
+class ContactController extends Controller
+{
+    public const DETAILS_KEY = 'contact_details';
+
+    public const DETAIL_FIELDS = ['email', 'phone', 'whatsapp', 'address', 'hours'];
+
+    /**
+     * Contact details with every field present (null when not set).
+     *
+     * @return array<string, string|null>
+     */
+    public static function details(): array
+    {
+        $saved = (array) PlatformSetting::get(self::DETAILS_KEY, []);
+
+        return collect(self::DETAIL_FIELDS)->mapWithKeys(fn (string $f) => [$f => filled($saved[$f] ?? null) ? (string) $saved[$f] : null])->all();
+    }
+
+    /** GET /public/contact */
+    public function show(): JsonResponse
+    {
+        return $this->ok(self::details());
+    }
+
+    /** POST /public/contact — saves the message and emails the super admins. */
+    public function store(ContactMessageRequest $request): JsonResponse
+    {
+        $data = $request->safe()->only(['name', 'email', 'phone', 'topic', 'message']);
+
+        $message = ContactMessage::query()->create([
+            ...$data,
+            'user_id' => Auth::guard('sanctum')->user()?->id,
+            'ip' => $request->ip(),
+        ]);
+
+        $admins = User::query()->where('role', User::ROLE_SUPER_ADMIN)->get();
+        Notification::send($admins, new ContactMessageReceived($message));
+
+        return $this->ok(['id' => (string) $message->id], 201);
+    }
+}

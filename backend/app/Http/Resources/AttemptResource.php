@@ -8,6 +8,7 @@ use App\Models\Test;
 use App\Models\TestAttempt;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Services\Testing\AttemptService;
+use App\Services\Testing\TestRules;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -36,6 +37,12 @@ class AttemptResource extends JsonResource
             'expiresAt' => $a->expires_at->toIso8601String(),
             'serverNow' => now()->toIso8601String(),
             'focusLosses' => (int) $a->focus_losses,
+            // Screen lock for this course (set by the super admin): full screen + tab check, and warnings before auto-submit.
+            'integrity' => (function () use ($a) {
+                $i = app(TestRules::class)->integrity($a->test->class_id, $a->test->entrance_exam_id);
+
+                return ['screenLock' => $i['screen_lock'], 'maxWarnings' => $i['max_warnings']];
+            })(),
             'otherDevice' => $request->user() ? AttemptService::onOtherDevice($a, $request->user()) : false,
             'access' => self::access($a),
             'questions' => $a->answers->map(fn (StudentAnswer $s) => [
@@ -97,8 +104,8 @@ class AttemptResource extends JsonResource
             'examId' => $t->entrance_exam_id ? (string) $t->entrance_exam_id : null,
             'subjectId' => (string) $t->subject_id,
             'mode' => $t->mode ?? Test::MODE_TOPIC,
-            'year' => $t->pyq_year ? (string) $t->pyq_year : null,
-            // A mock / PYQ paper covers the whole subject: its anchor topic is not a choice the student made.
+            'set' => $t->paper_set ? (string) $t->paper_set : null,
+            // A whole-subject paper: its anchor topic is not a choice the student made.
             'topicId' => self::isTopicTest($t) ? (string) $t->topic_id : null,
             'subtopicId' => self::isTopicTest($t) ? (string) $t->subtopic_id : null,
         ]);
@@ -116,7 +123,8 @@ class AttemptResource extends JsonResource
             'subject' => $t->subject->name,
             'mode' => match ($t->mode) {
                 Test::MODE_MOCK => 'Full mock test',
-                Test::MODE_PYQ => $t->pyq_year ? "Previous year questions {$t->pyq_year}" : 'Previous year questions',
+                Test::MODE_PATTERN => 'Exam-pattern paper',
+                Test::MODE_PAPER => "Practice paper · Set {$t->paper_set}",
                 default => null,
             },
             'topic' => self::isTopicTest($t) ? $t->topic->name : null,

@@ -1,0 +1,45 @@
+{
+  "course": { "exam": "bitsat" },
+  "subjects": {
+    "English Proficiency & Logical Reasoning": [
+      ["Choose the synonym of 'lucid'.", ["clear", "dark", "complex", "lazy"], 0, "Lucid means clear and easy to understand.", "e"],
+      ["Choose the antonym of 'frugal'.", ["thrifty", "extravagant", "careful", "simple"], 1, "Frugal (economical) ↔ extravagant.", "m"],
+      ["Find the odd one out: Apple, Mango, Carrot, Banana", ["Apple", "Mango", "Carrot", "Banana"], 2, "Carrot is a vegetable; the rest are fruits.", "e"],
+      ["Complete the series: 2, 6, 12, 20, 30, ?", ["40", "42", "36", "44"], 1, "Differences are 4, 6, 8, 10, 12: 30 + 12 = 42.", "m"],
+      ["If CAT is coded as DBU, how is DOG coded?", ["EPH", "EPG", "CNF", "DPH"], 0, "Each letter moves one step forward: D→E, O→P, G→H.", "m"],
+      ["Choose the correctly spelt word.", ["accommodate", "accomodate", "acommodate", "accommadate"], 0, "accommodate: double c, double m.", "m"],
+      ["All roses are flowers. Some flowers fade quickly. Which conclusion follows?", ["All roses fade quickly.", "Some roses fade quickly.", "No definite conclusion about roses fading follows.", "No rose is a flower."], 2, "'Some flowers' need not include any roses, so nothing definite follows.", "h"],
+      ["Choose the correct preposition: He is accused ___ theft.", ["for", "of", "with", "on"], 1, "'Accused of' is the correct collocation.", "e"]
+    ],
+    "Physics": [
+      ["The unit of electric field is ___.", ["N/C", "C/N", "J/C·m", "V·m"], 0, "E = F/q, so N/C (equivalently V/m).", "e"],
+      ["A ball is thrown up at 20 m/s (g = 10 m/s²). The time to reach maximum height is ___.", ["1 s", "2 s", "4 s", "20 s"], 1, "t = u/g = 20/10 = 2 s.", "e"],
+      ["The focal length of a concave mirror of radius of curvature 30 cm is ___.", ["15 cm", "30 cm", "60 cm", "10 cm"], 0, "f = R/2 = 15 cm.", "e"],
+      ["The de Broglie wavelength of a particle is λ = ?", ["h/p", "p/h", "hp", "h/m"], 0, "λ = h/p.", "m"],
+      ["Two capacitors of 3 µF and 6 µF in series have an equivalent capacitance of ___.", ["9 µF", "2 µF", "4.5 µF", "18 µF"], 1, "1/C = 1/3 + 1/6 = 1/2 → C = 2 µF.", "m"],
+      ["The SI unit of magnetic flux is ___.", ["tesla", "weber", "henry", "gauss"], 1, "Magnetic flux: weber (Wb).", "e"],
+      ["In an adiabatic process ___.", ["no heat is exchanged", "temperature is constant", "pressure is constant", "volume is constant"], 0, "Adiabatic: Q = 0.", "m"],
+      ["A body moving in a circle of radius 2 m at 4 m/s has centripetal acceleration ___.", ["2 m/s²", "8 m/s²", "16 m/s²", "4 m/s²"], 1, "a = v²/r = 16/2 = 8 m/s².", "h"]
+    ],
+    "Chemistry": [
+      ["The oxidation number of Mn in KMnO₄ is ___.", ["+2", "+4", "+7", "+6"], 2, "+1 + x + 4(−2) = 0 → x = +7.", "m"],
+      ["Which gas is evolved when zinc reacts with dilute HCl?", ["Oxygen", "Hydrogen", "Chlorine", "Carbon dioxide"], 1, "Zn + 2HCl → ZnCl₂ + H₂.", "e"],
+      ["The general formula of alkanes is ___.", ["CₙH₂ₙ", "CₙH₂ₙ₊₂", "CₙH₂ₙ₋₂", "CₙHₙ"], 1, "Saturated hydrocarbons: CₙH₂ₙ₊₂.", "e"],
+      ["Which of these is an aromatic compound?", ["Hexane", "Benzene", "Cyclohexane", "Ethene"], 1, "Benzene has a delocalised π-electron ring.", "e"],
+      ["For a first-order reaction, the half-life ___.", ["depends on initial concentration", "is independent of initial concentration", "is always 1 s", "doubles each time"], 1, "t½ = 0.693/k.", "m"],
+      ["Which quantum number has values −l to +l?", ["n", "l", "mₗ", "mₛ"], 2, "The magnetic quantum number mₗ.", "m"],
+      ["The element with electronic configuration 2, 8, 8, 2 is ___.", ["Calcium", "Magnesium", "Potassium", "Argon"], 0, "20 electrons: calcium.", "e"],
+      ["Which has the highest boiling point?", ["H₂O", "H₂S", "H₂Se", "H₂Te"], 0, "Hydrogen bonding in water raises its boiling point.", "h"]
+    ],
+    "Mathematics": [
+      ["The number of ways to arrange the letters of 'CAT' is ___.", ["3", "6", "9", "27"], 1, "3! = 6.", "e"],
+      ["If log₂ x = 5, then x = ?", ["10", "25", "32", "64"], 2, "x = 2⁵ = 32.", "e"],
+      ["The distance between (0, 0) and (3, 4) is ___.", ["5", "7", "1", "25"], 0, "√(9 + 16) = 5.", "e"],
+      ["The 10th term of the AP 3, 7, 11, … is ___.", ["39", "40", "43", "37"], 0, "a + 9d = 3 + 36 = 39.", "m"],
+      ["d/dx (ln x) = ?", ["x", "1/x", "eˣ", "ln x / x"], 1, "Standard derivative.", "e"],
+      ["The equation of a circle with centre (0, 0) and radius 3 is ___.", ["x² + y² = 3", "x² + y² = 9", "x + y = 3", "x² − y² = 9"], 1, "x² + y² = r².", "m"],
+      ["If P(A) = 0.3, then P(not A) = ?", ["0.3", "0.7", "1.3", "0"], 1, "P(A′) = 1 − 0.3.", "e"],
+      ["The maximum value of 3 sin x + 4 cos x is ___.", ["5", "7", "1", "12"], 0, "√(3² + 4²) = 5.", "h"]
+    ]
+  }
+}

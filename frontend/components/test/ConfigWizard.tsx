@@ -5,15 +5,19 @@ import { useSite } from "@/contexts/SiteContext";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Dna, FileClock, FlaskConical, GraduationCap, Layers, Microscope, PlayCircle, Sigma, Target, Timer, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Atom, BookOpen, ClipboardList, Dna, FileClock, FlaskConical, GraduationCap, Layers, Maximize, Microscope, PlayCircle, Sigma, Target, Timer, Trophy } from "lucide-react";
 import type { CatalogItem, SelectionLabels, TestCategory, TestSelection } from "@/types/catalog";
 import type { TestSummaryConfig } from "@/types/test";
 import { catalogService } from "@/services/catalog.service";
 import { testService } from "@/services/test.service";
 import { testModeService, type TestModes } from "@/services/features.service";
+import { subscriptionService } from "@/services/subscription.service";
+import type { Subscription } from "@/types/subscription";
 import { ApiError } from "@/types/api";
 import { useToast } from "@/contexts/ToastContext";
 import { accessToast } from "@/utils/testAccess";
+import { enterFullscreen, exitFullscreen } from "@/utils/fullscreen";
+import { formatMinutes as formatDuration } from "@/utils/format";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
@@ -32,7 +36,7 @@ const STEP_TITLE: Record<StepKey, { title: string; hint: string }> = {
   board: { title: "Select your board", hint: "We align topics to your curriculum." },
   exam: { title: "Select an entrance exam", hint: "Questions follow the exam pattern." },
   subject: { title: "Select a subject", hint: "Choose what you want to practise." },
-  mode: { title: "Select test type", hint: "One topic, a full-length mock test, or previous year questions." },
+  mode: { title: "Select test type", hint: "One topic, a full-length mock test, an exam-pattern paper or a practice paper." },
   topic: { title: "Select a topic", hint: "Narrow it down to a chapter." },
   subtopic: { title: "Select a subtopic", hint: "The test focuses here first." },
 };
@@ -42,48 +46,66 @@ const SUBJECT_ICON = { atom: Atom, flask: FlaskConical, sigma: Sigma, dna: Dna, 
 interface Opt extends CatalogItem {
   meta?: string;
   icon?: keyof typeof SUBJECT_ICON;
-  /** Test type not available yet (e.g. no previous year questions for this subject). */
+  /** Test type not available yet (e.g. not enough questions in this subject). */
   unavailable?: string;
+  /** Needs a package the student doesn't have (practice papers). */
+  locked?: string;
 }
 
-const MODE_ICON = { topic: Target, mock: Timer, pyq: FileClock } as const;
+const MODE_ICON = { topic: Target, mock: Timer, pattern: ClipboardList, paper: FileClock } as const;
 
 function stepsFor(c: TestCategory, mode?: TestSelection["mode"]): StepKey[] {
   const head: StepKey[] = c === "class" ? ["class", "board", "subject", "mode"] : ["exam", "subject", "mode"];
-  // A full mock test / PYQ paper covers the whole subject: no topic or subtopic to pick.
-  return mode === "mock" || mode === "pyq" ? head : [...head, "topic", "subtopic"];
+  // A full mock test or paper covers the whole subject: no topic or subtopic to pick.
+  return mode === "mock" || mode === "pattern" || mode === "paper" ? head : [...head, "topic", "subtopic"];
 }
 
-/** The value of a step in a selection ("pyq:2023" for one year of previous year questions). */
+/** The value of a step in a selection ("paper:3" for practice paper Set 3). */
 function valueOf(step: StepKey, sel: TestSelection): string | undefined {
-  if (step === "mode") return sel.mode === "pyq" && sel.year ? `pyq:${sel.year}` : sel.mode;
+  if (step === "mode") return sel.mode === "paper" && sel.set ? `paper:${sel.set}` : sel.mode;
   return sel[FIELD[step] as Exclude<Field, "mode">];
 }
 
 /** Questions and minutes of the paper for the chosen test type. */
 function configFor(base: TestSummaryConfig, sel: TestSelection, modes: TestModes | null): TestSummaryConfig {
   if (sel.mode === "mock" && modes) return { ...base, totalQuestions: modes.mock.questions, durationMinutes: modes.mock.minutes };
-  if (sel.mode === "pyq" && modes) {
-    const pool = sel.year ? (modes.pyq.years.find((y) => String(y.year) === sel.year)?.questions ?? 0) : modes.pyq.questions;
+  if ((sel.mode === "pattern" || sel.mode === "paper") && modes) {
+    const pool = sel.mode === "paper" ? (modes.papers?.questions ?? 0) : (modes.pattern?.questions ?? 0);
     const total = Math.min(base.totalQuestions, pool);
     return { ...base, totalQuestions: total, durationMinutes: Math.max(5, Math.ceil((base.durationMinutes * total) / Math.max(1, base.totalQuestions))) };
   }
   return base;
 }
 
-async function modeOptions(sel: TestSelection, config: TestSummaryConfig | null): Promise<{ options: Opt[]; modes: TestModes }> {
+/** Practice papers come with the course's package; `papersOpen` false marks them locked (null = not known yet). */
+async function modeOptions(sel: TestSelection, config: TestSummaryConfig | null, papersOpen: boolean | null = null): Promise<{ options: Opt[]; modes: TestModes }> {
+  const r = await modeOptionsRaw(sel, config);
+  if (papersOpen !== false) return r;
+  const locked = "Practice papers come with your course package. Subscribe to unlock them.";
+  return { ...r, options: r.options.map((o) => (o.id.startsWith("paper") && !o.unavailable ? { ...o, meta: `Subscribe to unlock · ${o.meta}`, locked } : o)) };
+}
+
+async function modeOptionsRaw(sel: TestSelection, config: TestSummaryConfig | null): Promise<{ options: Opt[]; modes: TestModes }> {
   const m = await testModeService.forSubject(sel.subjectId ?? "");
   const q = config?.totalQuestions ?? 50;
   const min = config?.durationMinutes ?? 60;
   const options: Opt[] = [
-    { id: "topic", name: "Topic test", meta: `${q} questions · ${min} min · pick a topic and subtopic` },
+    { id: "topic", name: "Topic test", meta: `${q} questions · ${formatDuration(min)} · pick a topic and subtopic` },
     m.mock.available
-      ? { id: "mock", name: "Full mock test", meta: `${m.mock.questions} questions · ${m.mock.minutes} min · all ${m.mock.topics} topics` }
+      ? { id: "mock", name: "Full mock test", meta: `${m.mock.questions} questions · ${formatDuration(m.mock.minutes)} · all ${m.mock.topics} topics` }
       : { id: "mock", name: "Full mock test", meta: "Not enough questions in this subject yet", unavailable: "A full mock test needs more questions in this subject. Try a topic test for now." },
-    m.pyq.available
-      ? { id: "pyq", name: "Previous year questions", meta: `${m.pyq.questions} questions from past papers · all years` }
-      : { id: "pyq", name: "Previous year questions", meta: "Coming soon for this subject", unavailable: "Previous year questions for this subject are being added. Try a topic or mock test for now." },
-    ...m.pyq.years.map((y) => ({ id: `pyq:${y.year}`, name: `Previous year · ${y.year}`, meta: `${y.questions} questions from the ${y.year} paper` })),
+    // Exam-pattern paper: original questions in the board / exam pattern (not an official past paper).
+    ...(m.pattern?.available
+      ? [{ id: "pattern", name: "Exam-pattern paper", meta: `${Math.min(q, m.pattern.questions)} questions in the board / exam pattern · not an official past paper` }]
+      : []),
+    // Practice papers Set 1–N: fixed full-syllabus papers, the same for every student (not official past papers).
+    ...(m.papers?.available
+      ? Array.from({ length: m.papers.sets }, (_, i) => ({
+          id: `paper:${i + 1}`,
+          name: `Practice paper · Set ${i + 1}`,
+          meta: `${m.papers!.questions} questions · ${formatDuration(Math.max(5, Math.ceil((min * m.papers!.questions) / Math.max(1, q))))} · full syllabus`,
+        }))
+      : []),
   ];
   return { options, modes: m };
 }
@@ -121,7 +143,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
   const [sel, setSel] = useState<TestSelection>(() => ({ ...(initial ?? {}), category, mode: initial?.mode ?? (initial?.subtopicId ? "topic" : undefined) }));
   const steps = useMemo(() => stepsFor(category, sel.mode), [category, sel.mode]);
   const [modes, setModes] = useState<TestModes | null>(null);
-  const [labels, setLabels] = useState<SelectionLabels>({ category: category === "class" ? "Class-wise" : "Entrance Exam" });
+  const [labels, setLabels] = useState<SelectionLabels>({ category: category === "class" ? "Classes" : "Entrance Exam" });
   const [stepIdx, setStepIdx] = useState(0);
   const [showSummary, setShowSummary] = useState(false);
   const [options, setOptions] = useState<Opt[] | null>(null);
@@ -136,16 +158,28 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
   const step = steps[stepIdx] as StepKey;
   const value = valueOf(step, sel);
 
+  // Practice papers are open only with a package for the chosen class / exam.
+  const [activeSubs, setActiveSubs] = useState<Subscription[] | null>(null);
   useEffect(() => {
-    testService.config().then(setConfig).catch(() => setConfig({ totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 }));
+    subscriptionService.summary().then((s) => setActiveSubs(s.active)).catch(() => setActiveSubs(null));
   }, []);
+  const courseId = category === "class" ? sel.classId : sel.examId;
+  const papersOpen = activeSubs && courseId ? activeSubs.some((s) => (category === "class" ? s.classId === courseId : s.examId === courseId)) : null;
+
+  // Rules depend on the course (the super admin can set them per class or exam).
+  useEffect(() => {
+    testService
+      .config(category === "class" ? { classId: sel.classId } : { examId: sel.examId })
+      .then(setConfig)
+      .catch(() => setConfig({ totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 }));
+  }, [category, sel.classId, sel.examId]);
 
   /* Deep link (e.g. a recommended test): resolve labels for prefilled values, then jump ahead. */
   useEffect(() => {
     if (!initial) return;
     let cancelled = false;
     (async () => {
-      const lbl: SelectionLabels = { category: category === "class" ? "Class-wise" : "Entrance Exam" };
+      const lbl: SelectionLabels = { category: category === "class" ? "Classes" : "Entrance Exam" };
       let reached = 0;
       const start: TestSelection = { ...initial, mode: initial.mode ?? (initial.subtopicId ? "topic" : undefined) };
       for (const [i, s] of steps.entries()) {
@@ -158,9 +192,18 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
             if (!cancelled) setModes(r.modes);
             opts = r.options;
           } else opts = await loadOptions(s, start);
-          const hit = opts.find((o) => o.id === v);
+          const hit = opts.find(
+            (o) =>
+              o.id === v ||
+              (s === "class" && (String((o as any).level) === String(v) || o.name.toLowerCase() === `class ${v}`.toLowerCase())) ||
+              (s === "board" && (o.name.toLowerCase() === String(v).toLowerCase() || (o as any).code?.toLowerCase() === String(v).toLowerCase())) ||
+              (s === "exam" && (o.id === v || o.name.toLowerCase() === String(v).toLowerCase() || (o as any).shortName?.toLowerCase() === String(v).toLowerCase()))
+          );
           if (!hit) break;
           lbl[LABEL_KEY[s]] = hit.name;
+          if (s !== "mode") {
+            start[FIELD[s] as Exclude<Field, "mode">] = hit.id;
+          }
           reached = i + 1;
         } catch {
           break;
@@ -169,7 +212,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
       if (cancelled) return;
       const clean: TestSelection = { category };
       steps.slice(0, reached).forEach((s) => {
-        if (s === "mode") Object.assign(clean, { mode: start.mode, year: start.year });
+        if (s === "mode") Object.assign(clean, { mode: start.mode, set: start.set });
         else clean[FIELD[s] as Exclude<Field, "mode">] = start[FIELD[s] as Exclude<Field, "mode">];
       });
       setSel(clean);
@@ -191,7 +234,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
     setLoadErr(null);
     const load =
       step === "mode"
-        ? modeOptions(sel, config).then((r) => {
+        ? modeOptions(sel, config, papersOpen).then((r) => {
             if (!cancelled) setModes(r.modes);
             return r.options;
           })
@@ -204,19 +247,25 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
     };
     // Reload only when the step or its parent choices change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, showSummary, resolving, nonce, sel.classId, sel.examId, sel.subjectId, sel.topicId, config]);
+  }, [step, showSummary, resolving, nonce, sel.classId, sel.examId, sel.subjectId, sel.topicId, config, papersOpen]);
 
   const choose = (o: Opt) => {
     if (o.unavailable) {
       toast.info(`${o.name} isn’t available yet`, o.unavailable);
       return;
     }
+    if (o.locked) {
+      toast.info("Subscribe to unlock these papers", o.locked);
+      router.push(href("/subscription"));
+      return;
+    }
     const idx = steps.indexOf(step);
     const next: TestSelection = { ...sel };
     if (step === "mode") {
-      const [mode, year] = o.id.split(":");
+      const [mode, extra] = o.id.split(":");
       next.mode = mode as TestSelection["mode"];
-      next.year = year;
+      // "paper:3" carries a practice paper set.
+      next.set = mode === "paper" ? extra : undefined;
     } else next[FIELD[step] as Exclude<Field, "mode">] = o.id;
     const nextLabels: SelectionLabels = { ...labels, [LABEL_KEY[step]]: o.name };
     // Clear everything after the changed step (topic and subtopic too when the test type changes).
@@ -224,7 +273,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
     later.forEach((s) => {
       if (s === "mode") {
         delete next.mode;
-        delete next.year;
+        delete next.set;
       } else delete next[FIELD[s] as Exclude<Field, "mode">];
       delete nextLabels[LABEL_KEY[s]];
     });
@@ -260,6 +309,8 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
 
   // No extra "Start this test?" popup: the student has just reviewed every choice on the summary.
   const start = async () => {
+    // With the screen lock on, the test runs in full screen: enter it now, while we still have the click (browsers require one).
+    if (config?.screenLock !== false) void enterFullscreen();
     setStarting(true);
     try {
       const attempt = await testService.start(sel);
@@ -272,6 +323,8 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
       router.push(href(`/test/${attempt.id}`));
     } catch (e) {
       setStarting(false);
+      // Didn't start: leave full screen, except to resume the test already running.
+      if (!(e instanceof ApiError && e.code === "attempt_in_progress")) exitFullscreen();
       if (e instanceof ApiError && e.code === "attempt_in_progress") setInProgressId(e.errors.attemptId?.[0] ?? null);
       else if (e instanceof ApiError && e.code === "subscription_required") {
         toast.error("Free tests used up", e.message);
@@ -361,12 +414,32 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
         </AnimatePresence>
       </div>
 
+      {/* The screen-lock rules the super admin set for this course. */}
+      {showSummary && config?.screenLock !== false && (
+        <p className="mt-6 flex items-start gap-2 rounded-2xl border border-accent-200 bg-accent-50/60 px-4 py-3 text-sm text-navy-700">
+          <Maximize className="mt-0.5 h-4 w-4 shrink-0 text-accent-700" />
+          {(config?.maxWarnings ?? 3) > 0 ? (
+            <span>
+              The test opens in <b>full screen</b>. Switching to another tab or app, or exiting full screen, gives a warning. After{" "}
+              <b>
+                {config?.maxWarnings ?? 3} {(config?.maxWarnings ?? 3) === 1 ? "warning" : "warnings"}
+              </b>
+              , doing it again <b>submits your test automatically</b>.
+            </span>
+          ) : (
+            <span>
+              The test opens in <b>full screen</b>. Switching to another tab or app, or exiting full screen, <b>submits your test straight away</b>.
+            </span>
+          )}
+        </p>
+      )}
+
       <div className="sticky bottom-0 -mx-4 mt-8 flex items-center justify-between gap-3 border-t border-navy-100 bg-surface/90 px-4 py-4 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
         <Button variant="outline" onClick={goBack} leftIcon={<ArrowLeft className="h-4 w-4" />} disabled={starting}>
           Back
         </Button>
         {showSummary ? (
-          <Button size="lg" onClick={start} loading={starting} leftIcon={<PlayCircle className="h-5 w-5" />}>
+          <Button variant="accent" size="lg" onClick={start} loading={starting} leftIcon={<PlayCircle className="h-5 w-5" />} className="font-bold">
             Start Test
           </Button>
         ) : (
@@ -387,7 +460,14 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
             <Button variant="outline" onClick={() => setInProgressId(null)}>
               Cancel
             </Button>
-            <Button onClick={() => router.push(href(`/test/${inProgressId}`))}>Resume test</Button>
+            <Button
+              onClick={() => {
+                void enterFullscreen();
+                router.push(href(`/test/${inProgressId}`));
+              }}
+            >
+              Resume test
+            </Button>
           </>
         }
       />

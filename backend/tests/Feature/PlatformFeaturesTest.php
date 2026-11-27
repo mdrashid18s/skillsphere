@@ -13,6 +13,7 @@ use App\Models\Subscription;
 use App\Models\TestAttempt;
 use App\Models\User;
 use App\Notifications\EmailOtpNotification;
+use App\Services\Subscriptions\SubscriptionService;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\PlanSeeder;
 use Database\Seeders\SampleQuestionSeeder;
@@ -133,6 +134,29 @@ class PlatformFeaturesTest extends TestCase
 
         $this->getJson('/api/v1/notes')->assertJsonPath('data.selected.unlocked', true);
         $this->get("/api/v1/notes/{$paid->id}/file")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_a_course_the_student_already_has_cannot_be_requested_again(): void
+    {
+        $plan = $this->class12Plan();
+        Subscription::query()->create(['user_id' => $this->student->id, 'plan_id' => $plan->id, 'class_id' => $plan->class_id, 'plan_name' => $plan->name, 'amount' => 999, 'test_count' => 10, 'status' => Subscription::ACTIVE, 'starts_at' => now()->subMinute()]);
+
+        $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $plan->id])->assertStatus(409)->assertJsonPath('code', 'already_subscribed');
+        $this->assertSame(0, Subscription::query()->where('status', Subscription::PENDING)->count());
+    }
+
+    public function test_an_approved_package_sets_the_students_profile_course(): void
+    {
+        $this->student->profile()->updateOrCreate([], ['target_exam' => 'CUET']);
+        $jee = Plan::query()->whereHas('entranceExam', fn ($q) => $q->where('short_name', 'JEE Main'))->firstOrFail();
+
+        $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $jee->id])->assertCreated();
+        $this->assertSame('CUET', $this->student->profile()->value('target_exam'));
+
+        $request = Subscription::query()->where('user_id', $this->student->id)->where('status', Subscription::PENDING)->firstOrFail();
+        app(SubscriptionService::class)->approve($request, $this->admin);
+
+        $this->assertSame('JEE Main', $this->student->profile()->value('target_exam'));
     }
 
     public function test_online_payment_activates_the_package_after_a_valid_signature(): void

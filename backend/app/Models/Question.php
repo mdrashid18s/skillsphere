@@ -17,7 +17,7 @@ class Question extends Model
 
     protected $fillable = [
         'category_id', 'class_id', 'entrance_exam_id', 'subject_id', 'topic_id', 'subtopic_id',
-        'difficulty', 'text', 'text_hi', 'image_path', 'explanation', 'explanation_hi', 'marks', 'status', 'source', 'year', 'created_by',
+        'difficulty', 'text', 'text_hi', 'image_path', 'explanation', 'explanation_hi', 'marks', 'status', 'source', 'created_by',
     ];
 
     /** Public URL of the question's diagram / photo, if any. */

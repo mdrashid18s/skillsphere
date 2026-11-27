@@ -31,8 +31,7 @@ class QuestionRequest extends FormRequest
             'explanation' => ['required', 'string', 'max:5000'],
             'marks' => ['required', 'integer', 'between:1,20'],
             'status' => ['required', 'in:draft,active,retired'],
-            'source' => ['nullable', 'in:practice,pyq,ncert,mock'],
-            'year' => ['nullable', 'required_if:source,pyq', 'integer', 'between:1990,2100'],
+            'source' => ['nullable', 'in:practice,ncert,mock'],
             // Hindi medium (optional): shown to students who choose Hindi in the test.
             'textHi' => ['nullable', 'string', 'max:5000'],
             'optionsHi' => ['nullable', 'array:A,B,C,D'],

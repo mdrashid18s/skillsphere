@@ -16,7 +16,8 @@ class InsightsController extends Controller
     {
         $data = $this->insights->dashboard($request->user());
         $done = array_filter($this->attempts->history($request->user(), 20), fn ($a) => $a['status'] !== 'in_progress');
-        $data['recentResults'] = array_values(array_slice($done, 0, 5));
+        // The dashboard card shows 5 at a time and scrolls for the rest.
+        $data['recentResults'] = array_values(array_slice($done, 0, 20));
 
         return $this->ok($data);
     }

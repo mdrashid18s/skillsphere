@@ -1,0 +1,75 @@
+{
+  "course": { "class": 8 },
+  "subjects": {
+    "Mathematics": [
+      ["Solve: 3x − 5 = 16", ["x = 7", "x = 11/3", "x = 3", "x = 21"], 0, "3x = 21, so x = 7.", "e"],
+      ["What is √144?", ["11", "12", "14", "72"], 1, "12 × 12 = 144.", "e"],
+      ["What is 2³ × 2²?", ["2⁵", "2⁶", "4⁵", "2¹"], 0, "Add the powers: 2^(3+2) = 2⁵ = 32.", "m"],
+      ["Expand (a + b)².", ["a² + b²", "a² + 2ab + b²", "a² − 2ab + b²", "2a + 2b"], 1, "(a + b)² = a² + 2ab + b².", "m"],
+      ["The sum of interior angles of a quadrilateral is ___.", ["180°", "270°", "360°", "540°"], 2, "A quadrilateral splits into two triangles: 2 × 180° = 360°.", "e"],
+      ["A cube has edge 4 cm. Its volume is ___.", ["16 cm³", "48 cm³", "64 cm³", "96 cm³"], 2, "Volume = a³ = 4³ = 64 cm³.", "m"],
+      ["An article bought for ₹800 is sold for ₹920. The profit per cent is ___.", ["12%", "15%", "20%", "120%"], 1, "Profit = 120; 120/800 × 100 = 15%.", "m"],
+      ["Factorise: x² − 9", ["(x − 3)²", "(x + 3)(x − 3)", "(x + 9)(x − 1)", "x(x − 9)"], 1, "a² − b² = (a + b)(a − b), with a = x, b = 3.", "h"]
+    ],
+    "Science": [
+      ["Which microorganism is used to make curd from milk?", ["Yeast", "Lactobacillus", "Plasmodium", "Rhizobium"], 1, "Lactobacillus bacteria turn milk into curd.", "m"],
+      ["Which fuel has the highest calorific value?", ["Coal", "Petrol", "Hydrogen", "Wood"], 2, "Hydrogen gives about 150,000 kJ/kg.", "h"],
+      ["Force = ?", ["mass × velocity", "mass × acceleration", "mass ÷ acceleration", "speed × time"], 1, "Newton's second law: F = ma.", "e"],
+      ["The unit of pressure is ___.", ["newton", "pascal", "joule", "watt"], 1, "1 pascal = 1 N/m².", "m"],
+      ["Sound cannot travel through ___.", ["air", "water", "steel", "vacuum"], 3, "Sound needs a medium; it cannot travel in a vacuum.", "e"],
+      ["Which part of the cell controls its activities?", ["Cell wall", "Nucleus", "Cytoplasm", "Vacuole"], 1, "The nucleus is the control centre of the cell.", "e"],
+      ["Metals react with oxygen to form ___ oxides.", ["acidic", "basic", "neutral", "no"], 1, "Metal oxides are generally basic.", "m"],
+      ["Which hormone controls blood sugar?", ["Adrenaline", "Insulin", "Thyroxine", "Estrogen"], 1, "Insulin from the pancreas lowers blood sugar.", "m"]
+    ],
+    "Social Science (SST)": [
+      ["In which year did the Revolt of 1857 begin?", ["1757", "1857", "1905", "1947"], 1, "The revolt began in Meerut in May 1857.", "e"],
+      ["Who was the first Governor-General of independent India?", ["Lord Mountbatten", "C. Rajagopalachari", "Lord Curzon", "Rajendra Prasad"], 0, "Mountbatten served until 1948; Rajagopalachari succeeded him.", "h"],
+      ["The Constitution of India came into force on ___.", ["15 August 1947", "26 January 1950", "26 November 1949", "2 October 1950"], 1, "It came into force on 26 January 1950.", "m"],
+      ["Which of these is a Fundamental Right?", ["Right to Equality", "Right to Property", "Right to Vote only", "Right to Rule"], 0, "Right to Equality is a Fundamental Right (Articles 14–18).", "m"],
+      ["Which type of resource is solar energy?", ["Non-renewable", "Renewable", "Human-made", "Exhaustible"], 1, "Solar energy is renewable.", "e"],
+      ["Cotton grows best in ___ soil.", ["black", "sandy", "laterite", "mountain"], 0, "Black (regur) soil holds moisture and suits cotton.", "m"],
+      ["Who founded the Brahmo Samaj?", ["Raja Ram Mohan Roy", "Swami Dayanand", "Jyotiba Phule", "Vivekananda"], 0, "Raja Ram Mohan Roy founded it in 1828.", "m"],
+      ["The Parliament of India consists of the President, Lok Sabha and ___.", ["Vidhan Sabha", "Rajya Sabha", "Supreme Court", "Gram Sabha"], 1, "Parliament = President + Lok Sabha + Rajya Sabha.", "e"]
+    ],
+    "English": [
+      ["Change to passive: 'She writes a letter.'", ["A letter is written by her.", "A letter was written by her.", "A letter writes her.", "She is written a letter."], 0, "Present simple passive: is + past participle.", "m"],
+      ["Choose the correct tense: By next year, I ___ my course.", ["finish", "will have finished", "finished", "have finished"], 1, "An action completed before a future time: future perfect.", "h"],
+      ["What does 'a piece of cake' mean?", ["Something very easy", "A dessert", "A small part", "A celebration"], 0, "The idiom means something very easy.", "m"],
+      ["Synonym of 'courage' is ___.", ["fear", "bravery", "doubt", "weakness"], 1, "Courage means bravery.", "e"],
+      ["Fill in: If it rains, we ___ indoors.", ["stay", "will stay", "stayed", "would stayed"], 1, "First conditional: if + present, will + verb.", "m"],
+      ["Identify the adjective: 'The old man walked slowly.'", ["old", "man", "walked", "slowly"], 0, "'Old' describes the man.", "e"],
+      ["Which is correctly punctuated?", ["Its a sunny day.", "It's a sunny day.", "Its' a sunny day.", "It,s a sunny day."], 1, "It's = it is.", "m"],
+      ["Choose the antonym of 'expand'.", ["grow", "contract", "widen", "spread"], 1, "Expand ↔ contract.", "e"]
+    ],
+    "Hindi": [
+      ["'सूर्योदय' का संधि-विच्छेद क्या है?", ["सूर्य + उदय", "सूर्यो + दय", "सूर + उदय", "सूर्य + ओदय"], 0, "सूर्य + उदय = सूर्योदय (गुण संधि)।", "m"],
+      ["'राजपुत्र' में कौन सा समास है?", ["तत्पुरुष", "द्वंद्व", "द्विगु", "बहुव्रीहि"], 0, "राजा का पुत्र — षष्ठी तत्पुरुष।", "m"],
+      ["'अंगूठा दिखाना' का अर्थ क्या है?", ["मना कर देना", "उँगली उठाना", "जीत जाना", "प्यार करना"], 0, "इसका अर्थ है समय पर मना कर देना।", "m"],
+      ["'साधु' का विलोम क्या है?", ["असाधु", "संत", "मुनि", "योगी"], 0, "साधु ↔ असाधु।", "e"],
+      ["'जिसे जीता न जा सके' के लिए एक शब्द?", ["अजेय", "अमर", "अटल", "अचल"], 0, "जिसे जीता न जा सके वह अजेय है।", "m"],
+      ["'मोहन धीरे-धीरे चलता है।' रेखांकित 'धीरे-धीरे' क्या है?", ["क्रियाविशेषण", "विशेषण", "संज्ञा", "सर्वनाम"], 0, "क्रिया (चलना) की विशेषता बताता है।", "h"],
+      ["'नेत्र' का पर्यायवाची क्या है?", ["लोचन", "कर्ण", "नासिका", "हस्त"], 0, "नेत्र = आँख = लोचन।", "e"],
+      ["'उपकार' में उपसर्ग कौन सा है?", ["उप", "कार", "उपक", "अप"], 0, "उप + कार = उपकार।", "h"]
+    ],
+    "Sanskrit": [
+      ["'गङ्गा हिमालयात् निर्गच्छति' में 'हिमालयात्' किस विभक्ति में है?", ["द्वितीया", "पंचमी", "षष्ठी", "सप्तमी"], 1, "अपादान (से अलग होना): पंचमी विभक्ति।", "m"],
+      ["'पठतु' किस लकार का रूप है?", ["लट्", "लोट्", "लङ्", "लृट्"], 1, "आज्ञा/प्रार्थना अर्थ में लोट् लकार।", "h"],
+      ["'देवालयः' का संधि-विच्छेद क्या है?", ["देव + आलयः", "देवा + लयः", "दे + वालयः", "देव + लयः"], 0, "देव + आलयः (दीर्घ संधि)।", "m"],
+      ["'सत्यं वद, धर्मं चर' का अर्थ क्या है?", ["सच बोलो, धर्म का पालन करो", "सच मत बोलो", "धर्म छोड़ो", "चलते रहो"], 0, "वद = बोलो, चर = आचरण करो।", "e"],
+      ["'मातृ' शब्द का प्रथमा एकवचन रूप क्या है?", ["माता", "मातरः", "मातरम्", "मात्रा"], 0, "ऋकारान्त स्त्रीलिंग: माता।", "m"],
+      ["'नमः' के योग में कौन सी विभक्ति होती है?", ["द्वितीया", "चतुर्थी", "पंचमी", "षष्ठी"], 1, "नमः के योग में चतुर्थी: गणेशाय नमः।", "h"],
+      ["'जलं विना जीवनं नास्ति' का अर्थ क्या है?", ["पानी के बिना जीवन नहीं है", "पानी जीवन नहीं है", "जीवन में पानी है", "पानी बेकार है"], 0, "विना के योग से 'जल के बिना'।", "e"],
+      ["'कदा' का अर्थ क्या है?", ["कब", "कहाँ", "क्यों", "कैसे"], 0, "कदा = कब।", "e"]
+    ],
+    "Urdu": [
+      ["'انگوٹھا دکھانا' کا مطلب کیا ہے؟", ["صاف انکار کر دینا", "انگلی اٹھانا", "جیت جانا", "پیار کرنا"], 0, "اس محاورے کا مطلب انکار کر دینا ہے۔", "m"],
+      ["'آنکھ' کا ہم معنی لفظ کون سا ہے؟", ["چشم", "گوش", "دست", "پا"], 0, "آنکھ = چشم؛ گوش = کان۔", "m"],
+      ["'دوست' کا الٹ کیا ہے؟", ["دشمن", "یار", "ساتھی", "رفیق"], 0, "دوست ← دشمن۔", "e"],
+      ["'وہ آہستہ آہستہ چلتا ہے۔' اس میں 'آہستہ آہستہ' کیا ہے؟", ["متعلق فعل", "صفت", "اسم", "ضمیر"], 0, "یہ فعل (چلنا) کی کیفیت بتاتا ہے۔", "h"],
+      ["جسے جیتا نہ جا سکے اسے کیا کہتے ہیں؟", ["ناقابلِ شکست", "لافانی", "اٹل", "مضبوط"], 0, "جسے ہرایا نہ جا سکے وہ ناقابلِ شکست ہے۔", "m"],
+      ["'خط' کس صنف سے تعلق رکھتا ہے؟", ["نثر", "غزل", "رباعی", "مثنوی"], 0, "خط نثر کی صنف ہے۔", "m"],
+      ["علامہ اقبال کی مشہور نظم کون سی ہے؟", ["سارے جہاں سے اچھا", "جن گن من", "وندے ماترم", "اے میرے وطن کے لوگو"], 0, "'ترانۂ ہندی' (سارے جہاں سے اچھا) اقبال نے لکھا۔", "h"],
+      ["'لڑکیاں' کا واحد کیا ہے؟", ["لڑکی", "لڑکا", "لڑکے", "لڑکیوں"], 0, "لڑکیاں (جمع) ← لڑکی (واحد)۔", "e"]
+    ]
+  }
+}

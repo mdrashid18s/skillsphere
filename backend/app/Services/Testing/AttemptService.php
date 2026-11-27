@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Jobs\AutoSubmitExpiredAttempt;
 use App\Jobs\RecalculateDifficultyStats;
 use App\Jobs\UpdatePerformanceAnalytics;
+use App\Models\QuestionBookmark;
 use App\Models\StudentAnswer;
 use App\Models\TestAttempt;
 use App\Models\TestResult;
@@ -15,6 +16,7 @@ use App\Services\AdaptiveEngine\AdaptiveEngineService;
 use App\Services\AdaptiveEngine\ScopeKey;
 use App\Services\Scoring\ResultCalculator;
 use App\Services\Subscriptions\SubscriptionService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -22,7 +24,9 @@ use Laravel\Sanctum\PersonalAccessToken;
 /**
  * Attempt lifecycle. All timing decisions use the server clock:
  *  - expires_at is fixed at start
- *  - saves after expires_at + grace are rejected and trigger auto-submission
+ *  - saves after expires_at + grace are rejected and trigger auto-submission, except from a device
+ *    that went offline before the end: it gets testing.offline_window_minutes to sync answers it
+ *    recorded in time (see TestAttempt::submitDeadline())
  *  - a delayed queued job and a scheduled sweep auto-submit abandoned attempts
  */
 class AttemptService
@@ -93,8 +97,14 @@ class AttemptService
         });
     }
 
-    /** @return array{savedAt: string, serverNow: string, status: string} */
-    public function saveAnswer(TestAttempt $attempt, int $questionId, ?string $displayKey, bool $marked, int $timeSpent): array
+    /**
+     * Saves one answer. After the deadline (only possible while an offline device has its window),
+     * an answer counts only if the device recorded it in time ($answeredAt, server-clock estimate);
+     * other late answers are ignored.
+     *
+     * @return array{savedAt: string|null, serverNow: string, status: string, ignored?: bool}
+     */
+    public function saveAnswer(TestAttempt $attempt, int $questionId, ?string $displayKey, bool $marked, int $timeSpent, ?Carbon $answeredAt = null): array
     {
         if ($attempt->isInProgress() && $this->enforceExpiry($attempt)) {
             $attempt->refresh();
@@ -108,21 +118,49 @@ class AttemptService
             throw new ApiException(422, 'Question does not belong to this attempt.', 'invalid_question');
         }
 
+        $late = $attempt->pastAnswerDeadline();
+        if ($late && ! ($answeredAt && $answeredAt->betweenIncluded($attempt->started_at, $attempt->answerDeadline()))) {
+            return ['savedAt' => null, 'serverNow' => now()->toIso8601String(), 'status' => $attempt->status, 'ignored' => true];
+        }
+
+        $label = $answer->storedLabelFor($displayKey);
+        $changed = $answer->selected_label !== $label;
         $answer->update([
-            'selected_label' => $answer->storedLabelFor($displayKey),
+            'selected_label' => $label,
             'marked_for_review' => $marked,
             'visited' => true,
             'time_spent' => max($answer->time_spent, min($timeSpent, $attempt->test->duration_minutes * 60)),
-            'answered_at' => now(),
+            'answered_at' => $late ? $answeredAt : now(),
         ]);
+
+        if ($late) {
+            if ($changed) {
+                TestAttempt::query()->whereKey($attempt->id)->where('late_answers', '<', 65000)->increment('late_answers');
+            }
+        } else {
+            $this->markSeen($attempt);
+        }
 
         return ['savedAt' => now()->toIso8601String(), 'serverNow' => now()->toIso8601String(), 'status' => $attempt->status];
     }
 
-    public function submit(TestAttempt $attempt, bool $auto = false): TestResult
+    /** The device is in contact before the deadline (so it isn't waiting offline at the end). */
+    public function markSeen(TestAttempt $attempt): void
+    {
+        if ($attempt->isInProgress() && ! $attempt->pastAnswerDeadline()) {
+            TestAttempt::query()->whereKey($attempt->id)->update(['last_seen_at' => now()]);
+            $attempt->last_seen_at = now();
+        }
+    }
+
+    /**
+     * Ends the attempt and grades it. $leftWindow: the student left the test screen (tab/app switch),
+     * which ends the test at once.
+     */
+    public function submit(TestAttempt $attempt, bool $auto = false, bool $leftWindow = false): TestResult
     {
         $justSubmitted = false;
-        $result = DB::transaction(function () use ($attempt, $auto, &$justSubmitted) {
+        $result = DB::transaction(function () use ($attempt, $auto, $leftWindow, &$justSubmitted) {
             /** @var TestAttempt $locked */
             $locked = TestAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isInProgress()) {
@@ -132,12 +170,18 @@ class AttemptService
 
             $now = now();
             $pastDeadline = $now->greaterThanOrEqualTo($locked->expires_at);
+            $leftWindow = $leftWindow && ! $pastDeadline;
             $locked->forceFill([
-                'status' => ($auto || $pastDeadline) ? TestAttempt::AUTO_SUBMITTED : TestAttempt::SUBMITTED,
+                'status' => ($auto || $pastDeadline || $leftWindow) ? TestAttempt::AUTO_SUBMITTED : TestAttempt::SUBMITTED,
                 'submitted_at' => $pastDeadline ? $locked->expires_at : $now,
+                'submit_reason' => $leftWindow ? TestAttempt::REASON_LEFT_WINDOW : (($auto || $pastDeadline) ? TestAttempt::REASON_TIME_UP : null),
+                'focus_losses' => $leftWindow ? min(65000, (int) $locked->focus_losses + 1) : $locked->focus_losses,
             ])->save();
 
-            return $this->calculator->grade($locked);
+            $graded = $this->calculator->grade($locked);
+            self::saveReviewLaterQuestions($locked);
+
+            return $graded;
         });
 
         $attempt->refresh();
@@ -155,6 +199,17 @@ class AttemptService
         }
 
         return $result;
+    }
+
+    /** Questions marked "Review later" in the test go to the student's Saved questions (already saved ones stay as they are). */
+    public static function saveReviewLaterQuestions(TestAttempt $attempt): int
+    {
+        $now = now();
+        $rows = $attempt->answers()->where('marked_for_review', true)->pluck('question_id')
+            ->map(fn (int $questionId) => ['user_id' => $attempt->user_id, 'question_id' => $questionId, 'created_at' => $now, 'updated_at' => $now])
+            ->all();
+
+        return $rows ? QuestionBookmark::query()->insertOrIgnore($rows) : 0;
     }
 
     /** The student's attempt history (AttemptListItem[]), newest first. */
@@ -213,8 +268,9 @@ class AttemptService
     /** The student left the test window (tab/app switch or full screen exit). Returns the new count. */
     public function recordFocusLoss(TestAttempt $attempt): int
     {
-        if ($attempt->isInProgress() && ! $attempt->hasExpired()) {
+        if ($attempt->isInProgress() && ! $attempt->pastAnswerDeadline()) {
             TestAttempt::query()->whereKey($attempt->id)->where('focus_losses', '<', 65000)->increment('focus_losses');
+            $this->markSeen($attempt);
         }
 
         return (int) $attempt->fresh()->focus_losses;

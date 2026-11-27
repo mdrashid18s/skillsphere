@@ -53,6 +53,27 @@ class AuthFlowTest extends TestCase
         $this->withToken($res->json('data.token'))->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.user.email', 'riya@example.com');
     }
 
+    public function test_inline_verified_signup_creates_a_verified_account_that_can_save_its_profile(): void
+    {
+        Notification::fake();
+        $this->postJson('/api/v1/auth/email/send-otp', ['email' => 'riya@example.com'])->assertOk();
+        $this->postJson('/api/v1/auth/email/verify-code', ['email' => 'riya@example.com', 'code' => $this->knownCode()])->assertOk();
+
+        $res = $this->postJson('/api/v1/auth/signup', [
+            'name' => 'Riya Sen',
+            'mobile' => '98765 43210',
+            'email' => 'riya@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertCreated();
+
+        $this->assertNotNull(User::query()->where('email', 'riya@example.com')->firstOrFail()->email_verified_at);
+
+        $this->withToken($res->json('data.session.token'))
+            ->patchJson('/api/v1/profile', ['targetExam' => 'JEE Main'])
+            ->assertOk();
+    }
+
     public function test_wrong_otp_is_rejected_and_locks_after_max_attempts(): void
     {
         Notification::fake();

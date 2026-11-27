@@ -22,7 +22,6 @@ export const EXAMS: EntranceExam[] = [
   { id: "neet", shortName: "NEET", name: "NEET UG", conductedBy: "NTA", description: "Medical entrance – Physics, Chemistry, Biology" },
   { id: "jee-main", shortName: "JEE Main", name: "JEE Main", conductedBy: "NTA", description: "Engineering entrance – Physics, Chemistry, Mathematics" },
   { id: "jee-adv", shortName: "JEE Advanced", name: "JEE Advanced", conductedBy: "IITs", description: "Advanced engineering entrance" },
-  { id: "cuet", shortName: "CUET", name: "CUET UG", conductedBy: "NTA", description: "Central universities – domain subjects" },
   { id: "bitsat", shortName: "BITSAT", name: "BITSAT", conductedBy: "BITS Pilani", description: "BITS admission test" },
 ];
 

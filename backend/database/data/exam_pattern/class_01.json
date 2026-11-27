@@ -1,0 +1,65 @@
+{
+  "course": { "class": 1 },
+  "subjects": {
+    "Mathematics": [
+      ["What number comes just after 19?", ["18", "20", "21", "10"], 1, "Counting on by one: 19 + 1 = 20.", "e"],
+      ["5 + 3 = ?", ["7", "8", "9", "6"], 1, "Start at 5 and count 3 more: 6, 7, 8.", "e"],
+      ["9 − 4 = ?", ["5", "4", "6", "3"], 0, "Take 4 away from 9: 9 − 4 = 5.", "e"],
+      ["Which is the biggest number: 12, 21, 18, 9?", ["12", "18", "21", "9"], 2, "21 has 2 tens, more than any other number here.", "m"],
+      ["How many sides does a triangle have?", ["2", "3", "4", "5"], 1, "A triangle has 3 straight sides.", "e"],
+      ["Riya has 6 apples. She eats 2. How many apples are left?", ["3", "4", "8", "2"], 1, "6 − 2 = 4 apples are left.", "m"],
+      ["Fill the pattern: 2, 4, 6, __", ["7", "8", "10", "9"], 1, "The numbers go up by 2 each time, so 6 + 2 = 8.", "m"],
+      ["How many tens are there in 30?", ["3", "30", "0", "13"], 0, "30 = 3 tens and 0 ones.", "h"]
+    ],
+    "Social Studies & EVS (SST)": [
+      ["Which of these is a fruit?", ["Potato", "Mango", "Onion", "Carrot"], 1, "A mango is a fruit; the others are vegetables.", "e"],
+      ["We should always drink ___ water.", ["dirty", "clean", "salty", "coloured"], 1, "Clean water keeps us healthy.", "e"],
+      ["Which animal gives us milk?", ["Dog", "Cow", "Cat", "Parrot"], 1, "Cows give us milk.", "e"],
+      ["My father's mother is my ___.", ["aunt", "grandmother", "sister", "cousin"], 1, "The mother of your father or mother is your grandmother.", "m"],
+      ["Which season is the hottest?", ["Winter", "Summer", "Rainy", "Spring"], 1, "Summer is the hottest season.", "e"],
+      ["Birds live in a ___.", ["nest", "den", "kennel", "stable"], 0, "Birds build nests to live in.", "e"],
+      ["Which part of a plant grows under the soil?", ["Leaf", "Flower", "Root", "Fruit"], 2, "Roots grow under the soil and take in water.", "m"],
+      ["We see the Sun during the ___.", ["night", "day", "evening only", "dream"], 1, "The Sun shines in the sky during the day.", "e"]
+    ],
+    "English": [
+      ["Which letter comes after 'D'?", ["C", "E", "F", "B"], 1, "A, B, C, D, E: E comes after D.", "e"],
+      ["Find the naming word: 'The cat sleeps.'", ["The", "cat", "sleeps", "none"], 1, "'Cat' names an animal, so it is a naming word (noun).", "m"],
+      ["The opposite of 'big' is ___.", ["tall", "small", "long", "fat"], 1, "Big and small are opposites.", "e"],
+      ["One cat, two ___.", ["cat", "cats", "cates", "catts"], 1, "Add 's' for more than one: cats.", "e"],
+      ["Which word rhymes with 'hat'?", ["hen", "bat", "hot", "hut"], 1, "Hat and bat both end with the '-at' sound.", "m"],
+      ["Fill in the blank: I ___ a boy.", ["am", "is", "are", "be"], 0, "We use 'am' with 'I'.", "m"],
+      ["Which of these is a vowel?", ["b", "a", "t", "m"], 1, "The vowels are a, e, i, o, u.", "e"],
+      ["Pick the correct spelling.", ["aple", "appel", "apple", "appl"], 2, "The correct spelling is a-p-p-l-e.", "h"]
+    ],
+    "Hindi": [
+      ["'क' के बाद कौन सा वर्ण आता है?", ["ग", "ख", "घ", "च"], 1, "क्रम है: क, ख, ग, घ।", "e"],
+      ["इनमें से स्वर कौन सा है?", ["क", "अ", "म", "प"], 1, "अ एक स्वर है; बाकी व्यंजन हैं।", "e"],
+      ["'कमल' शब्द किस वर्ण से शुरू होता है?", ["म", "क", "ल", "अ"], 1, "कमल = क + म + ल, पहला वर्ण 'क' है।", "e"],
+      ["'बड़ा' का उल्टा क्या है?", ["लंबा", "छोटा", "मोटा", "ऊँचा"], 1, "बड़ा का विलोम छोटा है।", "m"],
+      ["सही शब्द चुनिए: गाय ___ देती है।", ["दूध", "पानी", "अंडा", "ऊन"], 0, "गाय हमें दूध देती है।", "e"],
+      ["'एक' के बाद कौन सी गिनती आती है?", ["तीन", "दो", "चार", "पाँच"], 1, "एक, दो, तीन…", "e"],
+      ["इनमें से फल का नाम कौन सा है?", ["केला", "कुर्सी", "बस्ता", "कलम"], 0, "केला एक फल है।", "m"],
+      ["'माता' को और क्या कहते हैं?", ["पिता", "माँ", "बहन", "भाई"], 1, "माता का दूसरा शब्द माँ है।", "m"]
+    ],
+    "Sanskrit": [
+      ["संस्कृत वर्णमाला का पहला स्वर कौन सा है?", ["इ", "अ", "उ", "ए"], 1, "वर्णमाला 'अ' से शुरू होती है।", "e"],
+      ["'फलम्' का अर्थ क्या है?", ["फूल", "फल", "पत्ता", "पेड़"], 1, "फलम् = फल।", "e"],
+      ["'जलम्' का अर्थ क्या है?", ["आग", "पानी", "हवा", "मिट्टी"], 1, "जलम् = पानी।", "e"],
+      ["संस्कृत में 'एक' को क्या कहते हैं?", ["द्वे", "एकम्", "त्रीणि", "चत्वारि"], 1, "एकम् = एक।", "m"],
+      ["'गजः' किस पशु को कहते हैं?", ["घोड़ा", "हाथी", "शेर", "बकरी"], 1, "गजः = हाथी।", "m"],
+      ["'पुष्पम्' का अर्थ क्या है?", ["फल", "फूल", "पत्ता", "बीज"], 1, "पुष्पम् = फूल।", "e"],
+      ["'सूर्यः' का अर्थ क्या है?", ["चाँद", "सूरज", "तारा", "बादल"], 1, "सूर्यः = सूरज।", "m"],
+      ["'बालकः' का अर्थ क्या है?", ["लड़की", "लड़का", "आदमी", "औरत"], 1, "बालकः = लड़का।", "h"]
+    ],
+    "Urdu": [
+      ["اردو حروفِ تہجی کا پہلا حرف کون سا ہے؟", ["ب", "ا", "پ", "ت"], 1, "حروفِ تہجی 'ا' (الف) سے شروع ہوتے ہیں۔", "e"],
+      ["'ب' کے بعد کون سا حرف آتا ہے؟", ["ت", "پ", "ث", "ج"], 1, "ترتیب: ا، ب، پ، ت…", "e"],
+      ["'سیب' کیا ہے؟", ["پھل", "سبزی", "جانور", "پرندہ"], 0, "سیب ایک پھل ہے۔", "e"],
+      ["'کتاب' کس کام آتی ہے؟", ["پڑھنے کے", "کھانے کے", "سونے کے", "پینے کے"], 0, "کتاب پڑھنے کے کام آتی ہے۔", "m"],
+      ["'بڑا' کا الٹ کیا ہے؟", ["لمبا", "چھوٹا", "موٹا", "اونچا"], 1, "بڑا کا الٹ چھوٹا ہے۔", "m"],
+      ["'ایک' کے بعد کون سی گنتی آتی ہے؟", ["تین", "دو", "چار", "پانچ"], 1, "ایک، دو، تین…", "e"],
+      ["گائے ہمیں کیا دیتی ہے؟", ["دودھ", "انڈا", "اون", "شہد"], 0, "گائے ہمیں دودھ دیتی ہے۔", "e"],
+      ["'امی' کس کو کہتے ہیں؟", ["والد کو", "والدہ کو", "بھائی کو", "بہن کو"], 1, "امی یعنی ماں (والدہ)۔", "h"]
+    ]
+  }
+}

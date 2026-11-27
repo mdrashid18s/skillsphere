@@ -41,10 +41,10 @@ export interface TestSelection {
   subjectId?: string;
   topicId?: string;
   subtopicId?: string;
-  /** topic (default): one subtopic first; mock: full-length paper over the whole subject; pyq: previous-year questions. */
-  mode?: "topic" | "mock" | "pyq";
-  /** PYQ paper of one year (empty = all years). */
-  year?: string;
+  /** topic (default): one subtopic first; mock: full-length paper over the whole subject; pattern: exam-pattern paper; paper: practice paper. */
+  mode?: "topic" | "mock" | "pattern" | "paper";
+  /** Practice paper number (Set 1–10) for mode "paper". */
+  set?: string;
 }
 
 /** Human readable labels for a selection (for breadcrumbs / summary). */

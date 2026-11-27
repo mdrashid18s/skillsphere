@@ -1,43 +1,31 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Bookmark } from "lucide-react";
 import type { AnswerState, AttemptQuestion, OptionKey } from "@/types/test";
 import { cn } from "@/utils/cn";
 import { QuestionImage, RichText } from "@/components/common/RichText";
-import { BookmarkButton } from "./BookmarkButton";
 import { QuestionLangToggle, useQuestionLang } from "./QuestionLang";
 
 interface Props {
   question: AttemptQuestion;
   answer: AnswerState;
-  total: number;
   onSelect: (k: OptionKey | null) => void;
 }
 
-export function QuestionView({ question, answer, total, onSelect }: Props) {
+export function QuestionView({ question, answer, onSelect }: Props) {
   const { pick } = useQuestionLang();
   const hasHindi = !!question.textHi;
   return (
     <AnimatePresence mode="wait">
       <motion.section key={question.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} aria-labelledby={`q-${question.id}`}>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-display font-semibold text-navy-900">
-            Question {question.number}
-            <span className="font-normal text-navy-400"> / {total}</span>
-          </span>
-          <span className="text-navy-300">·</span>
-          <span className="text-navy-500">{question.subtopic}</span>
-          <span className="ml-auto inline-flex items-center gap-2 text-xs text-navy-500">
-            {answer.markedForReview && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 font-semibold text-violet-700">
-                <Bookmark className="h-3 w-3" /> Marked
-              </span>
-            )}
-            <span className="rounded-full bg-navy-50 px-2 py-0.5 font-medium">+{question.marks} / −1</span>
-            <QuestionLangToggle available={hasHindi} />
-            <BookmarkButton questionId={question.id} compact />
-          </span>
+        {/* Only the question number above the question (the language switch shows when a Hindi version exists). */}
+        <div className="flex items-center gap-2 text-sm">
+          <span className="font-display font-semibold text-navy-900">Question {question.number}</span>
+          {hasHindi && (
+            <span className="ml-auto">
+              <QuestionLangToggle available />
+            </span>
+          )}
         </div>
 
         <p id={`q-${question.id}`} className="mt-4 text-[17px] font-medium leading-relaxed text-navy-900 sm:text-lg">

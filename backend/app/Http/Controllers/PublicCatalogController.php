@@ -75,7 +75,7 @@ class PublicCatalogController extends Controller
             $counts = Question::query()->where('status', 'active')->whereIn('subject_id', $subjects->pluck('id'))
                 ->groupBy('subtopic_id')->selectRaw('subtopic_id AS k, COUNT(*) AS n')->pluck('n', 'k');
             $plan = Plan::query()->where('is_active', true)->where($isClass ? 'class_id' : 'entrance_exam_id', $owner->id)->first();
-            $rules = $this->rules->toApi();
+            $rules = $this->rules->toApi($isClass ? $owner->id : null, $isClass ? null : $owner->id);
 
             return [
                 'category' => $category,

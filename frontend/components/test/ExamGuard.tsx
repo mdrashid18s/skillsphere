@@ -2,51 +2,96 @@
 
 import { track } from "@/utils/tracker";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Expand, MonitorSmartphone } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { AlertTriangle, Maximize, MonitorSmartphone, X } from "lucide-react";
 import { Button } from "@/components/common/Button";
-import { Modal } from "@/components/common/Modal";
 import { attemptExtras } from "@/services/extras.service";
+import { canFullscreen, enterFullscreen, exitFullscreen, inFullscreen } from "@/utils/fullscreen";
+import { cn } from "@/utils/cn";
 
-const inFullscreen = () => typeof document !== "undefined" && !!document.fullscreenElement;
+/** Warnings when the super admin hasn't set any (the backend always sends the course's value). */
+export const DEFAULT_MAX_WARNINGS = 3;
+
+type Flash = { n: number; how: "tab" | "fullscreen" };
 
 /**
  * Exam integrity during a running test:
- *  - leaving the window (tab/app switch, minimise, exiting full screen) is counted on the server
- *    and the student sees a warning when they come back;
- *  - an "Enter full screen" button (browsers allow full screen only after a click);
+ *  - the test runs in full screen: it is entered on "Start Test"; if the page opens without it
+ *    (refresh, resuming, after exiting it), the test is covered until the student enters full screen again
+ *    (browsers allow it only from a click; where full screen isn't supported, e.g. iPhone Safari, the test runs without it);
+ *  - leaving the test screen (switching to another tab or app, minimising, exiting full screen) gives a
+ *    warning, counted on the server (so a refresh doesn't reset it), with a flash message showing the
+ *    warnings left; after `maxWarnings` warnings (0 = none), leaving again submits the test (onLeave);
+ *  - the super admin sets the warnings and can turn the screen lock off per course (then none of this runs);
  *  - if the test is running on another device, answering here is blocked until the student moves it here.
  */
-export function ExamGuard({ attemptId, initialLosses = 0, otherDevice = false, active }: { attemptId: string; initialLosses?: number; otherDevice?: boolean; active: boolean }) {
-  const [losses, setLosses] = useState(initialLosses);
-  const [warn, setWarn] = useState(false);
-  const [full, setFull] = useState(false);
+export function ExamGuard({
+  attemptId,
+  otherDevice = false,
+  active: running,
+  onLeave,
+  initialLosses = 0,
+  screenLock = true,
+  maxWarnings = DEFAULT_MAX_WARNINGS,
+}: {
+  attemptId: string;
+  otherDevice?: boolean;
+  active: boolean;
+  onLeave: () => void;
+  initialLosses?: number;
+  /** Set by the super admin per course: off = no full screen, no tab check, no warnings. */
+  screenLock?: boolean;
+  /** Warnings before leaving the screen submits the test (0 = at once). */
+  maxWarnings?: number;
+}) {
+  const active = running && screenLock;
+  const max = Math.max(0, maxWarnings);
+  const [full, setFull] = useState(inFullscreen);
+  const [supported, setSupported] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  // Warnings used so far (shown in the test header).
+  const [used, setUsed] = useState(initialLosses);
+  const onLeaveRef = useRef(onLeave);
+  onLeaveRef.current = onLeave;
+  const wasFull = useRef(inFullscreen());
+  const losses = useRef(initialLosses);
   const last = useRef(0);
+
+  useEffect(() => setSupported(canFullscreen()), []);
 
   useEffect(() => {
     if (!active) return;
-    const lost = () => {
-      // One hidden + blur pair (or a quick double event) counts once.
+    const lost = (how: Flash["how"]) => {
+      // Switching tab often fires "hidden" and "left full screen" together: count it once.
       if (Date.now() - last.current < 1500) return;
       last.current = Date.now();
-      setLosses((n) => n + 1);
-      track({ category: "test", action: "left_window", status: "warning", data: { attemptId } });
+      const n = losses.current + 1;
+      losses.current = n;
+      setUsed(Math.min(n, max));
+      track({ category: "test", action: how === "tab" ? "left_window" : "left_fullscreen", status: "warning", data: { attemptId, warning: n } });
+      if (n > max) {
+        setFlash(null);
+        onLeaveRef.current();
+        return;
+      }
+      setFlash({ n, how });
       attemptExtras
         .focusLost(attemptId)
-        .then((r) => setLosses(r.focusLosses))
+        .then((r) => {
+          losses.current = Math.max(losses.current, r.focusLosses);
+          setUsed(Math.min(losses.current, max));
+        })
         .catch(() => undefined);
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") lost();
-      else setWarn(true);
+      if (document.visibilityState === "hidden") lost("tab");
     };
     const onFullscreen = () => {
       const now = inFullscreen();
       setFull(now);
-      if (!now && full) {
-        lost();
-        setWarn(true);
-      }
+      if (!now && wasFull.current) lost("fullscreen");
+      wasFull.current = now;
     };
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("fullscreenchange", onFullscreen);
@@ -54,16 +99,12 @@ export function ExamGuard({ attemptId, initialLosses = 0, otherDevice = false, a
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("fullscreenchange", onFullscreen);
     };
-  }, [attemptId, active, full]);
+  }, [attemptId, active, max]);
 
   // Leave full screen when the test ends.
   useEffect(() => {
-    if (!active && inFullscreen()) void document.exitFullscreen().catch(() => undefined);
+    if (!active) exitFullscreen();
   }, [active]);
-
-  const enterFullscreen = () => {
-    void document.documentElement.requestFullscreen?.().catch(() => undefined);
-  };
 
   const continueHere = async () => {
     setMoving(true);
@@ -92,52 +133,167 @@ export function ExamGuard({ attemptId, initialLosses = 0, otherDevice = false, a
     );
   }
 
+  const left = Math.max(0, max - used);
+  const overlay = active && supported && !full;
+
   return (
     <>
-      {active && !full && typeof document !== "undefined" && document.fullscreenEnabled && (
-        <button
-          type="button"
-          onClick={enterFullscreen}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 px-2.5 py-1.5 text-xs font-semibold text-navy-700 hover:border-navy-400 hover:text-navy-900"
-          title="Full screen keeps distractions away"
+      {/* Warnings left, always visible in the test header. */}
+      {active && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold",
+            left === max ? "bg-navy-50 text-navy-600" : left === 0 ? "bg-danger-50 text-danger-700" : "bg-warning-50 text-warning-700",
+          )}
+          title={max === 0 ? "Switching tab or app, or exiting full screen, submits your test." : "Switching tab or app, or exiting full screen, uses a warning. With none left, it submits your test."}
+          aria-label={max === 0 ? "No warnings: leaving the screen submits the test" : `${left} of ${max} warnings left`}
         >
-          <Expand className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Full screen</span>
-        </button>
-      )}
-      {active && losses > 0 && (
-        <span className="hidden items-center gap-1 rounded-lg bg-warning-50 px-2 py-1 text-xs font-semibold text-warning-700 sm:inline-flex" title="Times you left the test window">
-          <AlertTriangle className="h-3.5 w-3.5" /> {losses}
+          <AlertTriangle className="h-3.5 w-3.5" />
+          {max === 0 ? (
+            <span>No warnings</span>
+          ) : (
+            <>
+              <span className="hidden sm:inline">Warnings left</span>
+              <span className="tabular-nums">
+                {left}/{max}
+              </span>
+            </>
+          )}
         </span>
       )}
-      <Modal
-        open={warn && active && losses > 0}
-        onClose={() => setWarn(false)}
-        title="You left the test window"
-        description="Switching tabs or apps during a test is recorded and shown with your result to the admin."
-        size="sm"
-        footer={
-          <>
-            {!full && typeof document !== "undefined" && document.fullscreenEnabled && (
+      {/* Full screen is required: cover the test until it's on. A warning just given is shown in this
+          same card (one message, not two). */}
+      {overlay && (
+        <div className="fixed inset-0 z-[90] grid place-items-center bg-navy-950/80 p-4 backdrop-blur-md" role="alertdialog" aria-labelledby="fs-title" aria-describedby="fs-desc">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white text-center shadow-2xl">
+            {flash && <WarningStrip flash={flash} max={max} />}
+            <div className="p-7">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl icon-chip">
+                <Maximize className="h-6 w-6" />
+              </span>
+              <p id="fs-title" className="mt-4 font-display text-lg font-bold text-navy-900">
+                Enter full screen to continue
+              </p>
+              <p id="fs-desc" className="mt-1.5 text-sm text-navy-500">
+                The test runs in full screen and the timer keeps running.{" "}
+                {left > 0
+                  ? `Exiting full screen or switching tab or app uses a warning (${left} of ${max} left).`
+                  : "No warnings left: exiting full screen or switching tab or app again submits your test."}
+              </p>
               <Button
-                variant="outline"
+                variant="accent"
+                className="mt-6 w-full font-bold"
+                leftIcon={<Maximize className="h-4 w-4" />}
                 onClick={() => {
-                  enterFullscreen();
-                  setWarn(false);
+                  setFlash(null);
+                  void enterFullscreen();
                 }}
+                data-autofocus
               >
-                Go full screen
+                Enter full screen
               </Button>
-            )}
-            <Button onClick={() => setWarn(false)} data-autofocus>
-              Back to the test
-            </Button>
-          </>
-        }
-      >
-        <p className="flex items-center gap-2 rounded-xl bg-warning-50 px-3.5 py-3 text-sm text-warning-700">
-          <AlertTriangle className="h-4 w-4 shrink-0" /> Left the test {losses} {losses === 1 ? "time" : "times"} so far. Please stay on this screen until you submit.
-        </p>
-      </Modal>
+            </div>
+          </div>
+        </div>
+      )}
+      <WarningFlash flash={active && !overlay ? flash : null} max={max} onClose={() => setFlash(null)} />
     </>
+  );
+}
+
+/** The warning at the top of the "Enter full screen" card: which warning it is and the warnings used. */
+function WarningStrip({ flash, max }: { flash: Flash; max: number }) {
+  const left = max - flash.n;
+  const final = left <= 0;
+  return (
+    <div role="alert" className={cn("border-b px-6 py-4 text-left", final ? "border-danger-300 bg-danger-50" : "border-warning-300 bg-warning-50")}>
+      <div className="flex items-center gap-2">
+        <AlertTriangle className={cn("h-4 w-4 shrink-0", final ? "text-danger-600" : "text-warning-700")} />
+        <p className={cn("text-xs font-bold uppercase tracking-[0.14em]", final ? "text-danger-700" : "text-warning-700")}>
+          {final ? "Final warning" : `Warning ${flash.n} of ${max}`} · {flash.how === "fullscreen" ? "You exited full screen" : "You left the test screen"}
+        </p>
+      </div>
+      <div className="mt-2.5 flex gap-1.5">
+        {Array.from({ length: max }, (_, i) => (
+          <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < flash.n ? (final ? "bg-danger-500" : "bg-warning-500") : "bg-white")} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The warning shown each time the student leaves the test screen: which warning it is, how many
+ * are left, and what happens next. Hides itself a few seconds after the student is back.
+ */
+function WarningFlash({ flash, max, onClose }: { flash: Flash | null; max: number; onClose: () => void }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!flash) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Start the timer only while the page is visible, so the student sees it when they come back.
+    const arm = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible") timer = setTimeout(() => onCloseRef.current(), 8000);
+    };
+    arm();
+    document.addEventListener("visibilitychange", arm);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", arm);
+    };
+  }, [flash]);
+
+  const left = flash ? max - flash.n : 0;
+  const final = left === 0;
+
+  return (
+    <AnimatePresence>
+      {flash && (
+        <motion.div
+          key={flash.n}
+          role="alert"
+          aria-live="assertive"
+          initial={{ opacity: 0, y: -16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -12 }}
+          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+          // Below the test header, so nothing at the top of the window covers it.
+          className="fixed inset-x-0 top-20 z-[100] mx-auto w-[calc(100%-2rem)] max-w-lg"
+        >
+          <div className={cn("overflow-hidden rounded-2xl border bg-white shadow-2xl", final ? "border-danger-300" : "border-warning-300")}>
+            <div className="flex items-start gap-3 p-4">
+              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", final ? "bg-danger-50 text-danger-600" : "bg-warning-50 text-warning-700")}>
+                <AlertTriangle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={cn("text-xs font-bold uppercase tracking-[0.14em]", final ? "text-danger-600" : "text-warning-700")}>
+                  {final ? "Final warning" : `Warning ${flash.n} of ${max}`}
+                </p>
+                <p className="mt-0.5 font-display text-[15px] font-bold text-navy-900">
+                  {flash.how === "fullscreen" ? "You exited full screen" : "You left the test screen"}
+                </p>
+                <p className="mt-1 text-sm text-navy-600">
+                  {final
+                    ? "Switching tab or app, or exiting full screen once more, will submit your test automatically."
+                    : `Stay on this screen until you submit. ${left} ${left === 1 ? "warning" : "warnings"} left; after that, your test is submitted automatically.`}
+                </p>
+              </div>
+              <button type="button" onClick={onClose} className="rounded-lg p-1 text-navy-400 hover:bg-navy-50 hover:text-navy-700" aria-label="Dismiss warning">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* Warnings used, one bar per warning. */}
+            <div className="flex gap-1.5 px-4 pb-4">
+              {Array.from({ length: max }, (_, i) => (
+                <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < flash.n ? (final ? "bg-danger-500" : "bg-warning-500") : "bg-navy-100")} />
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

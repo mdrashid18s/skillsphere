@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/utils/cn";
 
 /** primary = #18202F on light backgrounds · accent = gold #C9A24D with #18202F text, for dark backgrounds */
-type Variant = "primary" | "accent" | "secondary" | "outline" | "ghost" | "danger" | "white";
+type Variant = "primary" | "accent" | "secondary" | "outline" | "ghost" | "danger" | "white" | "glass";
 type Size = "sm" | "md" | "lg";
 
 const base =
@@ -18,6 +18,7 @@ const variants: Record<Variant, string> = {
   ghost: "text-navy-600 hover:bg-navy-100/70 hover:text-navy-900 focus-visible:ring-primary-100",
   danger: "bg-danger-600 text-white hover:bg-danger-700 focus-visible:ring-danger-50",
   white: "bg-white text-primary-800 shadow-soft hover:bg-primary-50 focus-visible:ring-white/40",
+  glass: "border border-white/20 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:border-white/30 focus-visible:ring-white/40",
 };
 
 const sizes: Record<Size, string> = {

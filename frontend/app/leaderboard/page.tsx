@@ -57,7 +57,7 @@ export default function LeaderboardPage() {
       ) : error || !data ? (
         <ErrorState message={error?.message ?? "Couldn't load the leaderboard."} onRetry={reload} />
       ) : !data.owners.length ? (
-        <EmptyState icon={<Trophy className="h-5 w-5" />} title="Take a test to join the leaderboard" description="After your first test you'll see your rank among students of the same class or exam." action={<ButtonLink href="/test/start">Start a test</ButtonLink>} />
+        <EmptyState icon={<Trophy className="h-5 w-5" />} title="Take a test to join the leaderboard" description="After your first test you'll see your rank among students of the same class or exam." action={<ButtonLink href="/test/start" variant="accent">Start a test</ButtonLink>} />
       ) : (
         <div className="space-y-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

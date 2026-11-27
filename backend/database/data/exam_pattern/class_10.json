@@ -1,0 +1,55 @@
+{
+  "course": { "class": 10 },
+  "subjects": {
+    "Social Science (SST)": [
+      ["The Non-Cooperation Movement was launched in ___.", ["1915", "1920", "1930", "1942"], 1, "Gandhiji launched it in 1920.", "e"],
+      ["The Dandi March (1930) was against the tax on ___.", ["cotton", "salt", "land", "tea"], 1, "The Salt March broke the salt law.", "e"],
+      ["Who wrote the novel 'Anandamath', which includes 'Vande Mataram'?", ["Rabindranath Tagore", "Bankim Chandra Chattopadhyay", "Premchand", "Sarojini Naidu"], 1, "Bankim Chandra wrote Anandamath (1882).", "m"],
+      ["Which soil is most widespread in India?", ["Black soil", "Alluvial soil", "Red soil", "Laterite soil"], 1, "Alluvial soil covers the vast northern plains.", "m"],
+      ["Power sharing between Union and State governments is called ___ division.", ["horizontal", "vertical", "social", "community"], 1, "Sharing among levels of government is vertical.", "h"],
+      ["Which sector does agriculture belong to?", ["Primary", "Secondary", "Tertiary", "Quaternary"], 0, "Activities using natural resources directly are primary.", "e"],
+      ["The main source of credit for rich households is ___.", ["formal sector", "moneylenders only", "friends", "traders"], 0, "Rich households mostly borrow from banks and cooperatives (formal).", "m"],
+      ["The Treaty of Vienna (1815) was signed after the defeat of ___.", ["Bismarck", "Napoleon", "Garibaldi", "Mazzini"], 1, "European powers met in Vienna after Napoleon's defeat.", "h"]
+    ],
+    "English Language & Literature": [
+      ["Choose the correct passive: 'They will announce the results tomorrow.'", ["The results will be announced tomorrow.", "The results would announce tomorrow.", "The results will announce tomorrow.", "The results are announced tomorrow."], 0, "Future passive: will be + past participle.", "m"],
+      ["Choose the correct option: Hardly ___ the station when the train left.", ["I had reached", "had I reached", "I reached", "did I reached"], 1, "After 'hardly' at the start, use inversion: had I reached.", "h"],
+      ["Find the error: 'The news are very good.'", ["The", "news", "are", "very good"], 2, "'News' is uncountable/singular: is.", "m"],
+      ["Choose the meaning of 'meticulous'.", ["careless", "very careful about details", "quick", "angry"], 1, "Meticulous means showing great attention to detail.", "m"],
+      ["Fill in with the correct form: If I ___ you, I would apologise.", ["am", "was", "were", "be"], 2, "Second conditional uses 'were' for all persons.", "m"],
+      ["Choose the correct reported speech: He said, \"I will help you.\"", ["He said that he would help me.", "He said that he will help me.", "He said that I would help you.", "He says he would help me."], 0, "will → would; pronouns change.", "e"],
+      ["Which word is a synonym of 'abundant'?", ["scarce", "plentiful", "rare", "empty"], 1, "Abundant means plentiful.", "e"],
+      ["Choose the correct sentence.", ["Neither the teacher nor the students was present.", "Neither the teacher nor the students were present.", "Neither the teacher nor the students is present.", "Neither the teacher or the students were present."], 1, "With neither…nor, the verb agrees with the nearer subject (students → were).", "h"]
+    ],
+    "Hindi": [
+      ["'उज्ज्वल' का संधि-विच्छेद क्या है?", ["उत् + ज्वल", "उज् + ज्वल", "उ + ज्ज्वल", "उद् + ज्वल"], 0, "उत् + ज्वल = उज्ज्वल (व्यंजन संधि)।", "h"],
+      ["'पीतांबर' में कौन सा समास है?", ["बहुव्रीहि", "द्वंद्व", "द्विगु", "अव्ययीभाव"], 0, "पीला है अंबर जिसका (कृष्ण) — बहुव्रीहि।", "m"],
+      ["'राम से पुस्तक पढ़ी गई।' यह किस वाच्य में है?", ["कर्तृवाच्य", "कर्मवाच्य", "भाववाच्य", "कोई नहीं"], 1, "कर्म (पुस्तक) प्रधान है — कर्मवाच्य।", "m"],
+      ["'वीर रस' का स्थायी भाव क्या है?", ["उत्साह", "रति", "शोक", "भय"], 0, "वीर रस का स्थायी भाव उत्साह है।", "e"],
+      ["'चरण-कमल बंदौं हरि राई' में कौन सा अलंकार है?", ["रूपक", "उपमा", "अनुप्रास", "यमक"], 0, "चरण पर कमल का अभेद आरोप — रूपक।", "h"],
+      ["'आस्तीन का साँप' का अर्थ क्या है?", ["कपटी मित्र", "ज़हरीला साँप", "बहादुर व्यक्ति", "सच्चा दोस्त"], 0, "धोखा देने वाला मित्र।", "e"],
+      ["'वह पढ़कर सो गया।' यह कैसा वाक्य है?", ["सरल", "संयुक्त", "मिश्र", "प्रश्नवाचक"], 0, "एक ही मुख्य क्रिया — सरल वाक्य।", "m"],
+      ["'परिश्रम' में उपसर्ग कौन सा है?", ["परि", "प", "श्रम", "पर"], 0, "परि + श्रम = परिश्रम।", "e"]
+    ],
+    "Sanskrit": [
+      ["'सज्जनः' का संधि-विच्छेद क्या है?", ["सत् + जनः", "सज् + जनः", "स + ज्जनः", "सद् + जनः"], 0, "सत् + जनः = सज्जनः (व्यंजन संधि)।", "h"],
+      ["'नीलकमलम्' में कौन सा समास है?", ["कर्मधारय", "द्वन्द्व", "द्विगु", "अव्ययीभाव"], 0, "नीलं कमलम् — विशेषण-विशेष्य: कर्मधारय।", "m"],
+      ["'अनुभूय' में कौन सा प्रत्यय है?", ["क्त्वा", "ल्यप्", "तुमुन्", "क्तवतु"], 1, "उपसर्ग सहित धातु में ल्यप्: अनु + भू + ल्यप्।", "m"],
+      ["'गुणवान्' में कौन सा प्रत्यय है?", ["मतुप्", "ठक्", "तल्", "त्व"], 0, "गुण + मतुप् = गुणवान्।", "h"],
+      ["'सर्वे भवन्तु सुखिनः' का अर्थ क्या है?", ["सब सुखी हों", "सब दुखी हों", "सब धनी हों", "सब पढ़ें"], 0, "भवन्तु = हों, सुखिनः = सुखी।", "e"],
+      ["'प्रातःकाले' किस विभक्ति में है?", ["सप्तमी", "षष्ठी", "पंचमी", "तृतीया"], 0, "समय/स्थान में अधिकरण — सप्तमी।", "e"],
+      ["'अभितः' के योग में कौन सी विभक्ति होती है?", ["द्वितीया", "तृतीया", "चतुर्थी", "पंचमी"], 0, "अभितः (चारों ओर) के योग में द्वितीया: ग्रामम् अभितः।", "h"],
+      ["'वाच्' शब्द का अर्थ क्या है?", ["वाणी", "जल", "अग्नि", "वायु"], 0, "वाच् = वाणी।", "m"]
+    ],
+    "Urdu": [
+      ["'قصیدہ' کس قسم کی نظم ہے؟", ["تعریفی نظم", "غم کی نظم", "مزاحیہ نظم", "خط"], 0, "قصیدہ میں کسی کی مدح (تعریف) کی جاتی ہے۔", "m"],
+      ["'مرثیہ' کا موضوع عام طور پر کیا ہوتا ہے؟", ["غم اور سوگ", "مزاح", "محبت", "سفر"], 0, "مرثیہ کسی کی موت پر غم کا اظہار ہے۔", "m"],
+      ["'مثنوی' کی خاص پہچان کیا ہے؟", ["ہر شعر کے دونوں مصرعے ہم قافیہ", "صرف چار مصرعے", "نثر میں لکھی جاتی ہے", "صرف ایک شعر"], 0, "مثنوی میں ہر شعر کے دونوں مصرعوں کا قافیہ ایک ہوتا ہے۔", "h"],
+      ["'رباعی' میں کتنے مصرعے ہوتے ہیں؟", ["دو", "چار", "چھ", "آٹھ"], 1, "رباعی چار مصرعوں کی نظم ہے۔", "e"],
+      ["'آستین کا سانپ' کا مطلب کیا ہے؟", ["دغاباز دوست", "زہریلا سانپ", "بہادر آدمی", "سچا دوست"], 0, "دھوکا دینے والا دوست۔", "e"],
+      ["'میر تقی میر' کس صنف کے بڑے شاعر تھے؟", ["غزل", "ناول", "ڈراما", "افسانہ"], 0, "میر کو خدائے سخن، غزل کا بڑا شاعر کہا جاتا ہے۔", "m"],
+      ["'خاموش' کا الٹ کیا ہے؟", ["باتونی", "چپ", "ساکت", "ٹھہرا ہوا"], 0, "خاموش ← باتونی۔", "e"],
+      ["'وہ پڑھ کر سو گیا۔' یہ کیسا جملہ ہے؟", ["سادہ جملہ", "مرکب جملہ", "سوالیہ جملہ", "ندائیہ جملہ"], 0, "ایک ہی اصل فعل ہے، اس لیے سادہ جملہ۔", "m"]
+    ]
+  }
+}

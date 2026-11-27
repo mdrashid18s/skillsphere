@@ -2,7 +2,7 @@
 
 import { track } from "@/utils/tracker";
 import { useSite } from "@/contexts/SiteContext";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Bookmark, Crown, Sparkles, ChevronLeft, ChevronRight, Grid3X3, Send, X } from "lucide-react";
@@ -18,10 +18,13 @@ import { ExamTimer } from "./ExamTimer";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { PaletteLegend, QuestionPalette } from "./QuestionPalette";
 import { QuestionView } from "./QuestionView";
-import { ExamGuard } from "./ExamGuard";
+import { DEFAULT_MAX_WARNINGS, ExamGuard } from "./ExamGuard";
 import { accessBadge } from "@/utils/testAccess";
 import { cn } from "@/utils/cn";
 import type { OptionKey } from "@/types/test";
+
+/** Mirrors backend testing.offline_window_minutes: how long after time-up offline answers can still sync. */
+const OFFLINE_WINDOW_MINUTES = 15;
 
 export function ExamScreen({ attemptId }: { attemptId: string }) {
   const { href } = useSite();
@@ -30,9 +33,18 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
+  // Left the test screen: the test is auto-submitted and a popup says why (then the result).
+  const leftRef = useRef(false);
+  const [left, setLeft] = useState<"submitting" | "done" | null>(null);
+  const [openingResult, setOpeningResult] = useState(false);
 
   const onFinished = useCallback(
     (id: string, auto: boolean) => {
+      if (leftRef.current) {
+        track({ category: "test", action: "auto_submit_left_window", status: "success", data: { attemptId: id } });
+        setLeft("done");
+        return;
+      }
       if (auto) toast.info("Time’s up", "Your test was submitted automatically.");
       track({ category: "test", action: auto ? "auto_submit" : "submit", status: "success", data: { attemptId: id } });
       router.replace(href(`/results/${id}`));
@@ -52,10 +64,23 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     });
   });
 
+  // Switching tab/app ends the test at once (no warning). Retries until the server confirms (e.g. offline).
+  const onLeave = () => {
+    if (leftRef.current || timeUp || s.submitting) return;
+    leftRef.current = true;
+    setLeft("submitting");
+    setConfirmOpen(false);
+    s.submit(true, "left_window").catch(() => {
+      const retry = setInterval(() => {
+        s.submit(true, "left_window").then(() => clearInterval(retry)).catch(() => undefined);
+      }, 5000);
+    });
+  };
+
   // Keyboard shortcuts: A–D / 1–4 select, ←/→ navigate, M mark.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (confirmOpen || timeUp || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (confirmOpen || timeUp || left || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
       const map: Record<string, OptionKey> = { a: "A", b: "B", c: "C", d: "D", "1": "A", "2": "B", "3": "C", "4": "D" };
@@ -67,7 +92,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [s, confirmOpen, timeUp]);
+  }, [s, confirmOpen, timeUp, left]);
 
   // Warn before leaving only if something hasn't reached the server yet.
   useEffect(() => {
@@ -110,7 +135,8 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
       <div className="rounded-2xl bg-navy-50 p-4">
         <PaletteLegend counts={s.counts} />
       </div>
-      <div className="mt-4 flex-1 overflow-y-auto scrollbar-thin pr-1">
+      {/* Scrolls on its own when there are many questions. */}
+      <div className="mt-4 min-h-0 flex-1 overflow-y-auto scrollbar-thin p-1 pr-2">
         <QuestionPalette
           answers={s.answers}
           current={s.current}
@@ -125,7 +151,8 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
+    // Exactly one screen tall: the page never scrolls; only the question palette (and a very long question) scroll inside.
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-surface">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-navy-100 bg-white">
         <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
@@ -149,7 +176,11 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
               {accessBadge(s.attempt.access)}
             </span>
           )}
-          <ExamGuard attemptId={attemptId} initialLosses={s.attempt.focusLosses} otherDevice={s.attempt.otherDevice} active={!timeUp && !s.submitting} />
+          <ExamGuard attemptId={attemptId} otherDevice={s.attempt.otherDevice} active={!timeUp && !s.submitting && !left} onLeave={onLeave}
+            initialLosses={s.attempt.focusLosses ?? 0}
+            screenLock={s.attempt.integrity?.screenLock ?? true}
+            maxWarnings={s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS}
+          />
           <ConnectionStatus sync={s.sync} onRetry={() => void s.retrySync()} />
           <ExamTimer remaining={remaining} />
         </div>
@@ -158,19 +189,26 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6">
+      {/* Full width: the question fills the left, the palette the right. */}
+      <div className="flex min-h-0 w-full flex-1 gap-6 px-4 py-4 sm:px-6 sm:py-5">
         {/* Main */}
-        <main id="main" className="flex min-w-0 flex-1 flex-col">
-          <div className="no-hover flex-1 rounded-3xl border border-navy-100 bg-white p-5 shadow-card sm:p-8">
-            <QuestionView question={q} answer={a} total={s.attempt.totalQuestions} onSelect={s.select} />
+        <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="no-hover scrollbar-thin min-h-0 flex-1 overflow-y-auto rounded-3xl border border-navy-100 bg-white p-5 shadow-card sm:p-8">
+            <QuestionView question={q} answer={a} onSelect={s.select} />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
             <Button variant="outline" onClick={() => s.goTo(s.current - 1)} disabled={s.current === 0} leftIcon={<ChevronLeft className="h-4 w-4" />}>
               Previous
             </Button>
-            <Button variant={a.markedForReview ? "secondary" : "outline"} onClick={s.toggleMark} leftIcon={<Bookmark className={a.markedForReview ? "h-4 w-4 fill-current" : "h-4 w-4"} />} aria-pressed={a.markedForReview}>
-              {a.markedForReview ? "Marked" : "Mark for Review"}
+            <Button
+              variant="outline"
+              onClick={s.toggleMark}
+              className={cn(a.markedForReview && "border-review-300 bg-review-50 text-review-700 hover:border-review-400 hover:bg-review-100")}
+              leftIcon={<Bookmark className={a.markedForReview ? "h-4 w-4 fill-current" : "h-4 w-4"} />}
+              aria-pressed={a.markedForReview}
+            >
+              {a.markedForReview ? "Review later ✓" : "Mark for Review"}
             </Button>
             <Button variant="outline" className="lg:hidden" onClick={() => setPaletteOpen(true)} leftIcon={<Grid3X3 className="h-4 w-4" />}>
               Questions
@@ -180,18 +218,18 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             </Button>
           </div>
 
-          <div className="mt-6 flex items-center justify-between rounded-2xl border border-navy-100 bg-white px-5 py-4">
+          <div className="mt-4 flex shrink-0 items-center justify-between rounded-2xl border border-navy-100 bg-white px-5 py-3">
             <p className="text-sm text-navy-500">
-              <span className="font-semibold text-navy-900">{s.counts.unanswered}</span> unanswered · <span className="font-semibold text-navy-900">{s.counts.marked}</span> marked
+              <span className="font-semibold text-navy-900">{s.counts.unanswered}</span> unanswered · <span className="font-semibold text-navy-900">{s.counts.marked}</span> review later
             </p>
-            <Button variant="danger" onClick={() => setConfirmOpen(true)} leftIcon={<Send className="h-4 w-4" />}>
+            <Button variant="accent" className="font-bold" onClick={() => setConfirmOpen(true)} leftIcon={<Send className="h-4 w-4" />}>
               Submit Test
             </Button>
           </div>
         </main>
 
         {/* Right sidebar (desktop) */}
-        <aside className="sticky top-[88px] hidden h-[calc(100vh-112px)] no-hover w-[300px] shrink-0 rounded-3xl border border-navy-100 bg-white p-5 shadow-card lg:block" aria-label="Question palette">
+        <aside className="hidden h-full min-h-0 no-hover w-[360px] shrink-0 rounded-3xl xl:w-[420px] border border-navy-100 bg-white p-5 shadow-card lg:block" aria-label="Question palette">
           {sidebar}
         </aside>
       </div>
@@ -227,7 +265,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={s.submitting}>
               Keep working
             </Button>
-            <Button variant="danger" onClick={submitManually} loading={s.submitting} data-autofocus>
+            <Button variant="accent" className="font-bold" onClick={submitManually} loading={s.submitting} data-autofocus>
               Submit now
             </Button>
           </>
@@ -242,8 +280,8 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             <dt className="text-xs text-danger-700">Unanswered</dt>
             <dd className="font-display text-xl font-bold text-navy-900">{s.counts.unanswered}</dd>
           </div>
-          <div className="rounded-xl bg-violet-50 p-3">
-            <dt className="text-xs text-violet-700">Marked</dt>
+          <div className="rounded-xl bg-review-50 p-3">
+            <dt className="text-xs text-review-700">Review later</dt>
             <dd className="font-display text-xl font-bold text-navy-900">{s.counts.marked}</dd>
           </div>
         </dl>
@@ -255,6 +293,42 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
         {s.sync !== "saved" && <p className="mt-3 text-xs text-navy-500">We’ll sync any unsaved answers before submitting.</p>}
       </Modal>
 
+      {/* Left the test screen: auto-submitted, with the reason */}
+      {left && (
+        <div className="fixed inset-0 z-[96] grid place-items-center bg-navy-950/60 p-4 backdrop-blur-sm" role="alertdialog" aria-labelledby="left-title" aria-describedby="left-desc">
+          <div className="w-full max-w-md rounded-3xl bg-white p-7 text-center shadow-2xl">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-danger-50 text-danger-600">
+              <AlertTriangle className="h-6 w-6" />
+            </span>
+            <p id="left-title" className="mt-4 font-display text-lg font-bold text-navy-900">
+              Test auto-submitted
+            </p>
+            <p id="left-desc" className="mt-2 text-sm text-navy-600">
+              <b className="text-navy-900">Reason:</b> you left the test screen (switched tab or app, or exited full screen)
+              {(s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS) > 0 ? ` after all ${s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS} warnings were used` : ""}. Your answers up to that moment have been submitted.
+            </p>
+            {left === "submitting" ? (
+              <p className="mt-6 flex items-center justify-center gap-2 text-sm text-navy-500">
+                <Spinner className="h-4 w-4" /> {s.sync === "offline" ? "You’re offline. Submitting as soon as the internet is back…" : "Submitting your answers…"}
+              </p>
+            ) : (
+              <Button
+                className="mt-6 w-full"
+                loading={openingResult}
+                onClick={() => {
+                  // A full page load: reliable after the tab was hidden, and leaves nothing of the test behind.
+                  setOpeningResult(true);
+                  window.location.replace(href(`/results/${attemptId}`));
+                }}
+                data-autofocus
+              >
+                {openingResult ? "Opening result…" : "View result"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Time-up overlay */}
       <AnimatePresence>
         {timeUp && (
@@ -262,7 +336,13 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="mx-4 max-w-sm rounded-3xl bg-white p-8 text-center shadow-2xl">
               <Spinner className="mx-auto h-8 w-8" />
               <p className="mt-5 font-display text-lg font-semibold text-navy-900">Time’s up</p>
-              <p className="mt-1 text-sm text-navy-500">Submitting your answers and calculating your result…</p>
+              {s.sync === "offline" ? (
+                <p className="mt-1 text-sm text-navy-500">
+                  You’re offline. Your answers are saved on this device and will be submitted as soon as the internet is back. Keep this page open and reconnect within {OFFLINE_WINDOW_MINUTES} minutes.
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-navy-500">Submitting your answers and calculating your result…</p>
+              )}
             </motion.div>
           </motion.div>
         )}

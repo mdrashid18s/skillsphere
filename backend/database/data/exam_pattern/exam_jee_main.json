@@ -1,0 +1,35 @@
+{
+  "course": { "exam": "jee-main" },
+  "subjects": {
+    "Physics": [
+      ["A particle moves with x = 3t² + 2t. Its velocity at t = 2 s is ___.", ["14 m/s", "16 m/s", "12 m/s", "8 m/s"], 0, "v = dx/dt = 6t + 2 = 14 m/s.", "e"],
+      ["Two masses 2 kg and 3 kg are connected over a frictionless pulley (Atwood machine). The acceleration is (g = 10 m/s²) ___.", ["1 m/s²", "2 m/s²", "5 m/s²", "10 m/s²"], 1, "a = (3 − 2)g/(3 + 2) = 2 m/s².", "m"],
+      ["The moment of inertia of a solid sphere about its diameter is ___.", ["MR²", "2MR²/5", "MR²/2", "2MR²/3"], 1, "Standard result: (2/5)MR².", "e"],
+      ["The electric field inside a uniformly charged conducting sphere is ___.", ["maximum", "zero", "kQ/R²", "infinite"], 1, "Charge resides on the surface; E = 0 inside.", "e"],
+      ["A charge q moves with velocity v perpendicular to a magnetic field B. The force on it is ___.", ["qvB", "zero", "qB/v", "qv/B"], 0, "F = qvB sin 90° = qvB.", "e"],
+      ["In Young's double-slit experiment, fringe width β = ?", ["λD/d", "λd/D", "D/λd", "dD/λ"], 0, "β = λD/d.", "m"],
+      ["The efficiency of a Carnot engine working between 500 K and 300 K is ___.", ["40%", "60%", "20%", "100%"], 0, "η = 1 − 300/500 = 0.4.", "m"],
+      ["A satellite orbits close to Earth's surface. Its orbital speed is about ___.", ["11.2 km/s", "7.9 km/s", "3 km/s", "1 km/s"], 1, "v = √(gR) ≈ 7.9 km/s.", "h"]
+    ],
+    "Chemistry": [
+      ["The hybridisation of the central atom in SF₆ is ___.", ["sp³", "sp³d", "sp³d²", "dsp²"], 2, "Six bond pairs, octahedral: sp³d².", "m"],
+      ["Which has the largest atomic radius?", ["Na", "Mg", "Al", "Cl"], 0, "Radius decreases across a period; Na is largest.", "e"],
+      ["The rate constant of a reaction has unit s⁻¹. The order of the reaction is ___.", ["0", "1", "2", "3"], 1, "First-order rate constants have unit s⁻¹.", "m"],
+      ["For an ideal gas, ΔU in an isothermal process is ___.", ["positive", "negative", "zero", "equal to work done"], 2, "Internal energy of an ideal gas depends only on temperature.", "m"],
+      ["The major product when propene reacts with HBr (no peroxide) is ___.", ["1-bromopropane", "2-bromopropane", "propane", "propanol"], 1, "Markovnikov addition gives 2-bromopropane.", "m"],
+      ["Which of these complexes is diamagnetic? ([Fe(CN)₆]⁴⁻, [CoF₆]³⁻, [Fe(H₂O)₆]²⁺, [MnCl₄]²⁻)", ["[Fe(CN)₆]⁴⁻", "[CoF₆]³⁻", "[Fe(H₂O)₆]²⁺", "[MnCl₄]²⁻"], 0, "Fe²⁺ (d⁶) with strong-field CN⁻ is low-spin t₂g⁶: no unpaired electrons.", "h"],
+      ["The pH of a buffer made of equal moles of a weak acid (pKa = 4.76) and its salt is ___.", ["4.76", "7", "9.24", "2.38"], 0, "Henderson equation: pH = pKa + log 1 = pKa.", "e"],
+      ["Which test distinguishes aldehydes from ketones?", ["Tollens' test", "Litmus test", "Flame test", "Biuret test"], 0, "Aldehydes give a silver mirror with Tollens' reagent.", "e"]
+    ],
+    "Mathematics": [
+      ["If z = 3 + 4i, then |z| = ?", ["5", "7", "25", "1"], 0, "√(9 + 16) = 5.", "e"],
+      ["The sum of the infinite GP 1 + 1/2 + 1/4 + … is ___.", ["1", "2", "∞", "3/2"], 1, "a/(1 − r) = 1/(1/2) = 2.", "e"],
+      ["The number of ways to choose 3 people from 8 is ___.", ["56", "336", "24", "40"], 0, "⁸C₃ = 56.", "m"],
+      ["The derivative of sin(x²) is ___.", ["cos(x²)", "2x cos(x²)", "2 sin x cos x", "x cos(x²)"], 1, "Chain rule: cos(x²) · 2x.", "m"],
+      ["∫ x eˣ dx = ?", ["x eˣ + C", "(x − 1)eˣ + C", "(x + 1)eˣ + C", "eˣ/x + C"], 1, "By parts: x eˣ − eˣ + C.", "m"],
+      ["The eccentricity of the ellipse x²/25 + y²/9 = 1 is ___.", ["3/5", "4/5", "5/4", "9/25"], 1, "b² = a²(1 − e²): 9 = 25(1 − e²) → e = 4/5.", "h"],
+      ["If A is a 3 × 3 matrix with |A| = 4, then |2A| = ?", ["8", "16", "32", "64"], 2, "|kA| = kⁿ|A| = 2³ × 4 = 32.", "h"],
+      ["The angle between vectors i + j and j + k is ___.", ["30°", "45°", "60°", "90°"], 2, "cos θ = 1/(√2·√2) = 1/2 → 60°.", "m"]
+    ]
+  }
+}

@@ -10,9 +10,9 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const m = c?.rules.durationMinutes ?? 60;
 
   if (category === "entrance") {
-    const names = c?.exams.map((e) => e.shortName).join(", ") || "NEET, JEE, CUET";
+    const names = c?.exams.map((e) => e.shortName).join(", ") || "NEET, JEE, BITSAT";
     return {
-      title: `Entrance exam mock tests: ${names}`,
+      title: `Entrance Exams: ${names}`,
       description: `Free online mock tests for ${names}. ${free} free tests, ${q} questions in ${m} minutes, exam-style marking, detailed solutions and an adaptive difficulty that grows with you.`,
       alternates: { canonical: `${SITE_URL}/tests/entrance` },
     };
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const levels = c?.classes.map((x) => x.level) ?? [];
   const range = levels.length ? `Class ${Math.min(...levels)} to ${Math.max(...levels)}` : "Class 1 to 12";
   return {
-    title: `Class-wise online tests: ${range}`,
+    title: `Classes: ${range}`,
     description: `Chapter-wise practice tests for ${range} (CBSE, ICSE and State boards). ${free} free tests, instant results, topic-wise analysis and a skill score.`,
     alternates: { canonical: `${SITE_URL}/tests/class` },
   };

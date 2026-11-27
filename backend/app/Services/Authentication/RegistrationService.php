@@ -3,6 +3,8 @@
 namespace App\Services\Authentication;
 
 use App\Exceptions\ApiException;
+use App\Http\Resources\SessionResource;
+use App\Models\EmailVerification;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -21,21 +23,65 @@ class RegistrationService
     {
         $email = strtolower(trim($data['email']));
 
-        $user = DB::transaction(function () use ($data, $email) {
-            // An unverified account with the same email is replaced (user retried sign-up), and so is the
-            // one from a wrong email the student just corrected.
-            $replace = array_filter([$email, $data['previous_email'] ?? null]);
-            User::query()->whereIn('email', $replace)->whereNull('email_verified_at')->where('role', User::ROLE_STUDENT)->delete();
+        $pendingVerification = EmailVerification::query()
+            ->where('email', $email)
+            ->where('purpose', OtpService::VERIFY)
+            ->whereNotNull('verified_at')
+            ->where('verified_at', '>=', now()->subMinutes(30))
+            ->latest('id')
+            ->first();
 
-            return User::query()->create([
-                'name' => trim($data['name']),
-                'email' => $email,
-                'mobile' => preg_replace('/\s+/', '', $data['mobile']),
-                'password' => $data['password'],
-                'role' => User::ROLE_STUDENT,
-                'referred_by' => $this->referrals->referrerFor($data['referral_code'] ?? null)?->id,
-            ]);
+        $isPreVerified = (bool) $pendingVerification;
+
+        $user = DB::transaction(function () use ($data, $email, $isPreVerified) {
+            // The unverified sign-up from a wrong email the student just corrected is removed.
+            $previousEmail = strtolower(trim((string) ($data['previous_email'] ?? '')));
+            if ($previousEmail !== '' && $previousEmail !== $email) {
+                User::query()->where('email', $previousEmail)->whereNull('email_verified_at')->where('role', User::ROLE_STUDENT)->delete();
+            }
+
+            $existing = User::query()->where('email', $email)->whereNull('email_verified_at')->where('role', User::ROLE_STUDENT)->first();
+
+            if ($existing) {
+                $existing->update([
+                    'name' => trim($data['name']),
+                    'mobile' => preg_replace('/\s+/', '', $data['mobile']),
+                    'password' => $data['password'],
+                    'referred_by' => $this->referrals->referrerFor($data['referral_code'] ?? null)?->id,
+                ]);
+                $user = $existing;
+            } else {
+                $user = User::query()->create([
+                    'name' => trim($data['name']),
+                    'email' => $email,
+                    'mobile' => preg_replace('/\s+/', '', $data['mobile']),
+                    'password' => $data['password'],
+                    'role' => User::ROLE_STUDENT,
+                    'referred_by' => $this->referrals->referrerFor($data['referral_code'] ?? null)?->id,
+                ]);
+            }
+
+            // email_verified_at is not mass-assignable, so it is set explicitly.
+            if ($isPreVerified) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            return $user;
         });
+
+        if ($isPreVerified) {
+            if (! Profile::query()->where('user_id', $user->id)->exists()) {
+                Profile::query()->create(['user_id' => $user->id]);
+            }
+            $this->referrals->reward($user->fresh());
+            ['token' => $token, 'user' => $freshUser] = $this->session($user->fresh('profile'));
+
+            return [
+                'email' => $email,
+                'verified' => true,
+                'session' => (new SessionResource($freshUser, $token))->resolve(request()),
+            ];
+        }
 
         $wait = $this->otp->issue($user);
 

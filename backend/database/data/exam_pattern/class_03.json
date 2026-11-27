@@ -1,0 +1,65 @@
+{
+  "course": { "class": 3 },
+  "subjects": {
+    "Mathematics": [
+      ["What is 345 + 132?", ["477", "467", "487", "377"], 0, "Ones 5+2=7, tens 4+3=7, hundreds 3+1=4: 477.", "e"],
+      ["What is 6 × 4?", ["20", "24", "28", "10"], 1, "6 × 4 = 24 (four sixes).", "e"],
+      ["What is the place value of 7 in 572?", ["7", "70", "700", "72"], 1, "7 is in the tens place, so its value is 70.", "m"],
+      ["What is 500 − 275?", ["225", "235", "325", "275"], 0, "500 − 275 = 225.", "m"],
+      ["Share 20 sweets equally among 5 children. Each gets ___.", ["3", "4", "5", "15"], 1, "20 ÷ 5 = 4.", "m"],
+      ["How many minutes are there in one hour?", ["30", "60", "100", "24"], 1, "1 hour = 60 minutes.", "e"],
+      ["What fraction of a pizza is one piece if it is cut into 4 equal pieces?", ["1/2", "1/3", "1/4", "4/1"], 2, "One out of 4 equal parts is 1/4.", "m"],
+      ["Which shape has no corners?", ["Square", "Triangle", "Circle", "Rectangle"], 2, "A circle is round and has no corners.", "h"]
+    ],
+    "Social Studies & EVS (SST)": [
+      ["Which gas do we breathe in to stay alive?", ["Carbon dioxide", "Oxygen", "Smoke", "Steam"], 1, "We breathe in oxygen.", "e"],
+      ["Which of these animals lays eggs?", ["Dog", "Hen", "Cow", "Cat"], 1, "Hens lay eggs.", "e"],
+      ["Which sense organ helps us to smell?", ["Eyes", "Ears", "Nose", "Skin"], 2, "We smell with our nose.", "e"],
+      ["The person who grows our food is a ___.", ["farmer", "tailor", "driver", "barber"], 0, "Farmers grow crops.", "e"],
+      ["Rain falls from ___.", ["trees", "clouds", "rivers", "mountains"], 1, "Water drops from clouds fall as rain.", "m"],
+      ["Which of these should we NOT waste?", ["Water", "Rubbish", "Dust", "Noise"], 0, "Water is precious; we must save it.", "m"],
+      ["Which direction does the Sun rise in?", ["West", "North", "East", "South"], 2, "The Sun rises in the east.", "m"],
+      ["Which plant part becomes a fruit?", ["Root", "Stem", "Flower", "Leaf"], 2, "After pollination, a flower develops into a fruit.", "h"]
+    ],
+    "English": [
+      ["Which word is a pronoun? 'She is my friend.'", ["She", "is", "my", "friend"], 0, "'She' stands in place of a person's name.", "e"],
+      ["Past tense of 'play' is ___.", ["plays", "played", "playing", "plaied"], 1, "Add 'ed': played.", "e"],
+      ["Choose the correct article: ___ umbrella.", ["a", "an", "the two", "no"], 1, "'Umbrella' starts with a vowel sound: an umbrella.", "e"],
+      ["Which word is a describing word? 'The tall boy ran.'", ["tall", "boy", "ran", "the"], 0, "'Tall' describes the boy.", "m"],
+      ["Plural of 'child' is ___.", ["childs", "children", "childes", "childrens"], 1, "'Child' has an irregular plural: children.", "m"],
+      ["Fill in: They ___ playing football.", ["is", "am", "are", "was"], 2, "Use 'are' with 'they'.", "m"],
+      ["Which is a joining word? 'I like tea and coffee.'", ["I", "like", "and", "coffee"], 2, "'And' joins two words (conjunction).", "m"],
+      ["Choose the correct question.", ["Where you live?", "Where do you live?", "Where you do live?", "Do where you live?"], 1, "Questions use 'do': Where do you live?", "h"]
+    ],
+    "Hindi": [
+      ["'संज्ञा' किसे कहते हैं?", ["किसी के नाम को", "काम को", "रंग को", "गिनती को"], 0, "किसी व्यक्ति, वस्तु या स्थान के नाम को संज्ञा कहते हैं।", "m"],
+      ["'घोड़ा' का बहुवचन क्या है?", ["घोड़े", "घोड़ी", "घोड़ाओं", "घोड़ाएँ"], 0, "घोड़ा → घोड़े।", "e"],
+      ["'सच' का विलोम क्या है?", ["झूठ", "सही", "अच्छा", "पक्का"], 0, "सच का उल्टा झूठ है।", "e"],
+      ["'राम खाना खाता है।' इसमें क्रिया कौन सी है?", ["राम", "खाना", "खाता है", "है"], 2, "'खाता है' काम बताता है, इसलिए क्रिया है।", "m"],
+      ["'पेड़' का पर्यायवाची क्या है?", ["वृक्ष", "फूल", "पत्ता", "जंगल"], 0, "पेड़ = वृक्ष।", "m"],
+      ["'मोर' कैसा पक्षी है?", ["राष्ट्रीय पक्षी", "रात का पक्षी", "पानी का पक्षी", "शिकारी पक्षी"], 0, "मोर भारत का राष्ट्रीय पक्षी है।", "e"],
+      ["सही वर्तनी चुनिए।", ["किताब", "कीताब", "कितब", "कीतब"], 0, "सही शब्द 'किताब' है।", "m"],
+      ["'वह बहुत सुंदर है।' इसमें विशेषण कौन सा है?", ["वह", "बहुत", "सुंदर", "है"], 2, "'सुंदर' गुण बताता है, इसलिए विशेषण है।", "h"]
+    ],
+    "Sanskrit": [
+      ["'बालिका' का अर्थ क्या है?", ["लड़का", "लड़की", "माँ", "बहन"], 1, "बालिका = लड़की।", "e"],
+      ["'नदी' का बहुवचन संस्कृत में क्या है?", ["नद्यः", "नदी", "नदीम्", "नद्या"], 0, "नदी (एकवचन) → नद्यः (बहुवचन)।", "h"],
+      ["संस्कृत में 'दस' को क्या कहते हैं?", ["नव", "दश", "अष्ट", "सप्त"], 1, "दश = दस।", "e"],
+      ["'पठति' का अर्थ क्या है?", ["लिखता है", "पढ़ता है", "खेलता है", "सोता है"], 1, "पठति = पढ़ता है।", "m"],
+      ["'मित्रम्' का अर्थ क्या है?", ["शत्रु", "दोस्त", "पिता", "गुरु"], 1, "मित्रम् = दोस्त।", "e"],
+      ["'काकः' किस पक्षी को कहते हैं?", ["कौआ", "कोयल", "तोता", "कबूतर"], 0, "काकः = कौआ।", "e"],
+      ["'गच्छति' का अर्थ क्या है?", ["आता है", "जाता है", "खाता है", "देखता है"], 1, "गच्छति = जाता है।", "m"],
+      ["'सः बालकः' का अर्थ क्या है?", ["वह लड़का", "यह लड़का", "वे लड़के", "वह लड़की"], 0, "सः = वह, बालकः = लड़का।", "m"]
+    ],
+    "Urdu": [
+      ["'اسم' کسے کہتے ہیں؟", ["کسی کے نام کو", "کام کو", "رنگ کو", "گنتی کو"], 0, "کسی شخص، چیز یا جگہ کے نام کو اسم کہتے ہیں۔", "m"],
+      ["'گھوڑا' کی جمع کیا ہے؟", ["گھوڑے", "گھوڑی", "گھوڑوں", "گھوڑائیں"], 0, "گھوڑا ← گھوڑے۔", "e"],
+      ["'سچ' کا الٹ کیا ہے؟", ["جھوٹ", "صحیح", "اچھا", "پکا"], 0, "سچ کا الٹ جھوٹ ہے۔", "e"],
+      ["'احمد کھانا کھاتا ہے۔' اس میں فعل کون سا ہے؟", ["احمد", "کھانا", "کھاتا ہے", "ہے"], 2, "'کھاتا ہے' کام بتاتا ہے، اس لیے فعل ہے۔", "m"],
+      ["سورج کس سمت سے نکلتا ہے؟", ["مشرق", "مغرب", "شمال", "جنوب"], 0, "سورج مشرق سے نکلتا ہے۔", "e"],
+      ["'درخت' ہمیں کیا دیتا ہے؟", ["سایہ اور پھل", "دودھ", "اون", "انڈے"], 0, "درخت ہمیں سایہ، پھل اور ہوا دیتے ہیں۔", "e"],
+      ["صحیح املا چنیے۔", ["کتاب", "کیتاب", "کتب", "کتاپ"], 0, "صحیح لفظ 'کتاب' ہے۔", "m"],
+      ["'وہ بہت خوبصورت ہے۔' اس میں صفت کون سی ہے؟", ["وہ", "بہت", "خوبصورت", "ہے"], 2, "'خوبصورت' خوبی بتاتا ہے، اس لیے صفت ہے۔", "h"]
+    ]
+  }
+}

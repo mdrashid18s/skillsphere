@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, GraduationCap, LineChart, Timer } from "lucide-react";
+import { BookOpenCheck, FileText, GraduationCap, Timer } from "lucide-react";
 import { useCatalogFacts } from "./useCatalogFacts";
 
 /** Dark navy strip under the hero: the four facts a school or student checks first. */
@@ -9,8 +9,8 @@ export function HighlightsBar() {
   const ITEMS = [
     { icon: GraduationCap, value: f.classRange, label: "CBSE · ICSE · State boards" },
     { icon: BookOpenCheck, value: f.examNames.slice(0, 3).join(" · "), label: "Entrance exam papers" },
-    { icon: Timer, value: `${f.questions} Qs · ${f.minutes} min`, label: "Server-timed, auto-saved" },
-    { icon: LineChart, value: "Instant analysis", label: "Topic-wise, after every test" },
+    { icon: Timer, value: "Adaptive analysis", label: "50–60 min · Server-timed" },
+    { icon: FileText, value: "Chapter-wise notes", label: "Topic-wise revision notes" },
   ];
   return (
     <section aria-label="Highlights" className="relative border-y border-white/5 bg-navy-900">

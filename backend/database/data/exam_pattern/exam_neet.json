@@ -1,0 +1,35 @@
+{
+  "course": { "exam": "neet" },
+  "subjects": {
+    "Physics": [
+      ["A body of mass 5 kg is acted on by a net force of 20 N. Its acceleration is ___.", ["4 m/s²", "100 m/s²", "0.25 m/s²", "15 m/s²"], 0, "a = F/m = 20/5 = 4 m/s².", "e"],
+      ["The work–energy theorem states that net work done equals the change in ___.", ["potential energy", "kinetic energy", "momentum", "power"], 1, "W_net = ΔKE.", "e"],
+      ["The equivalent resistance of 4 Ω and 12 Ω in parallel is ___.", ["16 Ω", "3 Ω", "8 Ω", "48 Ω"], 1, "(4 × 12)/(4 + 12) = 48/16 = 3 Ω.", "m"],
+      ["The refractive index of a medium in which light travels at 2 × 10⁸ m/s is ___.", ["1.5", "0.67", "2", "3"], 0, "n = c/v = 3 × 10⁸ / 2 × 10⁸ = 1.5.", "m"],
+      ["In photoelectric emission, the maximum kinetic energy of electrons depends on the ___ of light.", ["intensity", "frequency", "speed", "polarisation"], 1, "KE_max = hν − φ: it depends on frequency.", "m"],
+      ["The SI unit of the coefficient of viscosity is ___.", ["N s m⁻²", "N m", "kg m s⁻²", "J s"], 0, "η = F/(A·dv/dx) → N s m⁻² (Pa·s).", "h"],
+      ["A wire's resistance is R. If its length is doubled keeping volume constant, the new resistance is ___.", ["2R", "4R", "R/2", "R"], 1, "R ∝ l²/V for constant volume, so doubling l gives 4R.", "h"],
+      ["The half-life of a radioactive sample is 10 days. The fraction left after 30 days is ___.", ["1/3", "1/8", "1/6", "1/9"], 1, "Three half-lives: (1/2)³ = 1/8.", "m"]
+    ],
+    "Chemistry": [
+      ["The number of unpaired electrons in a nitrogen atom (Z = 7) is ___.", ["1", "2", "3", "5"], 2, "2p³ with three electrons in separate orbitals (Hund's rule).", "m"],
+      ["Which of these is a Lewis acid?", ["NH₃", "BF₃", "H₂O", "OH⁻"], 1, "BF₃ is electron-deficient and accepts an electron pair.", "m"],
+      ["The IUPAC name of CH₃COOH is ___.", ["Methanoic acid", "Ethanoic acid", "Propanoic acid", "Ethanal"], 1, "Two-carbon carboxylic acid: ethanoic acid.", "e"],
+      ["Which gas is called 'laughing gas'?", ["NO", "N₂O", "NO₂", "N₂O₅"], 1, "Nitrous oxide (N₂O).", "e"],
+      ["The bond angle in methane is about ___.", ["90°", "104.5°", "109.5°", "120°"], 2, "Tetrahedral sp³: 109.5°.", "e"],
+      ["Which reagent converts an aldehyde to a carboxylic acid?", ["LiAlH₄", "KMnO₄ (oxidising)", "H₂/Ni", "NaBH₄"], 1, "Oxidising agents convert –CHO to –COOH.", "m"],
+      ["The colligative property used to find the molar mass of polymers is ___.", ["elevation of boiling point", "osmotic pressure", "depression of freezing point", "relative lowering of vapour pressure"], 1, "Osmotic pressure is measurable at room temperature for dilute polymer solutions.", "h"],
+      ["Which of these elements is a transition metal?", ["Calcium", "Iron", "Aluminium", "Sodium"], 1, "Iron is a d-block element.", "e"]
+    ],
+    "Biology": [
+      ["Which organelle is involved in protein synthesis?", ["Lysosome", "Ribosome", "Vacuole", "Centriole"], 1, "Ribosomes translate mRNA into proteins.", "e"],
+      ["The Calvin cycle takes place in the ___ of the chloroplast.", ["thylakoid", "stroma", "outer membrane", "grana lumen"], 1, "Dark reactions occur in the stroma.", "m"],
+      ["Which of these is a sex-linked disorder in humans?", ["Haemophilia", "Sickle-cell anaemia", "Phenylketonuria", "Thalassaemia"], 0, "Haemophilia is X-linked recessive.", "m"],
+      ["The hormone that stimulates milk ejection is ___.", ["Prolactin", "Oxytocin", "Estrogen", "Progesterone"], 1, "Oxytocin causes milk ejection; prolactin stimulates production.", "h"],
+      ["Which part of the brain controls balance and coordination?", ["Cerebrum", "Cerebellum", "Medulla", "Hypothalamus"], 1, "The cerebellum maintains posture and balance.", "e"],
+      ["Vascular bundles in a monocot stem are ___.", ["arranged in a ring", "scattered", "absent", "only in the pith"], 1, "Monocot stems have scattered vascular bundles.", "m"],
+      ["Which of these is NOT a greenhouse gas?", ["CO₂", "CH₄", "N₂", "N₂O"], 2, "Nitrogen does not absorb infrared radiation significantly.", "m"],
+      ["The 'lac operon' is found in ___.", ["E. coli", "yeast", "humans", "plants"], 0, "Jacob and Monod described it in E. coli.", "e"]
+    ]
+  }
+}

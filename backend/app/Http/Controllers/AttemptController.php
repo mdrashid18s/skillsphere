@@ -19,13 +19,13 @@ class AttemptController extends Controller
 {
     public function __construct(private readonly AttemptService $attempts) {}
 
-    /** GET /tests/config */
-    public function config(TestRules $rules): JsonResponse
+    /** GET /tests/config?class_id=|exam_id= — the rules for that course (global rules when neither is given). */
+    public function config(Request $request, TestRules $rules): JsonResponse
     {
-        return $this->ok($rules->toApi());
+        return $this->ok($rules->toApi($request->integer('class_id') ?: null, $request->integer('exam_id') ?: null));
     }
 
-    /** GET /tests/modes?subject_id= — what the full mock test and the PYQ papers of a subject look like. */
+    /** GET /tests/modes?subject_id= — what the full mock test, exam-pattern paper and practice papers of a subject look like. */
     public function modes(Request $request, TestGenerationService $generator): JsonResponse
     {
         $subject = Subject::query()->where('is_active', true)->findOrFail($request->integer('subject_id'));
@@ -60,6 +60,7 @@ class AttemptController extends Controller
     {
         $this->authorizeOwner($request, $attempt);
         $this->attempts->enforceExpiry($attempt);
+        $this->attempts->markSeen($attempt);
 
         return $this->ok((new AttemptResource($attempt->fresh()))->resolve($request));
     }
@@ -75,16 +76,19 @@ class AttemptController extends Controller
             $request->input('selected_option'),
             $request->boolean('marked_for_review'),
             $request->integer('time_spent'),
+            $request->date('answered_at'),
         ));
     }
 
-    /** POST /attempts/{attempt}/submit */
+    /** POST /attempts/{attempt}/submit { reason?: "left_window" } — reason: the student left the test screen. */
     public function submit(Request $request, TestAttempt $attempt): JsonResponse
     {
         $this->authorizeOwner($request, $attempt);
         $this->attempts->assertSameDevice($attempt, $request->user());
+        $reason = $request->validate(['reason' => ['nullable', 'in:'.TestAttempt::REASON_LEFT_WINDOW]])['reason'] ?? null;
+        $leftWindow = $reason === TestAttempt::REASON_LEFT_WINDOW;
 
-        return $this->ok((new ResultResource($this->attempts->submit($attempt)))->resolve($request));
+        return $this->ok((new ResultResource($this->attempts->submit($attempt, $leftWindow, $leftWindow)))->resolve($request));
     }
 
     /** POST /attempts/{attempt}/continue-here — move a running test to this device. */

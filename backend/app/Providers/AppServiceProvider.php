@@ -16,6 +16,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('otp-resend', fn (Request $r) => Limit::perMinute(3)->by('otp|'.strtolower((string) $r->input('email')).'|'.$r->ip()));
         RateLimiter::for('attempt-start', fn (Request $r) => Limit::perMinute(10)->by('start|'.$r->user()?->id));
         RateLimiter::for('track', fn (Request $r) => Limit::perMinute(120)->by('track|'.$r->ip()));
+        RateLimiter::for('contact', fn (Request $r) => [Limit::perMinute(3)->by('contact|'.$r->ip()), Limit::perDay(20)->by('contact-day|'.$r->ip())]);
         RateLimiter::for('autosave', fn (Request $r) => Limit::perMinute(240)->by('save|'.$r->user()?->id));
     }
 }

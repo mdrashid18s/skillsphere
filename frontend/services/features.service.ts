@@ -1,13 +1,16 @@
 import type { Difficulty, OptionKey } from "@/types/test";
 import { http } from "./http";
 
-/* ------------------------------------------------------------------ test modes (mock / PYQ) */
+/* ------------------------------------------------------------------ test modes (mock / exam-pattern / practice papers) */
 
-export type TestMode = "topic" | "mock" | "pyq";
+export type TestMode = "topic" | "mock" | "pattern" | "paper";
 
 export interface TestModes {
   mock: { available: boolean; questions: number; minutes: number; topics: number };
-  pyq: { available: boolean; questions: number; years: { year: number; questions: number }[] };
+  /** Exam-pattern paper: original questions in the board / exam pattern (not an official past paper). */
+  pattern?: { available: boolean; questions: number };
+  /** Practice papers Set 1–N: fixed full papers from the question bank (not official past papers). */
+  papers?: { available: boolean; sets: number; questions: number };
 }
 
 export const testModeService = {

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Check, UserRound } from "lucide-react";
+import { Check } from "lucide-react";
 import { usePrefs, type FontSize } from "@/contexts/PreferencesContext";
 import type { Locale } from "@/utils/i18n";
 import { cn } from "@/utils/cn";
@@ -107,15 +106,5 @@ export function LanguageMenu({ dark = false }: { dark?: boolean }) {
         </div>
       )}
     </div>
-  );
-}
-
-/** Visible "My Profile" button in the top bar. */
-export function ProfileButton({ href }: { href: string }) {
-  const { t } = usePrefs();
-  return (
-    <Link href={href} className="hidden h-9 items-center gap-1.5 rounded-lg border border-navy-100 bg-surface px-3 text-sm font-semibold text-navy-800 transition hover:border-navy-300 md:inline-flex">
-      <UserRound className="h-4 w-4 text-navy-500" /> {t("nav.myProfile")}
-    </Link>
   );
 }

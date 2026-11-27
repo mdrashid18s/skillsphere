@@ -5,17 +5,19 @@ import { useCatalogFacts } from "./useCatalogFacts";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/common/Logo";
-import { ButtonLink } from "@/components/common/Button";
+import { Button, ButtonLink } from "@/components/common/Button";
 import { useLandingLinks } from "@/contexts/SiteContext";
+import { useAuthModal } from "@/contexts/AuthModalContext";
 
 export function Footer() {
   const facts = useCatalogFacts();
   const links = useLandingLinks();
+  const { openAuthModal } = useAuthModal();
   const cat = links.section("categories");
   const COLS = [
-    { title: "Platform", links: [["Explore tests", cat], ["How it works", links.section("how-it-works")], ["Sign up", links.signup], ["Sign in", links.signin]] },
-    { title: "Tests", links: [["Class-wise tests", "/tests/class"], ["Entrance exams", "/tests/entrance"], ["NEET", "/tests/entrance/neet"], ["JEE Main", "/tests/entrance/jee-main"], ["CUET", "/tests/entrance/cuet"]] },
-    { title: "Company", links: [["About", links.section("about")], ["Privacy", "/#"], ["Terms", "/#"], ["Contact", "/#"]] },
+    { title: "Platform", links: [["Explore courses", cat], ["How it works", links.section("how-it-works")], ["Sign up", links.signup], ["Sign in", links.signin]] },
+    { title: "Tests", links: [["Classes", "/tests/class"], ["Entrance exams", "/tests/entrance"], ["NEET", "/tests/entrance/neet"], ["JEE Main", "/tests/entrance/jee-main"], ["BITSAT", "/tests/entrance/bitsat"]] },
+    { title: "Company", links: [["About", links.section("about")], ["Privacy", "/#"], ["Terms", "/#"], ["Contact us", "/contact"]] },
   ];
 
   return (
@@ -26,9 +28,9 @@ export function Footer() {
           <div className="relative">
             <h2 className="text-2xl font-bold text-white sm:text-3xl">Your first test takes {facts.minutes} minutes. The insight lasts much longer.</h2>
             <p className="mx-auto mt-3 max-w-xl text-navy-300">Create a free account and see where you stand today.</p>
-            <ButtonLink href={links.signup} variant="accent" size="lg" className="mt-8" rightIcon={<ArrowRight className="h-4 w-4" />}>
-              Start Your First Test
-            </ButtonLink>
+            <Button onClick={() => openAuthModal({ view: "signup" })} variant="accent" size="lg" className="mt-8" rightIcon={<ArrowRight className="h-4 w-4" />}>
+              Start Your Free Trial
+            </Button>
           </div>
         </div>
       </div>

@@ -1,0 +1,55 @@
+{
+  "course": { "class": 11 },
+  "subjects": {
+    "Physics": [
+      ["The dimensional formula of force is ___.", ["[MLT⁻²]", "[ML²T⁻²]", "[MLT⁻¹]", "[ML⁻¹T⁻²]"], 0, "F = ma → [M][LT⁻²].", "e"],
+      ["A body starts from rest with acceleration 2 m/s². Its velocity after 5 s is ___.", ["5 m/s", "10 m/s", "20 m/s", "2.5 m/s"], 1, "v = u + at = 0 + 2 × 5 = 10 m/s.", "e"],
+      ["For a projectile, the horizontal range is maximum when the angle of projection is ___.", ["30°", "45°", "60°", "90°"], 1, "R = u² sin 2θ / g is maximum when 2θ = 90°.", "m"],
+      ["The work done by a force perpendicular to displacement is ___.", ["maximum", "zero", "negative", "infinite"], 1, "W = Fs cos 90° = 0.", "e"],
+      ["Moment of inertia of a thin ring of mass M and radius R about its central axis is ___.", ["MR²", "MR²/2", "2MR²/5", "MR²/4"], 0, "All mass is at distance R: I = MR².", "m"],
+      ["The escape velocity from the Earth's surface is about ___.", ["7.9 km/s", "11.2 km/s", "3 km/s", "30 km/s"], 1, "v = √(2gR) ≈ 11.2 km/s.", "m"],
+      ["In an isothermal process, which quantity remains constant?", ["Pressure", "Volume", "Temperature", "Heat"], 2, "Isothermal means constant temperature.", "e"],
+      ["The time period of a simple pendulum of length l is ___.", ["2π√(g/l)", "2π√(l/g)", "π√(l/g)", "2πlg"], 1, "T = 2π√(l/g) for small oscillations.", "h"]
+    ],
+    "Chemistry": [
+      ["The number of moles in 22 g of CO₂ is ___ (C = 12, O = 16).", ["0.5", "1", "2", "0.25"], 0, "Molar mass = 44 g/mol; 22/44 = 0.5 mol.", "e"],
+      ["Which quantum number describes the shape of an orbital?", ["Principal (n)", "Azimuthal (l)", "Magnetic (m)", "Spin (s)"], 1, "l determines the orbital shape (s, p, d, f).", "m"],
+      ["The hybridisation of carbon in methane (CH₄) is ___.", ["sp", "sp²", "sp³", "dsp²"], 2, "Four sigma bonds: sp³, tetrahedral.", "e"],
+      ["Which element has the highest electronegativity?", ["Oxygen", "Chlorine", "Fluorine", "Nitrogen"], 2, "Fluorine (≈ 4.0 on the Pauling scale).", "e"],
+      ["For an exothermic reaction, ΔH is ___.", ["positive", "negative", "zero", "always 1"], 1, "Heat is released, so ΔH < 0.", "m"],
+      ["The pH of a 0.01 M HCl solution is ___.", ["1", "2", "12", "7"], 1, "[H⁺] = 10⁻² M, so pH = 2.", "m"],
+      ["The IUPAC name of CH₃–CH₂–OH is ___.", ["Methanol", "Ethanol", "Propanol", "Ethanal"], 1, "Two carbons with –OH: ethanol.", "e"],
+      ["Which shows geometrical (cis–trans) isomerism?", ["But-2-ene", "Propene", "Ethene", "But-1-ene"], 0, "But-2-ene has two different groups on each double-bonded carbon.", "h"]
+    ],
+    "Mathematics": [
+      ["If A = {1, 2, 3} and B = {2, 3, 4}, then A ∩ B = ?", ["{1, 4}", "{2, 3}", "{1, 2, 3, 4}", "∅"], 1, "Common elements are 2 and 3.", "e"],
+      ["The number of subsets of a set with 3 elements is ___.", ["3", "6", "8", "9"], 2, "2³ = 8 subsets.", "e"],
+      ["sin²θ + cos²θ = ?", ["0", "1", "2", "tan θ"], 1, "Fundamental identity.", "e"],
+      ["i² = ? (i = √−1)", ["1", "−1", "i", "0"], 1, "By definition i² = −1.", "e"],
+      ["The value of ⁵C₂ is ___.", ["10", "20", "5", "25"], 0, "5!/(2!·3!) = 10.", "m"],
+      ["The slope of the line 2x − 3y + 6 = 0 is ___.", ["2/3", "−2/3", "3/2", "−3/2"], 0, "y = (2/3)x + 2, so slope = 2/3.", "m"],
+      ["lim (x→0) (sin x)/x = ?", ["0", "1", "∞", "Does not exist"], 1, "Standard limit.", "m"],
+      ["The sum of the first 10 natural numbers is ___.", ["45", "50", "55", "100"], 2, "n(n + 1)/2 = 10 × 11 / 2 = 55.", "h"]
+    ],
+    "Biology": [
+      ["Who proposed the five-kingdom classification?", ["Linnaeus", "R. H. Whittaker", "Darwin", "Mendel"], 1, "Whittaker proposed it in 1969.", "m"],
+      ["The 'powerhouse of the cell' is the ___.", ["nucleus", "mitochondrion", "ribosome", "chloroplast"], 1, "Mitochondria produce ATP.", "e"],
+      ["Which phase of mitosis has chromosomes lined up at the equator?", ["Prophase", "Metaphase", "Anaphase", "Telophase"], 1, "In metaphase chromosomes align at the metaphase plate.", "m"],
+      ["The site of photosynthesis in a cell is the ___.", ["mitochondrion", "chloroplast", "Golgi body", "nucleus"], 1, "Chloroplasts contain chlorophyll.", "e"],
+      ["Which blood cells help in clotting?", ["RBCs", "WBCs", "Platelets", "Plasma"], 2, "Platelets (thrombocytes) help blood clot.", "e"],
+      ["The functional unit of the kidney is the ___.", ["neuron", "nephron", "alveolus", "villus"], 1, "Nephrons filter blood to form urine.", "e"],
+      ["Which plant hormone promotes cell elongation?", ["Auxin", "Abscisic acid", "Ethylene", "Cytokinin only"], 0, "Auxins promote elongation of cells.", "m"],
+      ["Which enzyme in saliva begins the digestion of starch?", ["Pepsin", "Salivary amylase", "Trypsin", "Lipase"], 1, "Salivary amylase (ptyalin) breaks starch into maltose.", "h"]
+    ],
+    "English Core": [
+      ["Choose the word closest in meaning to 'ephemeral'.", ["lasting", "short-lived", "ancient", "heavy"], 1, "Ephemeral means lasting a very short time.", "h"],
+      ["Choose the correctly punctuated sentence.", ["However, he refused to go.", "However he refused, to go.", "However he, refused to go.", "However; he refused to go"], 0, "A sentence adverb at the start is followed by a comma.", "m"],
+      ["Identify the figure of speech: 'The wind whispered through the trees.'", ["Simile", "Personification", "Hyperbole", "Alliteration"], 1, "The wind is given a human action (whispering).", "m"],
+      ["Choose the correct form: The committee ___ divided in their opinions.", ["is", "are", "be", "was being"], 1, "When the members act as individuals ('their opinions'), the collective noun takes a plural verb.", "h"],
+      ["A notice should normally include ___.", ["date, heading and issuing authority", "only a heading", "a long story", "the writer's opinions only"], 0, "Notices need the issuing body, date, heading and signatory.", "e"],
+      ["What is the antonym of 'benevolent'?", ["kind", "malevolent", "generous", "gentle"], 1, "Benevolent ↔ malevolent.", "m"],
+      ["Choose the correct option: She is senior ___ me.", ["than", "to", "from", "over"], 1, "'Senior' takes 'to', not 'than'.", "m"],
+      ["Which is the correct order for a formal letter?", ["Sender's address, date, receiver's address, subject, salutation", "Salutation, subject, date, address", "Subject, salutation, sender's address", "Date, salutation, subject, address"], 0, "The standard formal-letter layout begins with the sender's address and date.", "e"]
+    ]
+  }
+}

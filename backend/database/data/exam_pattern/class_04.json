@@ -1,0 +1,65 @@
+{
+  "course": { "class": 4 },
+  "subjects": {
+    "Mathematics": [
+      ["What is 1,256 + 2,437?", ["3,693", "3,683", "3,793", "4,693"], 0, "Add column by column: 6+7=13 (carry 1), 5+3+1=9, 2+4=6, 1+2=3 → 3,693.", "m"],
+      ["What is 12 × 8?", ["86", "96", "106", "20"], 1, "12 × 8 = 96.", "e"],
+      ["What is 84 ÷ 4?", ["21", "22", "24", "80"], 0, "84 ÷ 4 = 21.", "e"],
+      ["Which fraction is bigger: 1/2 or 1/4?", ["1/2", "1/4", "Both equal", "Cannot say"], 0, "Half of a thing is more than a quarter of it.", "m"],
+      ["The perimeter of a square with side 5 cm is ___.", ["10 cm", "20 cm", "25 cm", "15 cm"], 1, "Perimeter = 4 × side = 4 × 5 = 20 cm.", "m"],
+      ["How many grams make 1 kilogram?", ["100 g", "500 g", "1,000 g", "10 g"], 2, "1 kg = 1,000 g.", "e"],
+      ["Round 68 to the nearest ten.", ["60", "70", "65", "80"], 1, "68 is closer to 70 than to 60.", "m"],
+      ["A shopkeeper had ₹500. He spent ₹125 and ₹230. How much is left?", ["₹145", "₹155", "₹245", "₹355"], 0, "125 + 230 = 355; 500 − 355 = ₹145.", "h"]
+    ],
+    "Social Studies & EVS (SST)": [
+      ["Which is the capital of India?", ["Mumbai", "New Delhi", "Kolkata", "Chennai"], 1, "New Delhi is the capital of India.", "e"],
+      ["Which organ pumps blood in our body?", ["Lungs", "Heart", "Stomach", "Brain"], 1, "The heart pumps blood around the body.", "e"],
+      ["Which animal is called the 'ship of the desert'?", ["Horse", "Camel", "Elephant", "Donkey"], 1, "Camels can travel long distances in deserts.", "e"],
+      ["Water turns into ice when it is ___.", ["heated", "cooled a lot", "stirred", "mixed with salt"], 1, "Water freezes into ice at 0 °C.", "m"],
+      ["Which of these is a renewable source of energy?", ["Coal", "Petrol", "Sunlight", "Diesel"], 2, "Sunlight will not run out; it is renewable.", "m"],
+      ["Our national flag has ___ colours (bands).", ["two", "three", "four", "five"], 1, "Saffron, white and green, with the Ashoka Chakra.", "e"],
+      ["Which food gives us energy?", ["Rice", "Water", "Salt", "Air"], 0, "Rice is rich in carbohydrates that give energy.", "m"],
+      ["Which of these helps to keep the air clean?", ["Cutting trees", "Planting trees", "Burning garbage", "Using more cars"], 1, "Trees take in carbon dioxide and give out oxygen.", "h"]
+    ],
+    "English": [
+      ["Identify the adverb: 'He runs quickly.'", ["He", "runs", "quickly", "none"], 2, "'Quickly' tells how he runs (adverb).", "m"],
+      ["Past tense of 'go' is ___.", ["goed", "went", "gone", "going"], 1, "'Go' is irregular: went.", "e"],
+      ["Choose the correct preposition: The book is ___ the table.", ["on", "at", "of", "for"], 0, "Something resting on a surface is 'on' it.", "e"],
+      ["Which word is the opposite of 'brave'?", ["bold", "cowardly", "strong", "kind"], 1, "Brave ↔ cowardly.", "m"],
+      ["Choose the correct form: She ___ to school every day.", ["go", "goes", "going", "gone"], 1, "With he/she/it in the present tense we add 's/es': goes.", "m"],
+      ["Which sentence is an exclamation?", ["What a lovely day!", "It is a lovely day.", "Is it a lovely day?", "Make it a lovely day."], 0, "An exclamation shows strong feeling and ends with '!'.", "m"],
+      ["The plural of 'leaf' is ___.", ["leafs", "leaves", "leafes", "leavs"], 1, "Many words ending in 'f' change to 'ves': leaves.", "m"],
+      ["Which is a collective noun? 'A herd of cows.'", ["A", "herd", "of", "cows"], 1, "'Herd' names a group of animals.", "h"]
+    ],
+    "Hindi": [
+      ["'सर्वनाम' का उदाहरण कौन सा है?", ["राम", "वह", "दिल्ली", "किताब"], 1, "संज्ञा की जगह आने वाला शब्द 'वह' सर्वनाम है।", "m"],
+      ["'आकाश' का पर्यायवाची क्या है?", ["गगन", "धरती", "जल", "पवन"], 0, "आकाश = गगन, नभ।", "m"],
+      ["'अमीर' का विलोम क्या है?", ["धनी", "गरीब", "राजा", "सेठ"], 1, "अमीर ↔ गरीब।", "e"],
+      ["'शेर' का स्त्रीलिंग क्या है?", ["शेरनी", "शेरी", "शेरा", "शेरिन"], 0, "शेर → शेरनी।", "e"],
+      ["'नदी' का बहुवचन क्या है?", ["नदियाँ", "नदीएँ", "नदिया", "नदीयों"], 0, "नदी → नदियाँ।", "m"],
+      ["'मेहनत का फल मीठा होता है' का अर्थ क्या है?", ["मेहनत से अच्छा परिणाम मिलता है", "फल मीठे होते हैं", "मेहनत बेकार है", "मीठा खाना चाहिए"], 0, "मेहनत करने से अच्छा फल (परिणाम) मिलता है।", "h"],
+      ["इनमें से क्रिया शब्द कौन सा है?", ["दौड़ना", "सुंदर", "लड़का", "नीला"], 0, "दौड़ना एक काम है, इसलिए क्रिया है।", "e"],
+      ["'जो दूसरों की मदद करे' उसे क्या कहते हैं?", ["परोपकारी", "स्वार्थी", "आलसी", "कंजूस"], 0, "दूसरों का भला करने वाला परोपकारी कहलाता है।", "m"]
+    ],
+    "Sanskrit": [
+      ["'छात्रः' का अर्थ क्या है?", ["शिक्षक", "विद्यार्थी", "राजा", "किसान"], 1, "छात्रः = विद्यार्थी।", "e"],
+      ["'लिखति' का अर्थ क्या है?", ["पढ़ता है", "लिखता है", "सुनता है", "बोलता है"], 1, "लिखति = लिखता है।", "e"],
+      ["'बालकः' का बहुवचन क्या है?", ["बालकाः", "बालकौ", "बालकम्", "बालकेन"], 0, "प्रथमा बहुवचन: बालकाः।", "m"],
+      ["'बालकः' का द्विवचन क्या है?", ["बालकाः", "बालकौ", "बालकम्", "बालकस्य"], 1, "प्रथमा द्विवचन: बालकौ।", "m"],
+      ["संस्कृत में 'सात' को क्या कहते हैं?", ["षट्", "सप्त", "अष्ट", "नव"], 1, "सप्त = सात।", "e"],
+      ["'अहम्' का अर्थ क्या है?", ["तुम", "मैं", "वह", "हम"], 1, "अहम् = मैं।", "m"],
+      ["'त्वम्' का अर्थ क्या है?", ["तुम", "मैं", "वह", "वे"], 0, "त्वम् = तुम।", "m"],
+      ["'वयम्' का अर्थ क्या है?", ["मैं", "हम सब", "तुम सब", "वे सब"], 1, "वयम् = हम (बहुवचन)।", "h"]
+    ],
+    "Urdu": [
+      ["'ضمیر' کی مثال کون سی ہے؟", ["احمد", "وہ", "دہلی", "کتاب"], 1, "اسم کی جگہ آنے والا لفظ 'وہ' ضمیر ہے۔", "m"],
+      ["'امیر' کا الٹ کیا ہے؟", ["دولت مند", "غریب", "بادشاہ", "سیٹھ"], 1, "امیر ← غریب۔", "e"],
+      ["'شیر' کی مؤنث کیا ہے؟", ["شیرنی", "شیری", "شیرا", "شیرن"], 0, "شیر ← شیرنی۔", "e"],
+      ["'آسمان' کا ہم معنی لفظ کون سا ہے؟", ["فلک", "زمین", "پانی", "ہوا"], 0, "آسمان = فلک۔", "m"],
+      ["ان میں سے فعل کون سا ہے؟", ["دوڑنا", "خوبصورت", "لڑکا", "نیلا"], 0, "دوڑنا ایک کام ہے، اس لیے فعل ہے۔", "e"],
+      ["'محنت کا پھل میٹھا ہوتا ہے' کا مطلب کیا ہے؟", ["محنت سے اچھا نتیجہ ملتا ہے", "پھل میٹھے ہوتے ہیں", "محنت بیکار ہے", "میٹھا کھانا چاہیے"], 0, "محنت کرنے سے اچھا نتیجہ ملتا ہے۔", "h"],
+      ["'دریا' کی جمع کیا ہے؟", ["دریاؤں", "دریائیں", "دریا", "دریاں"], 2, "اردو میں 'دریا' کی جمع بھی 'دریا' ہی ہے (کئی دریا)۔", "h"],
+      ["جو دوسروں کی مدد کرے اسے کیا کہتے ہیں؟", ["مددگار", "خود غرض", "سست", "کنجوس"], 0, "دوسروں کی مدد کرنے والا مددگار کہلاتا ہے۔", "m"]
+    ]
+  }
+}

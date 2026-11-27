@@ -40,7 +40,6 @@ const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; ico
     label: "nav.group.account",
     items: [
       { path: "/subscription", label: "nav.myPlan", icon: Crown },
-      { path: "/profile", label: "nav.myProfile", icon: UserRound },
       { path: "/dashboard/settings", label: "nav.settings", icon: Settings },
     ],
   },
@@ -79,21 +78,32 @@ function ActiveTestBanner() {
   );
 }
 
+/** Whether a menu item is the current page. */
+function isActive(to: string, pathname: string, exact?: boolean): boolean {
+  return exact ? pathname === to : pathname.startsWith(to);
+}
+
 export function StudentShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const { href } = useSite();
-  const { user, signout } = useAuth();
+  const { status, user, profile, signout } = useAuth();
   const { t } = usePrefs();
   const confirm = useConfirm();
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => setDrawer(false), [pathname]);
 
+  // Choosing a class or entrance exam is mandatory: students without one go back to onboarding.
+  const needsOnboarding = status === "authenticated" && user?.role === "student" && !!profile && !profile.currentClass && !profile.targetExam;
+  useEffect(() => {
+    if (needsOnboarding) router.replace(href("/onboarding"));
+  }, [needsOnboarding, router, href]);
+
   const groups: NavGroup[] = GROUPS.map((g) => ({
     label: t(g.label),
     items: g.items.map((n) => {
       const to = href(n.path);
-      const active = n.exact ? pathname === to : pathname.startsWith(to) || (n.path === "/dashboard/tests" && pathname.startsWith(href("/results")));
+      const active = isActive(to, pathname, n.exact) || (n.path === "/dashboard/tests" && pathname.startsWith(href("/results")));
       return { to, label: t(n.label), icon: n.icon, active };
     }),
   }));
@@ -125,6 +135,8 @@ export function StudentShell({ children }: { children: ReactNode }) {
     </>
   );
 
+  if (needsOnboarding) return null;
+
   return (
     <RequireAuth>
       <PortalFrame
@@ -135,7 +147,6 @@ export function StudentShell({ children }: { children: ReactNode }) {
           <TopBar
             section={t("section.student")}
             page={page}
-            profileHref={href("/profile")}
             onMenu={() => setDrawer(true)}
             right={
               user && (

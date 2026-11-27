@@ -1,0 +1,829 @@
+"use client";
+
+import { useState, useEffect, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Gift,
+  GraduationCap,
+  Lock,
+  Mail,
+  Phone,
+  RotateCw,
+  ShieldCheck,
+  User,
+  X,
+  ChevronDown,
+} from "lucide-react";
+import { useAuthModal, type AuthModalView } from "@/contexts/AuthModalContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/contexts/ToastContext";
+import { Button } from "@/components/common/Button";
+import { Field, PasswordField } from "@/components/common/Input";
+import { PasswordStrength } from "./PasswordStrength";
+import { OtpInput } from "./OtpInput";
+import { Logo } from "@/components/common/Logo";
+import { signup, checkEmailExists, verifyEmail, resendOtp, sendEmailOtp, verifyEmailCode } from "@/services/auth.service";
+import { ApiError } from "@/types/api";
+import { DEMO_MODE } from "@/utils/config";
+import { cn } from "@/utils/cn";
+import { cleanEmail, cleanMobile, cleanName, hasErrors, validateSignup, validateSignin, type FieldErrors, type SignupForm as SForm, type SigninForm as LForm } from "@/utils/validation";
+import { signupDraft } from "@/utils/signupDraft";
+import { writeJSON } from "@/utils/storage";
+import { greetingName } from "@/utils/format";
+import { homeFor } from "./RedirectIfSignedIn";
+
+const DEMO_ACCOUNTS = [
+  { label: "Student with history", email: "student@demo.skillsphere.app", password: "Demo@1234", icon: GraduationCap },
+  { label: "Admin", email: "admin@demo.skillsphere.app", password: "Admin@1234", icon: ShieldCheck },
+];
+
+export function AuthModal() {
+  const router = useRouter();
+  const toast = useToast();
+  const { signin, acceptSession } = useAuth();
+  const { isOpen, view, returnUrl, initialEmail, referralCode, onSuccess, closeAuthModal, setView, setInitialEmail } = useAuthModal();
+
+  // Signup form state
+  const [signupForm, setSignupForm] = useState<SForm>({ name: "", mobile: "", email: "", password: "" });
+  const [signupErrors, setSignupErrors] = useState<FieldErrors<SForm>>({});
+  const [signupTouched, setSignupTouched] = useState<Partial<Record<keyof SForm, boolean>>>({});
+  const [signupLoading, setSignupLoading] = useState(false);
+  const [emailExistsFlash, setEmailExistsFlash] = useState(false);
+  const [referral, setReferral] = useState("");
+  const [showReferral, setShowReferral] = useState(false);
+
+  // Signin form state
+  const [signinForm, setSigninForm] = useState<LForm>({ email: "", password: "" });
+  const [signinErrors, setSigninErrors] = useState<FieldErrors<LForm>>({});
+  const [signinError, setSigninError] = useState<string | null>(null);
+  const [signinLoading, setSigninLoading] = useState(false);
+  const [remember, setRemember] = useState(true);
+
+  // Verification state
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [demoOtp, setDemoOtp] = useState<string | undefined>();
+
+  // Inline Email Verification state
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
+  const [inlineOtpSent, setInlineOtpSent] = useState(false);
+  const [sendingInlineOtp, setSendingInlineOtp] = useState(false);
+  const [inlineOtpCode, setInlineOtpCode] = useState("");
+  const [verifyingInlineOtp, setVerifyingInlineOtp] = useState(false);
+  const [inlineOtpError, setInlineOtpError] = useState<string | null>(null);
+  const [inlineDemoOtp, setInlineDemoOtp] = useState<string | null>(null);
+  const [inlineCooldown, setInlineCooldown] = useState(0);
+
+  const isEmailFormatValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupForm.email.trim());
+
+  // Inline cooldown timer
+  useEffect(() => {
+    if (inlineCooldown <= 0) return;
+    const t = setTimeout(() => setInlineCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [inlineCooldown]);
+
+  const handleSendInlineOtp = async () => {
+    const e = signupForm.email.trim();
+    if (!isEmailFormatValid || isEmailVerified) return;
+    setSendingInlineOtp(true);
+    setInlineOtpError(null);
+    setEmailExistsFlash(false);
+    try {
+      const res = await sendEmailOtp(e);
+      setInlineOtpSent(true);
+      setInlineDemoOtp(res.demoOtp ?? null);
+      setInlineCooldown(res.resendAvailableIn);
+      setInlineOtpCode("");
+      toast.success("Code sent", `We sent a 6-digit code to ${e}`);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const msg = err.errors?.email?.[0] || err.message;
+        if (msg && (msg.toLowerCase().includes("already exists") || msg.toLowerCase().includes("already been taken") || msg.toLowerCase().includes("already_registered"))) {
+          setEmailExistsFlash(true);
+          return;
+        }
+      }
+      setInlineOtpError(err instanceof Error ? err.message : "Failed to send code.");
+    } finally {
+      setSendingInlineOtp(false);
+    }
+  };
+
+  const handleVerifyInlineOtp = async (codeToVerify?: string) => {
+    const code = (codeToVerify ?? inlineOtpCode).trim();
+    if (code.length !== 6) {
+      setInlineOtpError("Enter all 6 digits.");
+      return;
+    }
+    setVerifyingInlineOtp(true);
+    setInlineOtpError(null);
+    try {
+      await verifyEmailCode(signupForm.email.trim(), code);
+      setIsEmailVerified(true);
+      setInlineOtpSent(false);
+      setInlineOtpError(null);
+      toast.success("Email verified!", "You can now complete your registration.");
+    } catch (err) {
+      setInlineOtpError(err instanceof ApiError ? err.message : "Incorrect code. Please try again.");
+    } finally {
+      setVerifyingInlineOtp(false);
+    }
+  };
+
+  // Sync initial email / referral when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      if (initialEmail) {
+        setSignupForm((f) => ({ ...f, email: initialEmail }));
+        setSigninForm((f) => ({ ...f, email: initialEmail }));
+      }
+      if (referralCode) {
+        setReferral(referralCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16));
+        setShowReferral(true);
+      }
+      setEmailExistsFlash(false);
+      setSigninError(null);
+    }
+  }, [isOpen, initialEmail, referralCode]);
+
+  // Cooldown timer for OTP
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  // Handle ESC key to close
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeAuthModal();
+    };
+    document.addEventListener("keydown", handleKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = "";
+    };
+  }, [isOpen, closeAuthModal]);
+
+  // Check email on blur
+  const handleEmailBlur = async () => {
+    setSignupTouched((t) => ({ ...t, email: true }));
+    const e = signupForm.email.trim();
+    if (!e || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return;
+    try {
+      const res = await checkEmailExists(e);
+      if (res.exists) {
+        setEmailExistsFlash(true);
+      }
+    } catch {
+      // Ignore background check failure
+    }
+  };
+
+  const handleSignupSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean: SForm = { ...signupForm, name: signupForm.name.trim(), email: signupForm.email.trim() };
+    const v = validateSignup(clean);
+    setSignupErrors(v);
+    setSignupTouched({ name: true, mobile: true, email: true, password: true });
+    if (hasErrors(v)) return;
+
+    if (!isEmailVerified) {
+      if (!inlineOtpSent) {
+        await handleSendInlineOtp();
+        setInlineOtpError("Please enter the 6-digit code to verify your email.");
+      } else {
+        setInlineOtpError("Please enter the 6-digit verification code to continue.");
+      }
+      return;
+    }
+
+    setSignupLoading(true);
+    setEmailExistsFlash(false);
+    try {
+      const res = await signup({
+        ...clean,
+        passwordConfirmation: clean.password,
+        referralCode: referral || undefined,
+      });
+
+      if (res.session) {
+        acceptSession(res.session);
+        signupDraft.clear();
+        closeAuthModal();
+        toast.success(`Welcome to SkillSphere, ${greetingName(res.session.user.name)}!`);
+        if (onSuccess) {
+          onSuccess();
+        } else if (returnUrl) {
+          router.push(returnUrl);
+        } else {
+          // New students first pick their class or entrance exam.
+          router.replace(res.session.user.role === "student" ? "/onboarding" : homeFor(res.session.user.role));
+        }
+        return;
+      }
+
+      signupDraft.save(clean);
+      writeJSON("ss_pending_verification", { email: res.email, resendAvailableIn: res.resendAvailableIn, demoOtp: res.demoOtp, at: Date.now() }, "session");
+      setVerificationEmail(res.email);
+      setDemoOtp(res.demoOtp);
+      setCooldown(res.resendAvailableIn);
+      setOtpCode("");
+      setOtpError(null);
+      setView("verify");
+      toast.success("Code sent", `We sent a 6-digit code to ${res.email}`);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const msg = err.errors?.email?.[0] || err.message;
+        if (msg && (msg.toLowerCase().includes("already exists") || msg.toLowerCase().includes("already been taken") || msg.toLowerCase().includes("unique"))) {
+          setEmailExistsFlash(true);
+          return;
+        }
+        if (Object.keys(err.errors).length) {
+          setSignupErrors(Object.fromEntries(Object.entries(err.errors).map(([k, val]) => [k, val[0]])) as FieldErrors<SForm>);
+        } else {
+          toast.error("Account creation failed", err.message);
+        }
+      } else {
+        toast.error("Account creation failed", err instanceof Error ? err.message : "Something went wrong.");
+      }
+    } finally {
+      setSignupLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (otpCode.length !== 6) {
+      setOtpError("Enter all 6 digits.");
+      return;
+    }
+    setOtpLoading(true);
+    setOtpError(null);
+    try {
+      const session = await verifyEmail(verificationEmail, otpCode);
+      acceptSession(session);
+      signupDraft.clear();
+      closeAuthModal();
+      toast.success(`Welcome to SkillSphere, ${greetingName(session.user.name)}!`);
+      if (onSuccess) {
+        onSuccess();
+      } else if (returnUrl) {
+        router.push(returnUrl);
+      } else {
+        router.push("/onboarding");
+      }
+    } catch (err) {
+      setOtpError(err instanceof ApiError ? err.message : "Invalid code. Please try again.");
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setResending(true);
+    try {
+      const res = await resendOtp(verificationEmail);
+      setCooldown(res.resendAvailableIn);
+      setDemoOtp(res.demoOtp);
+      setOtpError(null);
+      toast.success("New code sent", `Check ${verificationEmail} for your code.`);
+    } catch (err) {
+      toast.error("Couldn't resend code", err instanceof Error ? err.message : undefined);
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleSigninSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = validateSignin(signinForm);
+    setSigninErrors(v);
+    if (hasErrors(v)) return;
+
+    setSigninLoading(true);
+    setSigninError(null);
+    try {
+      const session = await signin({ email: signinForm.email.trim(), password: signinForm.password, remember });
+      closeAuthModal();
+      toast.success(`Welcome back, ${greetingName(session.user.name)}!`);
+      if (onSuccess) {
+        onSuccess();
+      } else if (returnUrl) {
+        router.push(returnUrl);
+      } else {
+        router.replace(homeFor(session.user.role));
+      }
+    } catch (err) {
+      setSigninError(err instanceof Error ? err.message : "Sign in failed.");
+    } finally {
+      setSigninLoading(false);
+    }
+  };
+
+  const switchToSignin = () => {
+    const e = signupForm.email.trim();
+    if (e) {
+      setSigninForm((s) => ({ ...s, email: e }));
+      setInitialEmail(e);
+    }
+    setEmailExistsFlash(false);
+    setSigninError(null);
+    setView("signin");
+  };
+
+  const switchToSignup = () => {
+    const e = signinForm.email.trim();
+    if (e) {
+      setSignupForm((s) => ({ ...s, email: e }));
+    }
+    setEmailExistsFlash(false);
+    setView("signup");
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <AnimatePresence>
+      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+        {/* Backdrop */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={closeAuthModal}
+          className="fixed inset-0 bg-navy-950/60 backdrop-blur-sm transition-opacity"
+        />
+
+        {/* Modal Window */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.96, y: 16 }}
+          transition={{ type: "spring", stiffness: 350, damping: 30 }}
+          className="relative z-10 w-full max-w-[620px] overflow-hidden rounded-3xl border border-navy-100 bg-white p-5 sm:p-6 sm:px-8 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Close button */}
+          <button
+            onClick={closeAuthModal}
+            className="absolute right-5 top-5 grid h-8 w-8 place-items-center rounded-full text-navy-400 hover:bg-navy-50 hover:text-navy-700 transition"
+            aria-label="Close modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          {/* Top Brand & Title */}
+          <div className="flex items-center gap-3">
+            <Logo />
+          </div>
+
+          {/* View: VERIFY OTP */}
+          {view === "verify" ? (
+            <div className="mt-4">
+              <div className="text-left">
+                <h3 className="font-display text-xl sm:text-[22px] font-bold text-navy-900">Verify your email</h3>
+                <p className="mt-0.5 text-xs text-navy-500">
+                  We sent a 6-digit verification code to <span className="font-semibold text-navy-800">{verificationEmail}</span>
+                </p>
+              </div>
+
+              {demoOtp && (
+                <div className="mt-3 rounded-xl border border-accent-200 bg-accent-50/80 p-2.5 text-xs text-navy-800">
+                  <p className="font-semibold text-accent-700">Demo Mode OTP:</p>
+                  <p className="mt-0.5 font-mono text-base font-bold tracking-widest text-navy-900">{demoOtp}</p>
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-navy-600 mb-2">
+                    Enter 6-Digit Code
+                  </label>
+                  <OtpInput length={6} value={otpCode} onChange={setOtpCode} onComplete={() => {}} disabled={otpLoading} />
+                  {otpError && (
+                    <p className="mt-2 text-xs font-medium text-danger-600">{otpError}</p>
+                  )}
+                </div>
+
+                <Button type="submit" variant="accent" className="w-full h-11 font-bold shadow-soft" loading={otpLoading}>
+                  Verify &amp; Continue
+                </Button>
+
+                <div className="flex items-center justify-between text-xs text-navy-500 pt-1">
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || resending}
+                    onClick={handleResendOtp}
+                    className="inline-flex items-center gap-1 font-semibold text-navy-700 hover:text-navy-900 disabled:opacity-50"
+                  >
+                    <RotateCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
+                    {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setView("signup")}
+                    className="font-medium text-navy-500 hover:underline"
+                  >
+                    Change email
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <>
+              {/* Header titles for signup vs signin */}
+              {view === "signup" && (
+                <div className="mt-3 text-left">
+                  <h3 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-navy-950">
+                    Create your account
+                  </h3>
+                  <p className="mt-0.5 text-xs text-navy-500">
+                    Register to get 5 free mock tests and start practicing immediately.
+                  </p>
+                </div>
+              )}
+
+              {view === "signin" && (
+                <div className="mt-3 text-left">
+                  <h3 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-navy-950">
+                    Sign in to your account
+                  </h3>
+                  <p className="mt-0.5 text-xs text-navy-500">
+                    Welcome back! Please enter your credentials to continue.
+                  </p>
+                </div>
+              )}
+
+              {/* View: REGISTER / SIGN UP */}
+              {view === "signup" && (
+                <div className="mt-4 space-y-3">
+                  {/* FLASH MESSAGE: Email already exists in portal */}
+                  {emailExistsFlash && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-sm"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-700">
+                          <AlertCircle className="h-5 w-5" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="text-sm font-bold text-amber-950">
+                            An account with this email already exists
+                          </h4>
+                          <p className="mt-0.5 text-xs text-amber-900 leading-relaxed">
+                            The email address <span className="font-semibold text-navy-950">{signupForm.email}</span> is already registered in our portal. Please sign in to continue.
+                          </p>
+                          <div className="mt-2.5">
+                            <button
+                              type="button"
+                              onClick={switchToSignin}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-bold text-white shadow-soft hover:bg-navy-800 transition"
+                            >
+                              Sign In to Continue &rarr;
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  <form onSubmit={handleSignupSubmit} noValidate className="space-y-3">
+                    {/* Row 1: Full name and Mobile number */}
+                    <div className="grid gap-x-3.5 gap-y-3 sm:grid-cols-2">
+                      <Field
+                        label="Full name"
+                        autoComplete="name"
+                        icon={<User className="h-4 w-4" />}
+                        placeholder="e.g. Aarav Sharma"
+                        maxLength={60}
+                        value={signupForm.name}
+                        onChange={(e) => setSignupForm({ ...signupForm, name: cleanName(e.target.value) })}
+                        error={signupTouched.name ? signupErrors.name : undefined}
+                      />
+
+                      <Field
+                        label="Mobile number"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        icon={<Phone className="h-4 w-4" />}
+                        placeholder="10-digit mobile number"
+                        maxLength={10}
+                        value={signupForm.mobile}
+                        onChange={(e) => setSignupForm({ ...signupForm, mobile: cleanMobile(e.target.value) })}
+                        error={signupTouched.mobile ? signupErrors.mobile : undefined}
+                      />
+                    </div>
+
+                    {/* Row 2: Email address with inline Verify button / 6-digit OTP box */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label className="font-semibold text-navy-800">Email address</label>
+                        {isEmailVerified ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Email verified
+                          </span>
+                        ) : inlineOtpSent ? (
+                          <span className="text-[11px] text-accent-700 font-semibold">
+                            Enter the 6-digit code
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1 min-w-0">
+                          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-navy-400">
+                            <Mail className="h-4 w-4" />
+                          </div>
+                          <input
+                            type="email"
+                            inputMode="email"
+                            autoComplete="email"
+                            disabled={isEmailVerified}
+                            value={signupForm.email}
+                            onChange={(e) => {
+                              setEmailExistsFlash(false);
+                              const nextEmail = cleanEmail(e.target.value);
+                              setSignupForm({ ...signupForm, email: nextEmail });
+                              if (isEmailVerified) setIsEmailVerified(false);
+                              if (inlineOtpSent) setInlineOtpSent(false);
+                              setInlineOtpError(null);
+                            }}
+                            onBlur={handleEmailBlur}
+                            placeholder="you@example.com"
+                            className={cn(
+                              "h-11 w-full rounded-xl border bg-white pl-10 pr-3 text-sm text-navy-900 transition focus:outline-none focus:ring-2",
+                              signupTouched.email && signupErrors.email ? "border-danger-400 focus:ring-danger-200" : "border-navy-200 focus:border-navy-900 focus:ring-navy-100",
+                              isEmailVerified && "bg-emerald-50/50 border-emerald-300 font-medium text-emerald-950",
+                            )}
+                          />
+                        </div>
+
+                        {/* Email Action: Verify button OR 6-digit OTP box OR Verified pill */}
+                        {isEmailVerified ? (
+                          <div className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 shadow-xs">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            Verified
+                          </div>
+                        ) : !inlineOtpSent ? (
+                          <button
+                            type="button"
+                            disabled={!isEmailFormatValid || sendingInlineOtp || emailExistsFlash}
+                            onClick={handleSendInlineOtp}
+                            className="h-11 shrink-0 rounded-xl bg-accent-400 px-4 text-xs font-bold text-navy-950 shadow-soft transition hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                          >
+                            {sendingInlineOtp ? "Sending…" : "Verify"}
+                          </button>
+                        ) : (
+                          <div className="flex h-11 shrink-0 items-center gap-1.5">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={6}
+                              autoFocus
+                              placeholder="6-digit OTP"
+                              value={inlineOtpCode}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/\D/g, "").slice(0, 6);
+                                setInlineOtpCode(val);
+                                setInlineOtpError(null);
+                                if (val.length === 6) {
+                                  void handleVerifyInlineOtp(val);
+                                }
+                              }}
+                              className="h-11 w-28 rounded-xl border border-accent-300 bg-white px-2 text-center font-mono text-sm font-bold tracking-wider text-navy-900 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200"
+                            />
+                            <button
+                              type="button"
+                              disabled={inlineOtpCode.length !== 6 || verifyingInlineOtp}
+                              onClick={() => void handleVerifyInlineOtp()}
+                              className="h-11 rounded-xl bg-navy-900 px-3 text-xs font-bold text-white shadow-soft transition hover:bg-navy-800 disabled:opacity-40 active:scale-95"
+                            >
+                              {verifyingInlineOtp ? "…" : "Check"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {inlineOtpError && (
+                        <p className="text-xs text-danger-600 font-semibold">{inlineOtpError}</p>
+                      )}
+
+                      {inlineOtpSent && !isEmailVerified && (
+                        <div className="flex items-center justify-between text-[11px] text-navy-500 pt-0.5">
+                          <span>
+                            {inlineDemoOtp ? (
+                              <span className="font-semibold text-accent-700">Demo Code: <b className="font-mono text-navy-900">{inlineDemoOtp}</b></span>
+                            ) : (
+                              "Check your inbox for 6-digit code"
+                            )}
+                          </span>
+                          {inlineCooldown > 0 ? (
+                            <span className="text-navy-400">Resend in {inlineCooldown}s</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleSendInlineOtp}
+                              className="font-bold text-accent-700 hover:underline"
+                            >
+                              Resend code
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Row 3: Password field (placed below email) */}
+                    <div>
+                      <PasswordField
+                        label="Password"
+                        autoComplete="new-password"
+                        icon={<Lock className="h-4 w-4" />}
+                        placeholder="At least 8 characters"
+                        value={signupForm.password}
+                        onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
+                        error={signupTouched.password ? signupErrors.password : undefined}
+                      />
+                      <PasswordStrength password={signupForm.password} />
+                    </div>
+
+                    {/* Invite Code Accordion */}
+                    {referral && !showReferral ? (
+                      <div className="flex items-center gap-2 rounded-xl border border-dashed border-accent-300 bg-accent-50/70 px-3 py-1.5 text-xs text-navy-700">
+                        <Gift className="h-3.5 w-3.5 shrink-0 text-accent-600" />
+                        <span>Invite code <b>{referral}</b> applied</span>
+                        <button type="button" onClick={() => setShowReferral(true)} className="ml-auto font-bold text-accent-700 hover:underline">
+                          Change
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {/* Click opens the code field; click again collapses it. */}
+                        <button
+                          type="button"
+                          onClick={() => setShowReferral((v) => !v)}
+                          aria-expanded={showReferral}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-600 hover:text-navy-900"
+                        >
+                          <Gift className="h-3.5 w-3.5 text-accent-600" /> Have an invite code?
+                          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showReferral && "rotate-180")} />
+                        </button>
+                        {showReferral && (
+                          <Field
+                            label="Friend's invite code (optional)"
+                            icon={<Gift className="h-4 w-4" />}
+                            placeholder="e.g. AARAV7K2Q"
+                            value={referral}
+                            onChange={(e) => setReferral(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))}
+                          />
+                        )}
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="accent"
+                      className="w-full h-11 font-bold shadow-soft"
+                      loading={signupLoading}
+                    >
+                      Create Free Account &amp; Start
+                    </Button>
+
+                    <p className="text-center text-[11px] text-navy-400">
+                      By registering, you get 5 free mock tests to start immediately.
+                    </p>
+
+                    <div className="pt-2 text-center text-xs text-navy-500 border-t border-navy-100">
+                      Already have an account?{" "}
+                      <button
+                        type="button"
+                        onClick={switchToSignin}
+                        className="font-bold text-accent-700 hover:text-accent-800 hover:underline"
+                      >
+                        Sign In
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* View: SIGN IN */}
+              {view === "signin" && (
+                <div className="mt-4 space-y-3">
+                  <form onSubmit={handleSigninSubmit} noValidate className="space-y-3">
+                    <Field
+                      label="Email address"
+                      type="email"
+                      autoComplete="email"
+                      icon={<Mail className="h-4 w-4" />}
+                      placeholder="you@example.com"
+                      value={signinForm.email}
+                      onChange={(e) => setSigninForm({ ...signinForm, email: cleanEmail(e.target.value) })}
+                      error={signinErrors.email}
+                    />
+
+                    <PasswordField
+                      label="Password"
+                      autoComplete="current-password"
+                      icon={<Lock className="h-4 w-4" />}
+                      placeholder="Your password"
+                      value={signinForm.password}
+                      onChange={(e) => setSigninForm({ ...signinForm, password: e.target.value })}
+                      error={signinErrors.password}
+                    />
+
+                    <div className="flex items-center justify-between text-xs">
+                      <label className="flex items-center gap-2 text-navy-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={remember}
+                          onChange={(e) => setRemember(e.target.checked)}
+                          className="h-4 w-4 rounded border-navy-300 text-accent-600 focus:ring-accent-400"
+                        />
+                        Keep me signed in
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAuthModal();
+                          router.push(`/forgot-password${signinForm.email ? `?email=${encodeURIComponent(signinForm.email)}` : ""}`);
+                        }}
+                        className="font-semibold text-accent-600 hover:underline"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+
+                    {signinError && (
+                      <div className="rounded-xl border border-danger-500/20 bg-danger-50 px-3 py-2 text-xs text-danger-700">
+                        {signinError}
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="w-full h-11 font-bold shadow-soft"
+                      loading={signinLoading}
+                    >
+                      Sign In &amp; Continue
+                    </Button>
+                  </form>
+
+                  {/* Demo Accounts */}
+                  {DEMO_MODE && (
+                    <div className="mt-4 border-t border-navy-100 pt-3">
+                      <p className="text-center text-[10px] font-bold uppercase tracking-wider text-navy-400">
+                        Quick Demo Accounts
+                      </p>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {DEMO_ACCOUNTS.map((a) => (
+                          <button
+                            key={a.email}
+                            type="button"
+                            disabled={signinLoading}
+                            onClick={() => {
+                              setSigninForm({ email: a.email, password: a.password });
+                            }}
+                            className="flex items-center gap-2 rounded-xl border border-navy-100 bg-white p-2 text-left text-xs transition hover:border-accent-400 hover:bg-accent-50/40"
+                          >
+                            <a.icon className="h-3.5 w-3.5 text-accent-600 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-navy-900 truncate text-xs">{a.label}</p>
+                              <p className="text-[10px] text-navy-400 truncate">{a.email}</p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-1.5 text-center text-xs text-navy-500 border-t border-navy-100">
+                    New to SkillSphere?{" "}
+                    <button type="button" onClick={switchToSignup} className="font-bold text-accent-700 hover:underline">
+                      Register for free
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </motion.div>
+      </div>
+    </AnimatePresence>
+  );
+}

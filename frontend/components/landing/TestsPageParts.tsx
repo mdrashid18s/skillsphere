@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAuthModal } from "@/contexts/AuthModalContext";
 import { selectionToQuery } from "@/utils/selection";
 import type { TestSelection } from "@/types/catalog";
 
@@ -50,8 +51,16 @@ export function PageHero({ crumbs, eyebrow, title, description, children }: { cr
 export function useStartFreeTest() {
   const { status } = useAuth();
   const router = useRouter();
+  const { openAuthModal } = useAuthModal();
   return (sel: TestSelection) => {
     const target = `/test/start?${selectionToQuery(sel)}`;
-    router.push(status === "authenticated" ? target : `/signin?next=${encodeURIComponent(target)}`);
+    if (status === "authenticated") {
+      router.push(target);
+    } else {
+      openAuthModal({
+        view: "signup",
+        returnUrl: target,
+      });
+    }
   };
 }

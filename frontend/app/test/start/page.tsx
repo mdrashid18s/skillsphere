@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Crown, GraduationCap, Trophy } from "lucide-react";
-import type { TestCategory } from "@/types/catalog";
+import type { TestCategory, TestSelection } from "@/types/catalog";
+import { catalogService } from "@/services/catalog.service";
 import type { AccessSummary } from "@/types/subscription";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { CategorySelect } from "@/components/test/CategorySelect";
@@ -14,6 +15,7 @@ import { FullPageLoader } from "@/components/common/Feedback";
 import { queryToSelection } from "@/utils/selection";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/utils/cn";
 import { SubscribeBanner } from "@/components/subscription/SubscribeBanner";
 import { freeTestsNote } from "@/components/subscription/AccessStatus";
@@ -42,11 +44,45 @@ function FreeTestsStrip({ s }: { s: AccessSummary }) {
   );
 }
 function StartTest() {
+  const { profile } = useAuth();
   const params = useSearchParams();
-  const preset = queryToSelection(params);
-  const [category, setCategory] = useState<TestCategory | null>(preset?.category ?? null);
-  const [usePreset, setUsePreset] = useState(!!preset);
+  const queryPreset = queryToSelection(params);
+  const mode = params.get("mode");
+
+  // The profile keeps the class level and the exam name: resolve them to catalog ids.
+  const course = useAsync(async () => {
+    if (profile?.currentClass) {
+      const c = (await catalogService.classes()).find((x) => x.level === profile.currentClass);
+      return c ? { category: "class" as const, id: c.id, name: c.name } : null;
+    }
+    if (profile?.targetExam) {
+      const e = (await catalogService.exams()).find((x) => x.shortName === profile.targetExam || x.name === profile.targetExam);
+      return e ? { category: "entrance" as const, id: e.id, name: e.shortName } : null;
+    }
+    return null;
+  }, [profile?.currentClass, profile?.targetExam]);
+
+  // If the URL has a preset, use it. Otherwise preset the student's enrolled course.
+  const effectivePreset = useMemo((): TestSelection | null => {
+    if (queryPreset) return queryPreset;
+    const c = course.data;
+    if (!c) return null;
+    const m = mode === "mock" || mode === "pattern" || mode === "paper" ? mode : undefined;
+    return c.category === "class" ? { category: "class", classId: c.id, mode: m } : { category: "entrance", examId: c.id, mode: m };
+  }, [queryPreset, course.data, mode]);
+
+  const [category, setCategory] = useState<TestCategory | null>(effectivePreset?.category ?? null);
+  const [usePreset, setUsePreset] = useState(!!effectivePreset);
   const access = useAsync(() => subscriptionService.summary(), []);
+
+  useEffect(() => {
+    if (!category && effectivePreset?.category) {
+      setCategory(effectivePreset.category);
+      setUsePreset(true);
+    }
+  }, [category, effectivePreset]);
+
+  if (!queryPreset && (course.loading || access.loading)) return <FullPageLoader />;
 
   return (
     <>
@@ -64,7 +100,7 @@ function StartTest() {
           <motion.div key={`wiz-${category}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <ConfigWizard
               category={category}
-              initial={usePreset ? preset : null}
+              initial={usePreset ? effectivePreset : null}
               onChangeCategory={() => {
                 setUsePreset(false);
                 setCategory(null);

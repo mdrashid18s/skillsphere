@@ -18,7 +18,25 @@ class InsightsService
     {
         $results = $this->results($user);
         $overall = $this->overall($user);
-        $history = $results->map(fn (TestResult $r) => ['date' => $r->created_at->toIso8601String(), 'score' => $r->overall_skill_score])->values();
+        $firstScore = $results->first()?->overall_skill_score ?? 0;
+        $latestScore = $results->last()?->overall_skill_score ?? 0;
+        $growthPercentage = ($results->count() > 1 && $firstScore > 0)
+            ? (int) round((($latestScore - $firstScore) / $firstScore) * 100)
+            : 0;
+
+        $history = $results->map(function (TestResult $r, int $i) use ($results) {
+            $prevScore = $i > 0 ? $results[$i - 1]->overall_skill_score : null;
+            $diff = $prevScore !== null ? ($r->overall_skill_score - $prevScore) : 0;
+
+            return [
+                'testNumber' => $i + 1,
+                'date' => $r->created_at->toIso8601String(),
+                'score' => $r->overall_skill_score,
+                'delta' => $diff,
+                'accuracy' => (int) round($r->accuracy),
+                'subject' => $r->attempt?->test?->subject?->name ?? 'General',
+            ];
+        })->values();
         $mastery = $this->mastery($user);
 
         $subjectIds = $results->pluck('attempt.test.subject_id')->unique();
@@ -28,6 +46,7 @@ class InsightsService
             'isFirstTime' => $results->isEmpty(),
             'skillScore' => $overall,
             'skillScoreDelta' => (int) ($results->last()?->skill_score_delta ?? 0),
+            'growthPercentage' => $growthPercentage,
             'testsCompleted' => $results->count(),
             'averageAccuracy' => (int) round($results->avg('accuracy') ?? 0),
             'weeklyGoal' => ['completed' => $results->where('created_at', '>=', LocalTime::now()->startOfWeek()->utc())->count(), 'target' => 3],
@@ -47,17 +66,37 @@ class InsightsService
         $recent = $results->take(-5);
         $avg = fn (string $k) => $recent->isEmpty() ? 0 : (int) round($recent->avg(fn ($r) => $r->components[$k] ?? 0) * 100);
         $overall = $this->overall($user);
+        $firstScore = $results->first()?->overall_skill_score ?? 0;
+        $latestScore = $results->last()?->overall_skill_score ?? 0;
+        $growthPercentage = ($results->count() > 1 && $firstScore > 0)
+            ? (int) round((($latestScore - $firstScore) / $firstScore) * 100)
+            : 0;
+
+        $history = $results->map(function (TestResult $r, int $i) use ($results) {
+            $prevScore = $i > 0 ? $results[$i - 1]->overall_skill_score : null;
+            $diff = $prevScore !== null ? ($r->overall_skill_score - $prevScore) : 0;
+
+            return [
+                'testNumber' => $i + 1,
+                'date' => $r->created_at->toIso8601String(),
+                'score' => $r->overall_skill_score,
+                'delta' => $diff,
+                'accuracy' => (int) round($r->accuracy),
+                'subject' => $r->attempt?->test?->subject?->name ?? 'General',
+            ];
+        })->values();
 
         return [
             'overall' => $overall,
             'level' => SkillScoreService::level($overall / 10),
+            'growthPercentage' => $growthPercentage,
             'accuracy' => $avg('accuracy'),
             'consistency' => $avg('consistency'),
             'speed' => $avg('speed'),
             'weights' => $this->skill->weights(),
             'subjects' => $this->subjects($user, $results),
             'topics' => $this->mastery($user)->values(),
-            'history' => $results->map(fn ($r) => ['date' => $r->created_at->toIso8601String(), 'score' => $r->overall_skill_score])->values(),
+            'history' => $history,
         ];
     }
 

@@ -16,7 +16,7 @@ class StartAttemptRequest extends FormRequest
         return true;
     }
 
-    /** topic (one subtopic first), mock (whole subject) or pyq (previous-year questions of the subject). */
+    /** topic (one subtopic first), mock (whole subject), pattern (exam-pattern paper) or paper (practice paper Set 1–10). */
     public function mode(): string
     {
         return in_array($this->input('mode'), Test::MODES, true) ? $this->input('mode') : Test::MODE_TOPIC;
@@ -29,7 +29,7 @@ class StartAttemptRequest extends FormRequest
         return [
             'category' => ['required', 'in:class,entrance'],
             'mode' => ['nullable', Rule::in(Test::MODES)],
-            'year' => ['nullable', 'integer', 'between:1990,2100'],
+            'set' => [Rule::requiredIf(fn () => $this->mode() === Test::MODE_PAPER), 'nullable', 'integer', 'between:1,'.Test::PAPER_SETS],
             'class_id' => ['required_if:category,class', 'nullable', 'integer', 'exists:classes,id'],
             'board_id' => ['required_if:category,class', 'nullable', 'integer', 'exists:boards,id'],
             'exam_id' => ['required_if:category,entrance', 'nullable', 'integer', 'exists:entrance_exams,id'],

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
+import { Activity, BarChart3, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, Inbox, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarIdentity, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,6 +32,7 @@ const NAV: Group[] = [
       { path: "/students", label: "nav.students", icon: Users, perm: "students.manage" },
       { path: "/results", label: "nav.results", icon: ClipboardCheck, perm: "results.view" },
       { path: "/activity", label: "nav.activity", icon: Footprints, perm: "students.manage" },
+      { path: "/messages", label: "nav.messages", icon: Inbox, perm: "students.manage" },
       { path: "/subscriptions", label: "nav.subscriptions", icon: CreditCard, perm: "subscriptions.manage" },
       { path: "/revenue", label: "nav.revenue", icon: IndianRupee, perm: "subscriptions.manage" },
       { path: "/coupons", label: "nav.coupons", icon: TicketPercent, perm: "subscriptions.manage" },

@@ -3,31 +3,46 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { LayoutDashboard, LogIn, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, LogIn, LogOut, Menu, PlayCircle, Settings, ShieldCheck, UserRound, X } from "lucide-react";
 import { Logo } from "@/components/common/Logo";
-import { ButtonLink } from "@/components/common/Button";
+import { Button, ButtonLink } from "@/components/common/Button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAuthModal } from "@/contexts/AuthModalContext";
 import { useLandingLinks } from "@/contexts/SiteContext";
 import { greetingName } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { LanguageMenu } from "@/components/common/PreferenceControls";
+import { AccountMenu, type MenuEntry } from "@/components/common/PortalChrome";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { status, user, signout } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const links = useLandingLinks();
   const LINKS = [
     { href: links.home, label: "Home" },
-    { href: links.section("categories"), label: "Explore Tests" },
+    { href: links.section("categories"), label: "Explore Courses" },
     { href: links.section("how-it-works"), label: "How It Works" },
     { href: links.section("pricing"), label: "Pricing" },
     { href: links.section("about"), label: "About" },
+    { href: "/contact", label: "Contact Us" },
   ];
   const appHome = user && user.role !== "student" ? "/super-admin" : links.dashboard;
   const authed = status === "authenticated" && !!user;
   // While the saved session is being checked, keep the space but show nothing (no Sign In flash).
   const checking = status === "loading";
+
+  const accountEntries: MenuEntry[] = user
+    ? [
+        { label: "Dashboard", icon: LayoutDashboard, href: appHome },
+        { label: "Start a Test", icon: PlayCircle, href: "/test/start" },
+        { label: "My Profile", icon: UserRound, href: "/profile" },
+        { label: "Settings", icon: Settings, href: "/dashboard/settings" },
+        ...(user.role !== "student" ? [{ label: "Admin Panel", icon: ShieldCheck, href: "/super-admin" }] : []),
+        { label: "Sign Out", icon: LogOut, danger: true, onSelect: () => void signout() },
+      ]
+    : [];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -60,24 +75,23 @@ export function Navbar() {
         <div className="hidden min-w-[200px] items-center justify-end gap-2 md:flex">
           <LanguageMenu dark={onDark} />
           {checking ? (
-            <span className="h-9 w-[200px]" aria-hidden />
-          ) : authed ? (
-            <>
-              <ButtonLink href={appHome} size="sm" variant={onDark ? "accent" : "primary"} leftIcon={<LayoutDashboard className="h-4 w-4" />}>
-                {greetingName(user.name)} · Dashboard
-              </ButtonLink>
-              <button onClick={() => void signout()} title="Sign out" aria-label="Sign out" className={cn("grid h-9 w-9 place-items-center rounded-xl transition", ghost)}>
-                <LogOut className="h-4 w-4" />
-              </button>
-            </>
+            <span className="h-9 w-[180px]" aria-hidden />
+          ) : authed && user ? (
+            <AccountMenu
+              name={user.name}
+              email={user.email}
+              role={user.role === "super_admin" ? "Super Admin" : "Student"}
+              entries={accountEntries}
+              dark={onDark}
+            />
           ) : (
             <>
-              <ButtonLink href={links.signin} variant="ghost" size="sm" leftIcon={<LogIn className="h-4 w-4" />} className={ghost}>
+              <Button onClick={() => openAuthModal({ view: "signin" })} variant="ghost" size="sm" leftIcon={<LogIn className="h-4 w-4" />} className={ghost}>
                 Sign In
-              </ButtonLink>
-              <ButtonLink href={links.signup} size="sm" variant={onDark ? "accent" : "primary"}>
+              </Button>
+              <Button onClick={() => openAuthModal({ view: "signup" })} size="sm" variant="accent">
                 Get Started
-              </ButtonLink>
+              </Button>
             </>
           )}
         </div>
@@ -87,10 +101,14 @@ export function Navbar() {
           <LanguageMenu dark={onDark} />
           {checking ? (
             <span className="h-8 w-[88px]" aria-hidden />
-          ) : authed ? (
-            <ButtonLink href={appHome} size="sm" variant={onDark ? "accent" : "primary"} leftIcon={<LayoutDashboard className="h-3.5 w-3.5" />}>
-              Dashboard
-            </ButtonLink>
+          ) : authed && user ? (
+            <AccountMenu
+              name={user.name}
+              email={user.email}
+              role={user.role === "super_admin" ? "Super Admin" : "Student"}
+              entries={accountEntries}
+              dark={onDark}
+            />
           ) : (
             <ButtonLink href={links.signin} size="sm" variant={onDark ? "accent" : "primary"} leftIcon={<LogIn className="h-3.5 w-3.5" />}>
               Sign In
@@ -117,27 +135,48 @@ export function Navbar() {
                   {l.label}
                 </Link>
               ))}
-              <div className="grid grid-cols-2 gap-2 pt-3">
-                {authed ? (
-                  <>
-                    <ButtonLink href={appHome}>Dashboard</ButtonLink>
-                    <button
-                      onClick={() => {
-                        setOpen(false);
-                        void signout();
-                      }}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-navy-200 text-sm font-semibold text-navy-800 hover:bg-navy-50"
-                    >
-                      <LogOut className="h-4 w-4" /> Sign out
-                    </button>
-                  </>
+              <div className="pt-3 border-t border-navy-100 mt-2">
+                {authed && user ? (
+                  <div className="space-y-1">
+                    <div className="mb-2 flex items-center gap-3 rounded-xl bg-navy-50 p-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-navy-900">{user.name}</p>
+                        <p className="truncate text-xs text-navy-500">{user.email}</p>
+                      </div>
+                    </div>
+                    {accountEntries.map((e) =>
+                      e.href ? (
+                        <Link
+                          key={e.label}
+                          href={e.href}
+                          onClick={() => setOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-navy-800 hover:bg-navy-50"
+                        >
+                          <e.icon className="h-4 w-4 text-navy-500" /> {e.label}
+                        </Link>
+                      ) : (
+                        <button
+                          key={e.label}
+                          onClick={() => {
+                            setOpen(false);
+                            e.onSelect?.();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-danger-600 hover:bg-danger-50"
+                        >
+                          <e.icon className="h-4 w-4 text-danger-500" /> {e.label}
+                        </button>
+                      )
+                    )}
+                  </div>
                 ) : (
-                  <>
-                    <ButtonLink href={links.signin} variant="outline" onClick={() => setOpen(false)}>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" onClick={() => { setOpen(false); openAuthModal({ view: "signin" }); }}>
                       Sign In
-                    </ButtonLink>
-                    <ButtonLink href={links.signup}>Get Started</ButtonLink>
-                  </>
+                    </Button>
+                    <Button variant="accent" onClick={() => { setOpen(false); openAuthModal({ view: "signup" }); }}>
+                      Get Started
+                    </Button>
+                  </div>
                 )}
               </div>
             </div>

@@ -1,30 +1,79 @@
-import type { AccessSummary, AdminSubscriptions, Plan, PlanInput, Subscription } from "@/types/subscription";
+import type { AccessSummary, AdminSubscriptions, Plan, PlanInput, PlanMeta, Subscription } from "@/types/subscription";
 import { ApiError } from "@/types/api";
 import { DEMO_MODE } from "@/utils/config";
-import { http } from "./http";
+import { http, tokenStore } from "./http";
 
-const demoPlan = (id: string, category: "class" | "entrance", name: string, price: number, scope: string, level: number | null = null): Plan => ({
-  id,
-  category,
-  classId: category === "class" ? id : null,
-  classLevel: level,
-  examId: category === "entrance" ? id : null,
-  scopeName: scope,
-  name,
-  description: `${name} test package with notes`,
-  price,
-  testCount: price <= 299 ? 30 : price <= 499 ? 50 : price <= 699 ? 75 : price <= 999 ? 100 : price <= 1499 ? 120 : 150,
-  features: ["Chapter-wise notes", "Detailed solutions & result analysis", "Skill score & topic mastery"],
-  durationDays: null,
-  isActive: true,
-});
-const DEMO_PLANS: Plan[] = [
-  demoPlan("e1", "entrance", "NEET", 1499, "NEET UG"),
-  demoPlan("e2", "entrance", "JEE Main", 1499, "JEE Main"),
-  demoPlan("e3", "entrance", "JEE Advanced", 1999, "JEE Advanced"),
-  demoPlan("e4", "entrance", "CUET", 999, "CUET UG"),
-  demoPlan("e5", "entrance", "BITSAT", 999, "BITSAT"),
-  ...Array.from({ length: 12 }, (_, i) => demoPlan(`c${i + 1}`, "class", `Class ${i + 1}`, i < 5 ? 299 : i < 8 ? 499 : i < 10 ? 699 : 999, `Class ${i + 1}`, i + 1)),
+const makeTiers = (idPrefix: string, category: "class" | "entrance", name: string, scope: string, level: number | null = null): Plan[] => [
+  {
+    id: `${idPrefix}-basic`,
+    category,
+    classId: category === "class" ? idPrefix : null,
+    classLevel: level,
+    examId: category === "entrance" ? idPrefix : null,
+    scopeName: scope,
+    name: `${name} Basic`,
+    description: `${name} Basic package (30 tests & notes)`,
+    price: 99,
+    testCount: 30,
+    features: [
+      "30 Practice tests for your syllabus",
+      "Chapter & topic-wise mock tests",
+      "Step-by-step detailed solutions",
+      "Skill score & topic mastery",
+    ],
+    durationDays: null,
+    isActive: true,
+  },
+  {
+    id: `${idPrefix}-inter`,
+    category,
+    classId: category === "class" ? idPrefix : null,
+    classLevel: level,
+    examId: category === "entrance" ? idPrefix : null,
+    scopeName: scope,
+    name: `${name} Intermediate`,
+    description: `${name} Intermediate package (75 tests + practice papers)`,
+    price: 149,
+    testCount: 75,
+    features: [
+      "75 Practice tests for your syllabus",
+      "Practice papers (Set 1–10) for every subject",
+      "Full syllabus & term mock tests",
+      "Step-by-step detailed solutions",
+      "Target score & weak area insights",
+    ],
+    durationDays: null,
+    isActive: true,
+  },
+  {
+    id: `${idPrefix}-adv`,
+    category,
+    classId: category === "class" ? idPrefix : null,
+    classLevel: level,
+    examId: category === "entrance" ? idPrefix : null,
+    scopeName: scope,
+    name: `${name} Advance`,
+    description: `${name} Advance package (150 tests + practice papers + Adaptive papers)`,
+    price: 249,
+    testCount: 150,
+    features: [
+      "150 Practice tests for your syllabus",
+      "Practice papers (Set 1–10) for every subject",
+      "High-difficulty adaptive challenge papers",
+      "Full syllabus mocks with all core subjects",
+      "Priority detailed solutions & performance gap analysis",
+    ],
+    durationDays: null,
+    isActive: true,
+  },
+];
+
+export const DEMO_PLANS: Plan[] = [
+  ...makeTiers("e1", "entrance", "NEET", "NEET UG"),
+  ...makeTiers("e2", "entrance", "JEE Main", "JEE Main"),
+  ...makeTiers("e3", "entrance", "JEE Advanced", "JEE Advanced"),
+  ...makeTiers("e5", "entrance", "BITSAT", "BITSAT"),
+  ...Array.from({ length: 12 }, (_, i) => makeTiers(`c${i + 1}`, "class", `Class ${i + 1}`, `Class ${i + 1}`, i + 1)).flat(),
 ];
 
 /** Demo mode has no server: tests stay unlocked and subscriptions can't be requested. */
@@ -34,8 +83,32 @@ const demoOnly = () => Promise.reject(new ApiError(501, { message: "Subscription
 /** Student side. */
 export const subscriptionService = {
   /** Public pricing (no sign-in needed). */
-  publicPlans: (): Promise<{ freeTestLimit: number; plans: Plan[] }> => (DEMO_MODE ? Promise.resolve({ freeTestLimit: 5, plans: DEMO_PLANS }) : http.get("/plans")),
-  summary: (): Promise<AccessSummary> => (DEMO_MODE ? Promise.resolve(DEMO_SUMMARY) : http.get("/subscription")),
+  publicPlans: async (): Promise<{ freeTestLimit: number; plans: Plan[] }> => {
+    try {
+      const res = await http.get<{ freeTestLimit: number; plans: Plan[] }>("/plans");
+      if (res?.plans?.length) return res;
+    } catch {}
+    return { freeTestLimit: 5, plans: DEMO_PLANS };
+  },
+  summary: (track?: "class" | "entrance"): Promise<AccessSummary> => {
+    if (DEMO_MODE) return Promise.resolve(DEMO_SUMMARY);
+    if (!tokenStore.get()) {
+      return Promise.resolve({
+        freeTestLimit: 5,
+        freeTrack: track ?? null,
+        freeUsed: 0,
+        freeRemaining: 5,
+        classFreeUsed: 0,
+        classFreeRemaining: 5,
+        entranceFreeUsed: 0,
+        entranceFreeRemaining: 5,
+        active: [],
+        pending: [],
+        plans: [],
+      });
+    }
+    return http.get("/subscription", { query: track ? { track } : undefined });
+  },
   request: (planId: string, coupon?: string): Promise<AccessSummary> => (DEMO_MODE ? demoOnly() : http.post("/subscription/requests", { planId: Number(planId), coupon: coupon || undefined })),
 };
 
@@ -48,6 +121,18 @@ export const adminSubscriptionService = {
   grant: (studentId: string, planId: string, days?: number, note?: string) => http.post(`/admin/students/${studentId}/subscriptions`, { planId: Number(planId), days, note }),
 
   plans: (): Promise<Plan[]> => (DEMO_MODE ? Promise.resolve(DEMO_PLANS) : http.get("/admin/plans")),
+  meta: (): Promise<PlanMeta> =>
+    DEMO_MODE
+      ? Promise.resolve({
+          freeTestLimit: 5,
+          featurePresets: ["Adaptive analysis (50–60 min)", "Chapter-wise notes", "Detailed solutions & result analysis", "Skill score & topic mastery"],
+          testRules: { totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 },
+          defaultConfig: { freeTestLimit: 5, testRules: {} },
+        })
+      : http.get("/admin/plans/meta"),
+  resetDefaults: (): Promise<{ message: string; plans: Plan[] }> => (DEMO_MODE ? Promise.resolve({ message: "Reset in demo", plans: DEMO_PLANS }) : http.post("/admin/plans/reset-defaults")),
+  batchUpdate: (plans: Array<{ id: string; price: number; testCount?: number | null; features?: string[]; isActive?: boolean; durationDays?: number | null }>): Promise<Plan[]> =>
+    http.post("/admin/plans/batch-update", { plans }),
   savePlan: (input: PlanInput, id?: string): Promise<Plan[]> => (id ? http.put(`/admin/plans/${id}`, input) : http.post("/admin/plans", input)),
   deletePlan: (id: string): Promise<Plan[]> => http.delete(`/admin/plans/${id}`),
   setFreeTests: (limit: number): Promise<{ freeTestLimit: number }> => http.put("/admin/free-tests", { limit }),

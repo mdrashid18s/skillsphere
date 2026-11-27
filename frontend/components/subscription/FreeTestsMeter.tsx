@@ -12,7 +12,7 @@ export function FreeTestsMeter({ summary, compact = false }: { summary: AccessSu
   const over = left === 0;
   const hasPackage = summary.active.length > 0;
   const TrackIcon = track === "entrance" ? Trophy : track === "class" ? GraduationCap : Sparkles;
-  const trackLabel = track === "entrance" ? "Entrance exam tests" : track === "class" ? "Class tests" : "Class or entrance: your first test decides";
+  const trackLabel = track === "entrance" ? "Entrance Exams" : track === "class" ? "Classes" : "Classes or Entrance: your first test decides";
 
   return (
     <div className={cn("rounded-2xl border bg-white p-5", over && !hasPackage ? "border-danger-500/30" : "border-navy-100", !compact && "shadow-card")}>
@@ -56,8 +56,8 @@ export function FreeTestsMeter({ summary, compact = false }: { summary: AccessSu
             <Crown className="h-3.5 w-3.5 text-accent-300" /> Subscribe now
           </Link>
         </div>
-      ) : !over && track ? (
-        <p className="mt-3 text-xs text-navy-400">Tests on the other track need a package.</p>
+      ) : !over ? (
+        <p className="mt-3 text-xs text-navy-400">5 free tests available for both school classes and entrance exams.</p>
       ) : null}
     </div>
   );

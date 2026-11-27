@@ -1,9 +1,11 @@
 "use client";
 
 import { track } from "@/utils/tracker";
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BadgeCheck, CreditCard, Send, TicketPercent } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, CreditCard, GraduationCap, Send, TicketPercent, Trophy } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService, inr } from "@/services/subscription.service";
 import { useConfirm } from "@/contexts/ConfirmContext";
@@ -32,12 +34,46 @@ const ONLINE_STEPS = [
 ];
 
 function Plans() {
+  const { profile } = useAuth();
+  const currentClass = profile?.currentClass ?? null;
+  const targetExam = profile?.targetExam ?? null;
   const toast = useToast();
   const confirm = useConfirm();
   const { t, locale } = usePrefs();
   const params = useSearchParams();
   const { data, loading, error, reload, setData } = useAsync(() => subscriptionService.summary(), []);
   const [coupon, setCoupon] = useState("");
+
+  const relevantPlans = useMemo(() => {
+    if (!data?.plans) return [];
+    if (!currentClass && !targetExam) return data.plans;
+
+    const classRegex = currentClass ? new RegExp(`\\bClass ${currentClass}\\b`, "i") : null;
+    const targetNorm = targetExam ? targetExam.toLowerCase().trim() : null;
+    const targetNoSpace = targetNorm ? targetNorm.replace(/\s+/g, "") : null;
+
+    const filtered = data.plans.filter((p) => {
+      const matchClass =
+        currentClass &&
+        p.category === "class" &&
+        (Number(p.classLevel) === Number(currentClass) || (classRegex ? classRegex.test(p.name) : false));
+
+      const nameNorm = p.name.toLowerCase();
+      const scopeNorm = (p.scopeName ?? "").toLowerCase();
+      const matchExam =
+        targetNorm &&
+        targetNoSpace &&
+        p.category === "entrance" &&
+        (nameNorm.includes(targetNorm) ||
+          scopeNorm.includes(targetNorm) ||
+          nameNorm.replace(/\s+/g, "").includes(targetNoSpace) ||
+          scopeNorm.replace(/\s+/g, "").includes(targetNoSpace));
+
+      return matchClass || matchExam;
+    });
+
+    return filtered.length > 0 ? filtered : data.plans;
+  }, [data?.plans, currentClass, targetExam]);
 
   /** With a coupon typed in: check it for this package and return the price after it (null = stop). */
   const priceWithCoupon = async (p: Plan): Promise<{ price: number; code?: string } | null> => {
@@ -69,8 +105,27 @@ function Plans() {
           <AccessStatus summary={data} />
           <ReferralCard />
           <section>
-            <h2 className="mb-1 text-center font-display text-xl font-semibold text-navy-900">Test packages</h2>
-            <p className="mb-4 text-center text-sm text-navy-500">Each package gives a set number of tests plus notes for that exam or class.</p>
+            <div className="mb-4 text-center">
+              <h2 className="font-display text-xl font-bold text-navy-950">
+                {currentClass || targetExam ? `Test Packages for Your Enrolled Course` : `Test packages`}
+              </h2>
+              <p className="mt-1 text-sm text-navy-500 max-w-xl mx-auto">
+                {currentClass || targetExam ? (
+                  <>
+                    Showing 3 tiers (Basic ₹99 · Intermediate ₹149 · Advance ₹249) for{" "}
+                    <span className="font-semibold text-navy-800">
+                      {[currentClass ? `Class ${currentClass}` : null, targetExam].filter(Boolean).join(" & ")}
+                    </span>
+                    . Need another course? Manage in{" "}
+                    <Link href="/profile#courses" className="font-bold text-accent-700 hover:underline">
+                      My Profile →
+                    </Link>
+                  </>
+                ) : (
+                  "Each package gives a set number of tests plus notes for that exam or class."
+                )}
+              </p>
+            </div>
             <div className="mx-auto mb-6 flex max-w-md items-center gap-2 rounded-2xl border border-dashed border-accent-300 bg-accent-50/60 p-2 pl-3">
               <TicketPercent className="h-4 w-4 shrink-0 text-accent-600" />
               <input
@@ -83,7 +138,7 @@ function Plans() {
               {coupon && <span className="shrink-0 text-xs text-navy-500">applied when you choose a package</span>}
             </div>
             <PlanPicker
-              plans={data.plans}
+              plans={relevantPlans}
               active={data.active}
               pending={data.pending}
               highlightId={params.get("plan")}

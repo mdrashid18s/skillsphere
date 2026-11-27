@@ -46,7 +46,31 @@ export default function AdminResultsPage() {
                 align: "right",
                 cell: (r) => (r.focusLosses ? <Badge tone={r.focusLosses >= 3 ? "danger" : "warning"}>{r.focusLosses}×</Badge> : <span className="text-navy-400">—</span>),
               },
-              { key: "status", header: "Submission", cell: (r) => (r.status === "auto_submitted" ? <Badge tone="warning">Auto (time up)</Badge> : <Badge tone="success">Manual</Badge>) },
+              {
+                key: "late",
+                header: "Synced after time up",
+                align: "right",
+                cell: (r) =>
+                  r.lateAnswers ? (
+                    <span title="Answers chosen before time ran out while the student was offline, saved after reconnecting">
+                      <Badge tone="warning">{r.lateAnswers}</Badge>
+                    </span>
+                  ) : (
+                    <span className="text-navy-400">—</span>
+                  ),
+              },
+              {
+                key: "status",
+                header: "Submission",
+                cell: (r) =>
+                  r.submitReason === "left_window" ? (
+                    <Badge tone="danger">Auto (left test screen)</Badge>
+                  ) : r.status === "auto_submitted" ? (
+                    <Badge tone="warning">Auto (time up)</Badge>
+                  ) : (
+                    <Badge tone="success">Manual</Badge>
+                  ),
+              },
               { key: "date", header: "Submitted", cell: (r) => formatDate(r.submittedAt, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) },
             ]}
           />

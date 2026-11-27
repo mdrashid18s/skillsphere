@@ -33,7 +33,6 @@ class QuestionBankService
                 'marks' => $v['marks'],
                 'status' => $v['status'],
                 'source' => $v['source'] ?? 'practice',
-                'year' => ($v['source'] ?? 'practice') === 'practice' ? null : ($v['year'] ?? null),
             ];
             $question ??= new Question(['created_by' => $userId]);
             $question->fill($attrs)->save();
@@ -123,8 +122,7 @@ class QuestionBankService
                 'explanationHi' => trim($r['explanation_hi'] ?? ''),
                 'marks' => (int) (($r['marks'] ?? '') ?: 4),
                 'status' => 'draft',
-                'source' => in_array(strtolower(trim($r['source'] ?? '')), ['pyq', 'ncert', 'mock'], true) ? strtolower(trim($r['source'])) : 'practice',
-                'year' => ctype_digit(trim($r['year'] ?? '')) ? (int) trim($r['year']) : null,
+                'source' => in_array(strtolower(trim($r['source'] ?? '')), ['ncert', 'mock'], true) ? strtolower(trim($r['source'])) : 'practice',
             ], null, $userId);
             $imported++;
         }
@@ -163,7 +161,6 @@ class QuestionBankService
             'marks' => $q->marks,
             'status' => $q->status,
             'source' => $q->source ?? 'practice',
-            'year' => $q->year,
             'stats' => ['attempts' => $q->attempts_count, 'correctRate' => $q->attempts_count ? round($q->correct_count / $q->attempts_count, 3) : 0],
             'updatedAt' => $q->updated_at->toIso8601String(),
         ];

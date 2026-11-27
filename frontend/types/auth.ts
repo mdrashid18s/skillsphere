@@ -53,6 +53,9 @@ export interface SignupResponse {
   resendAvailableIn: number;
   /** Demo mode only – real API never returns the code. */
   demoOtp?: string;
+  /** Pre-verified email signup result */
+  verified?: boolean;
+  session?: AuthSession;
 }
 
 export interface AuthSession {

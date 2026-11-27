@@ -12,6 +12,7 @@ use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SampleQuestionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class AttemptFlowTest extends TestCase
@@ -124,20 +125,104 @@ class AttemptFlowTest extends TestCase
         $this->assertGreaterThan(0, $dash['skillScore']);
     }
 
-    public function test_server_rejects_answers_after_expiry_and_auto_submits(): void
+    private function saveAnswer(array $attempt, int $index, array $extra = []): TestResponse
+    {
+        $qid = $attempt['questions'][$index]['id'];
+
+        return $this->putJson("/api/v1/attempts/{$attempt['id']}/answers/{$qid}", ['selected_option' => 'A', 'marked_for_review' => false, 'time_spent' => 5, ...$extra]);
+    }
+
+    public function test_server_rejects_answers_after_expiry_and_auto_submits_when_the_device_was_online_at_the_end(): void
     {
         $attempt = $this->start();
-        $qid = $attempt['questions'][0]['id'];
 
-        $this->travel(61)->minutes();
+        $this->travel(59)->minutes();
+        $this->saveAnswer($attempt, 1)->assertOk(); // in contact in the last minute
+        $this->travel(2)->minutes();
 
-        $this->putJson("/api/v1/attempts/{$attempt['id']}/answers/{$qid}", ['selected_option' => 'A', 'marked_for_review' => false, 'time_spent' => 5])
-            ->assertOk()->assertJsonPath('data.status', 'auto_submitted');
+        $this->saveAnswer($attempt, 0)->assertOk()->assertJsonPath('data.status', 'auto_submitted');
 
         $model = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail();
         $this->assertNull($model->answers()->first()->selected_label);
         $this->assertTrue($model->submitted_at->equalTo($model->expires_at));
         $this->getJson("/api/v1/results/{$attempt['id']}")->assertOk()->assertJsonPath('data.status', 'auto_submitted');
+    }
+
+    public function test_answers_made_offline_before_time_up_still_count_when_they_sync_late(): void
+    {
+        $attempt = $this->start();
+        $model = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail();
+        $startedAt = $model->started_at->copy();
+
+        $this->travel(10)->minutes();
+        $this->saveAnswer($attempt, 0)->assertOk();
+        // Offline from minute 10; back online at minute 70.
+        $this->travel(60)->minutes();
+
+        $this->saveAnswer($attempt, 1, ['answered_at' => $startedAt->copy()->addMinutes(40)->toIso8601String()])
+            ->assertOk()->assertJsonPath('data.status', 'in_progress')->assertJsonMissingPath('data.ignored');
+        // Chosen after time was up, or with no time recorded: ignored.
+        $this->saveAnswer($attempt, 2, ['answered_at' => $startedAt->copy()->addMinutes(65)->toIso8601String()])->assertOk()->assertJsonPath('data.ignored', true);
+        $this->saveAnswer($attempt, 3)->assertOk()->assertJsonPath('data.ignored', true);
+
+        $this->postJson("/api/v1/attempts/{$attempt['id']}/submit")->assertOk()->assertJsonPath('data.status', 'auto_submitted');
+
+        $model->refresh();
+        $answers = $model->answers()->get();
+        $this->assertNotNull($answers[1]->selected_label);
+        $this->assertNull($answers[2]->selected_label);
+        $this->assertNull($answers[3]->selected_label);
+        $this->assertSame(1, (int) $model->late_answers);
+        $this->assertTrue($model->submitted_at->equalTo($model->expires_at));
+    }
+
+    public function test_an_attempt_offline_at_the_end_is_auto_submitted_once_the_offline_window_closes(): void
+    {
+        $attempt = $this->start();
+
+        $this->travel(70)->minutes();
+        Artisan::call('attempts:sweep-expired');
+        $this->assertSame('in_progress', TestAttempt::query()->where('public_id', $attempt['id'])->value('status'));
+
+        $this->travel(6)->minutes();
+        Artisan::call('attempts:sweep-expired');
+        $this->assertSame('auto_submitted', TestAttempt::query()->where('public_id', $attempt['id'])->value('status'));
+        $this->saveAnswer($attempt, 0, ['answered_at' => now()->subMinutes(40)->toIso8601String()])->assertOk()->assertJsonPath('data.status', 'auto_submitted');
+    }
+
+    public function test_leaving_the_test_screen_auto_submits_with_the_reason(): void
+    {
+        $attempt = $this->start();
+        $this->saveAnswer($attempt, 0)->assertOk();
+        $this->travel(5)->minutes();
+
+        $this->postJson("/api/v1/attempts/{$attempt['id']}/submit", ['reason' => 'left_window'])->assertOk()
+            ->assertJsonPath('data.status', 'auto_submitted')
+            ->assertJsonPath('data.submitReason', 'left_window');
+
+        $model = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail();
+        $this->assertSame('left_window', $model->submit_reason);
+        $this->assertSame(1, (int) $model->focus_losses);
+        $this->assertTrue($model->submitted_at->lessThan($model->expires_at));
+
+        // A normal submit has no reason; an unknown reason is refused.
+        $second = $this->actingAs(User::factory()->create())->postJson('/api/v1/attempts', $this->selection())->assertCreated()->json('data');
+        $this->postJson("/api/v1/attempts/{$second['id']}/submit", ['reason' => 'bored'])->assertUnprocessable();
+        $this->postJson("/api/v1/attempts/{$second['id']}/submit")->assertOk()->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.submitReason', null);
+    }
+
+    public function test_review_later_questions_are_saved_when_the_test_is_submitted(): void
+    {
+        $attempt = $this->start();
+        $this->saveAnswer($attempt, 0, ['marked_for_review' => true])->assertOk();
+        $this->saveAnswer($attempt, 1, ['selected_option' => null, 'marked_for_review' => true])->assertOk();
+        $this->saveAnswer($attempt, 2)->assertOk();
+
+        $this->getJson('/api/v1/bookmarks/ids')->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson("/api/v1/attempts/{$attempt['id']}/submit")->assertOk();
+
+        $saved = $this->getJson('/api/v1/bookmarks/ids')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([(string) $attempt['questions'][0]['id'], (string) $attempt['questions'][1]['id']], $saved);
     }
 
     public function test_scheduled_sweep_auto_submits_abandoned_attempts(): void

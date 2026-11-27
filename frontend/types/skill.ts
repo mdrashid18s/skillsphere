@@ -24,13 +24,18 @@ export interface TopicMastery {
 }
 
 export interface SkillHistoryPoint {
+  testNumber?: number;
   date: string; // ISO date
   score: number;
+  delta?: number;
+  accuracy?: number;
+  subject?: string;
 }
 
 export interface SkillScoreOverview {
   overall: number; // 0..1000
   level: MasteryLevel;
+  growthPercentage?: number;
   accuracy: number;
   consistency: number; // 0..100
   speed: number; // 0..100

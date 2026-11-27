@@ -11,6 +11,7 @@ export interface PublicClass {
   stage: string;
   subjectCount: number;
   questionCount: number;
+  /** Previous-year questions available for this class. */
   planPrice: number | null;
   planTests: number | null;
 }
@@ -23,6 +24,7 @@ export interface PublicExam {
   description: string | null;
   subjectCount: number;
   questionCount: number;
+  /** Previous-year questions available for this exam. */
   planPrice: number | null;
   planTests: number | null;
 }

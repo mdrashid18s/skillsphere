@@ -1,0 +1,35 @@
+{
+  "course": { "class": 12 },
+  "subjects": {
+    "Mathematics": [
+      ["d/dx (x³) = ?", ["3x²", "x²", "3x³", "x⁴/4"], 0, "Power rule: n·xⁿ⁻¹ = 3x².", "e"],
+      ["∫ cos x dx = ?", ["−sin x + C", "sin x + C", "cos x + C", "−cos x + C"], 1, "d/dx(sin x) = cos x.", "e"],
+      ["If A is a 2 × 3 matrix and B is a 3 × 4 matrix, the order of AB is ___.", ["2 × 4", "3 × 3", "4 × 2", "Not defined"], 0, "(2 × 3)(3 × 4) gives 2 × 4.", "m"],
+      ["The value of the determinant |2 3; 1 4| is ___.", ["5", "11", "8", "−5"], 0, "2 × 4 − 3 × 1 = 5.", "m"],
+      ["The principal value of sin⁻¹(1/2) is ___.", ["π/3", "π/6", "π/4", "π/2"], 1, "sin(π/6) = 1/2.", "e"],
+      ["If two events A and B are independent, then P(A ∩ B) = ?", ["P(A) + P(B)", "P(A)·P(B)", "P(A) − P(B)", "1"], 1, "Definition of independent events.", "m"],
+      ["The dot product of perpendicular vectors is ___.", ["1", "0", "−1", "their magnitudes multiplied"], 1, "a·b = |a||b| cos 90° = 0.", "e"],
+      ["The order of the differential equation d²y/dx² + 3(dy/dx)³ = 0 is ___.", ["1", "2", "3", "6"], 1, "Order = highest derivative present = 2.", "h"]
+    ],
+    "Biology": [
+      ["Double fertilisation is a characteristic of ___.", ["gymnosperms", "angiosperms", "algae", "fungi"], 1, "Found in flowering plants (angiosperms).", "e"],
+      ["Who proposed the laws of inheritance?", ["Darwin", "Mendel", "Morgan", "Watson"], 1, "Gregor Mendel, working with pea plants.", "e"],
+      ["The genetic material in most organisms is ___.", ["RNA", "DNA", "protein", "lipid"], 1, "DNA, except in some viruses.", "e"],
+      ["Which enzyme is used to cut DNA at specific sites in genetic engineering?", ["DNA ligase", "Restriction endonuclease", "RNA polymerase", "Amylase"], 1, "Restriction enzymes are 'molecular scissors'.", "m"],
+      ["The causative agent of malaria is ___.", ["Plasmodium", "Salmonella", "Ascaris", "Rhinovirus"], 0, "Plasmodium, spread by female Anopheles mosquitoes.", "e"],
+      ["In a DNA molecule, adenine pairs with ___.", ["guanine", "cytosine", "thymine", "uracil"], 2, "A = T and G ≡ C.", "m"],
+      ["The 10% law of energy transfer in ecosystems was given by ___.", ["Lindeman", "Odum", "Tansley", "Darwin"], 0, "Raymond Lindeman proposed it (1942).", "h"],
+      ["The human sperm is produced in the ___.", ["seminiferous tubules", "epididymis", "prostate", "ovary"], 0, "Spermatogenesis occurs in the seminiferous tubules of the testes.", "m"]
+    ],
+    "English Core": [
+      ["Choose the meaning of 'ubiquitous'.", ["rare", "present everywhere", "unknown", "ancient"], 1, "Ubiquitous means found everywhere.", "m"],
+      ["Identify the figure of speech: 'Life is a journey.'", ["Simile", "Metaphor", "Irony", "Onomatopoeia"], 1, "A direct comparison without 'like/as': metaphor.", "e"],
+      ["Choose the correct sentence.", ["Scarcely had he left when it began to rain.", "Scarcely he had left when it began to rain.", "Scarcely had he left than it began to rain.", "Scarcely he left when it began to rain."], 0, "'Scarcely' takes inversion and 'when'.", "h"],
+      ["A report for a school magazine usually begins with ___.", ["a heading and the writer's name", "a salutation", "the subject line of a letter", "an advertisement"], 0, "Magazine reports have a heading and byline.", "e"],
+      ["Choose the synonym of 'candid'.", ["frank", "secretive", "rude", "shy"], 0, "Candid means frank and honest.", "m"],
+      ["Fill in: He insisted ___ paying the bill.", ["to", "on", "for", "at"], 1, "'Insist on' + -ing form.", "m"],
+      ["Identify the literary device: 'The silence was deafening.'", ["Oxymoron", "Simile", "Alliteration", "Pun"], 0, "Contradictory ideas side by side: oxymoron.", "h"],
+      ["Choose the correct reported command: The teacher said to us, \"Sit down.\"", ["The teacher told us to sit down.", "The teacher said us to sit down.", "The teacher told that we sit down.", "The teacher asked sit down."], 0, "Commands are reported with 'told/ordered + object + to-infinitive'.", "m"]
+    ]
+  }
+}

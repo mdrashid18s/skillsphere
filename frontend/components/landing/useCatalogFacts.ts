@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { publicCatalogService, type PublicCatalog } from "@/services/publicCatalog.service";
+import { formatMinutes } from "@/utils/format";
 
 const range = (levels: number[]) => {
   if (!levels.length) return "";
@@ -37,8 +38,8 @@ export function useCatalogFacts() {
     loaded: !!data,
     classRange: levels.length ? range(levels) : "Class 1–12",
     classChips: stages.length ? stages : ["Class 1–5", "Class 6–8", "Class 9–10", "Class 11–12"],
-    examNames: data?.exams.map((e) => e.shortName) ?? ["NEET", "JEE Main", "JEE Advanced", "CUET", "BITSAT"],
-    examCount: data?.exams.length ?? 5,
+    examNames: data?.exams.map((e) => e.shortName) ?? ["NEET", "JEE Main", "JEE Advanced", "BITSAT"],
+    examCount: data?.exams.length ?? 4,
     /** Exams as { id: slug, label: short name } (for pickers). */
     exams: data?.exams.map((e) => ({ id: e.slug, label: e.shortName })) ?? null,
     classLevels: levels.length ? [...levels].sort((a, b) => a - b) : null,
@@ -50,7 +51,7 @@ export function useCatalogFacts() {
 
 /**
  * Fills {q} (questions per test), {m} (minutes), {free} (free tests), {classes} ("Class 1–12")
- * and {exams} ("NEET, JEE Main and CUET") in copy, from the database.
+ * and {exams} ("NEET, JEE Main, JEE Advanced and BITSAT") in copy, from the database.
  */
 export function useFillFacts() {
   const f = useCatalogFacts();
@@ -60,6 +61,7 @@ export function useFillFacts() {
     s
       .replaceAll("{q}", String(f.questions))
       .replaceAll("{m}", String(f.minutes))
+      .replaceAll("{time}", formatMinutes(f.minutes))
       .replaceAll("{free}", String(f.freeTests))
       .replaceAll("{classes}", f.classRange)
       .replaceAll("{exams}", exams)

@@ -7,6 +7,8 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Subscriptions\SubscriptionService;
+use App\Services\Testing\TestRules;
+use Database\Seeders\PlanSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -93,6 +95,61 @@ class SubscriptionController extends Controller
         return $this->ok($this->subscriptions->plans(false));
     }
 
+    /** GET /admin/plans/meta */
+    public function meta(TestRules $rules): JsonResponse
+    {
+        return $this->ok([
+            'freeTestLimit' => $this->subscriptions->freeTestLimit(),
+            'featurePresets' => config('course_settings.feature_presets', []),
+            'testRules' => $rules->toApi(),
+            'defaultConfig' => [
+                'freeTestLimit' => config('course_settings.free_test_limit', 5),
+                'testRules' => config('course_settings.test_rules', []),
+            ],
+        ]);
+    }
+
+    /** POST /admin/plans/reset-defaults */
+    public function resetDefaults(): JsonResponse
+    {
+        (new PlanSeeder)->run();
+
+        return $this->ok([
+            'message' => 'Course plans restored to default configuration.',
+            'plans' => $this->subscriptions->plans(false),
+        ]);
+    }
+
+    /** POST /admin/plans/batch-update */
+    public function batchUpdate(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'plans' => ['required', 'array'],
+            'plans.*.id' => ['required', 'integer', 'exists:plans,id'],
+            'plans.*.price' => ['required', 'integer', 'min:0'],
+            'plans.*.testCount' => ['nullable', 'integer', 'min:1'],
+            'plans.*.features' => ['nullable', 'array'],
+            'plans.*.features.*' => ['string'],
+            'plans.*.isActive' => ['sometimes', 'boolean'],
+            'plans.*.durationDays' => ['nullable', 'integer'],
+        ]);
+
+        foreach ($v['plans'] as $pData) {
+            $plan = Plan::query()->find($pData['id']);
+            if ($plan) {
+                $plan->update([
+                    'price' => $pData['price'],
+                    'test_count' => $pData['testCount'] ?? null,
+                    'features' => isset($pData['features']) ? array_values(array_filter(array_map('trim', $pData['features']))) : $plan->features,
+                    'is_active' => $pData['isActive'] ?? $plan->is_active,
+                    'duration_days' => $pData['durationDays'] ?? $plan->duration_days,
+                ]);
+            }
+        }
+
+        return $this->ok($this->subscriptions->plans(false));
+    }
+
     /** POST /admin/plans */
     public function storePlan(Request $request): JsonResponse
     {
@@ -135,9 +192,13 @@ class SubscriptionController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:255'],
             'price' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'testCount' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'features' => ['nullable', 'array'],
+            'features.*' => ['string', 'max:255'],
             // Empty = no expiry (the package lasts until its tests are used).
             'durationDays' => ['nullable', 'integer', 'min:1', 'max:1825'],
             'isActive' => ['sometimes', 'boolean'],
+            'sortOrder' => ['nullable', 'integer', 'min:0', 'max:10000'],
         ]);
 
         $isClass = $v['category'] === Plan::CLASS_WISE;
@@ -153,6 +214,7 @@ class SubscriptionController extends Controller
             'features' => array_values(array_filter(array_map('trim', $v['features'] ?? []))),
             'duration_days' => $v['durationDays'] ?? null,
             'is_active' => $v['isActive'] ?? true,
+            'sort_order' => $v['sortOrder'] ?? null,
         ];
     }
 }

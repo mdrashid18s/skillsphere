@@ -52,6 +52,9 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enteredAt = useRef<number>(Date.now());
   const finishedRef = useRef(false);
+  /** Server clock minus device clock, so answers are stamped in server time even if the device clock is off. */
+  const clockOffset = useRef(0);
+  const serverTime = () => new Date(Date.now() + clockOffset.current).toISOString();
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
 
@@ -78,6 +81,9 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
     (auto: boolean) => {
       if (finishedRef.current) return;
       finishedRef.current = true;
+      // Nothing is left to sync once the test is over (so leaving the page doesn't ask "Leave site?").
+      pending.current = {};
+      setSync("saved");
       removeKey(snapKey(attemptId));
       onFinishedRef.current(attemptId, auto);
     },
@@ -125,6 +131,7 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
       .then((a) => {
         if (cancelled) return;
         if (a.status !== "in_progress") return finish(a.status === "auto_submitted");
+        if (a.serverNow) clockOffset.current = new Date(a.serverNow).getTime() - Date.now();
         const snap = readJSON<LocalSnapshot | null>(snapKey(attemptId), null);
         pending.current = snap?.pending ?? {};
         const visited = new Set(snap?.visited ?? []);
@@ -164,7 +171,7 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
   /* ------------------------------------------------------------ mutation */
   const queue = useCallback(
     (a: AnswerState) => {
-      pending.current[a.questionId] = { questionId: a.questionId, selected: a.selected, markedForReview: a.markedForReview, timeSpent: a.timeSpent };
+      pending.current[a.questionId] = { questionId: a.questionId, selected: a.selected, markedForReview: a.markedForReview, timeSpent: a.timeSpent, answeredAt: serverTime() };
       void flush();
     },
     [flush],
@@ -200,7 +207,11 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
       if (leaving) {
         const updated = { ...leaving, timeSpent: leaving.timeSpent + spent };
         next[currentRef.current] = updated;
-        if (updated.selected || updated.markedForReview) pending.current[updated.questionId] = { questionId: updated.questionId, selected: updated.selected, markedForReview: updated.markedForReview, timeSpent: updated.timeSpent };
+        if (updated.selected || updated.markedForReview) {
+          // Keep the time the answer was chosen if it is still waiting to be sent.
+          const answeredAt = pending.current[updated.questionId]?.answeredAt ?? serverTime();
+          pending.current[updated.questionId] = { questionId: updated.questionId, selected: updated.selected, markedForReview: updated.markedForReview, timeSpent: updated.timeSpent, answeredAt };
+        }
       }
       const target = next[index];
       if (target) next[index] = { ...target, visited: true };
@@ -215,12 +226,16 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
 
   /* -------------------------------------------------------------- submit */
   const submit = useCallback(
-    async (auto = false): Promise<TestResult | null> => {
+    async (auto = false, reason?: "left_window"): Promise<TestResult | null> => {
       if (finishedRef.current) return null;
       setSubmitting(true);
       try {
+        // Every answer must reach the server first: wait for a sync already running, then sync the rest.
+        while (flushing.current) await new Promise((r) => setTimeout(r, 150));
         await flush();
-        const result = await testService.submit(attemptId);
+        if (finishedRef.current) return null;
+        if (Object.keys(pending.current).length) throw new ApiError(0, { message: "Some answers haven’t synced yet. Check your internet connection.", code: "unsynced_answers" });
+        const result = await testService.submit(attemptId, reason);
         finish(auto || result.status === "auto_submitted");
         return result;
       } catch (e) {

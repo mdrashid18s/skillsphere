@@ -2,7 +2,7 @@
 
 import { scoreColor } from "@/utils/scoreColor";
 import { motion } from "framer-motion";
-import { Clock3, Sparkles } from "lucide-react";
+import { AlertTriangle, Clock3, Sparkles } from "lucide-react";
 import type { TestResult } from "@/types/result";
 import { ScoreRing } from "@/components/charts/ScoreRing";
 import { Badge } from "@/components/common/Badge";
@@ -23,7 +23,7 @@ export function ResultHero({ result }: { result: TestResult }) {
       <div className="absolute -bottom-24 left-10 h-60 w-60 rounded-full bg-accent-100/60 blur-3xl" aria-hidden />
       <div className="relative flex flex-col items-center gap-8 md:flex-row md:items-center">
         <div className="relative">
-          <ScoreRing value={Math.max(0, result.score)} max={result.maxScore} size={188} stroke={14} gradient label={`of ${result.maxScore} marks`} />
+          <ScoreRing value={Math.max(0, result.score)} max={result.maxScore} size={188} stroke={14} scoreColored label={`of ${result.maxScore} marks`} />
           {result.accuracy >= 70 &&
             [0, 1, 2, 3, 4, 5].map((i) => (
               <motion.span
@@ -40,10 +40,16 @@ export function ResultHero({ result }: { result: TestResult }) {
         <div className="text-center md:text-left">
           <div className="flex flex-wrap justify-center gap-2 md:justify-start">
             <Badge tone="primary">{result.labels.category}</Badge>
-            {result.status === "auto_submitted" && (
-              <Badge tone="warning" icon={<Clock3 className="h-3 w-3" />}>
-                Auto-submitted at time limit
+            {result.submitReason === "left_window" ? (
+              <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>
+                Auto-submitted: left the test screen
               </Badge>
+            ) : (
+              result.status === "auto_submitted" && (
+                <Badge tone="warning" icon={<Clock3 className="h-3 w-3" />}>
+                  Auto-submitted at time limit
+                </Badge>
+              )
             )}
           </div>
           <h1 className="mt-3 text-2xl font-bold text-navy-900 sm:text-[28px]">{h.title}</h1>

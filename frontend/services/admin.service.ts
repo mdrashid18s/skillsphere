@@ -12,7 +12,7 @@ import type {
   QuestionPayload,
 } from "@/types/admin";
 import type { SkillComponentWeights } from "@/types/skill";
-import type { TestSummaryConfig } from "@/types/test";
+import type { AdminTestRules, CourseRuleOverride, TestSummaryConfig } from "@/types/test";
 import { DEMO_MODE } from "@/utils/config";
 import { http } from "./http";
 import { demoAdmin } from "./demo/api";
@@ -70,8 +70,10 @@ export const adminService = {
   catalogTree: (): Promise<CatalogNode[]> => (DEMO_MODE ? demoAdmin.catalogTree() : http.get("/admin/catalog/tree")),
 
   /* ---------------------------------------------------------------- test rules */
-  testRules: (): Promise<TestSummaryConfig> => (DEMO_MODE ? demoAdmin.testRules() : http.get("/admin/test-rules")),
-  updateTestRules: (r: TestSummaryConfig): Promise<TestSummaryConfig> => (DEMO_MODE ? demoAdmin.updateTestRules(r) : http.put("/admin/test-rules", r)),
+  testRules: (): Promise<AdminTestRules> => (DEMO_MODE ? demoAdmin.testRules() : http.get("/admin/test-rules")),
+  updateTestRules: (r: TestSummaryConfig & Partial<Omit<AdminTestRules, "courses">>): Promise<AdminTestRules> => (DEMO_MODE ? demoAdmin.updateTestRules(r) : http.put("/admin/test-rules", r)),
+  /** One class's or exam's own rules; an empty object removes the override. */
+  updateCourseTestRules: (type: "class" | "exam", id: string, r: CourseRuleOverride): Promise<AdminTestRules> => http.put(`/admin/test-rules/courses/${type}/${id}`, r),
 
   /* ------------------------------------------------------------ engine / scoring */
   adaptiveStats: (): Promise<DifficultyScopeStats[]> => (DEMO_MODE ? demoAdmin.adaptiveStats() : http.get("/admin/adaptive/stats")),

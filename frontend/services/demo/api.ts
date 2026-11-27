@@ -6,7 +6,7 @@
 import { ApiError } from "@/types/api";
 import type { AuthSession, SigninPayload, SignupPayload, SignupResponse, User } from "@/types/auth";
 import type { Board, EntranceExam, SchoolClass, Subject, Subtopic, TestCategory, TestSelection, Topic } from "@/types/catalog";
-import type { AttemptListItem, SaveAnswerPayload, SaveAnswerResponse, TestAttempt, TestSummaryConfig } from "@/types/test";
+import type { AdminTestRules, AttemptListItem, SaveAnswerPayload, SaveAnswerResponse, TestAttempt, TestSummaryConfig } from "@/types/test";
 import type { ReviewedQuestion, TestResult } from "@/types/result";
 import type { DashboardSummary, RecommendedTest } from "@/types/dashboard";
 import type { SkillScoreOverview, SubjectSkill, TopicMastery } from "@/types/skill";
@@ -732,17 +732,19 @@ export const demoAdmin = {
   },
 
   /* ---------------------------------------------------------------- test rules */
-  async testRules(): Promise<TestSummaryConfig> {
+  async testRules(): Promise<AdminTestRules> {
     await latency(200);
     requireAdmin();
-    return { ...demoRules };
+    // Demo mode keeps one global rule set; per-course overrides need the real backend.
+    return { mockQuestions: 90, mockMinutes: 120, screenLock: true, maxWarnings: 3, ...demoRules, courses: [] };
   },
 
-  async updateTestRules(r: TestSummaryConfig): Promise<TestSummaryConfig> {
+  async updateTestRules(r: TestSummaryConfig): Promise<AdminTestRules> {
     await latency(450);
     requireAdmin();
     if (r.negativeMarks > r.marksPerQuestion) throw new ApiError(422, { message: "Validation failed", code: "validation_failed", errors: { negativeMarks: ["Negative marks can’t be more than the marks for a correct answer."] } });
-    return setDemoRules(r);
+    setDemoRules(r);
+    return this.testRules();
   },
 
   async catalogTree(): Promise<CatalogNode[]> {

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Board;
 use App\Models\Question;
 use App\Models\SchoolClass;
+use App\Models\Subscription;
 use App\Models\Subtopic;
 use App\Models\TestAttempt;
 use App\Models\User;
@@ -16,7 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
-/** Full mock test, PYQ papers, bookmarks, parent report, referrals and Hindi-medium questions. */
+/** Full mock test, exam-pattern and practice papers, bookmarks, parent report, referrals and Hindi-medium questions. */
 class ReviewFeaturesTest extends TestCase
 {
     use RefreshDatabase;
@@ -47,6 +48,15 @@ class ReviewFeaturesTest extends TestCase
         ];
     }
 
+    /** An approved Class 12 package for the student. */
+    private function givePackage(): void
+    {
+        Subscription::query()->create([
+            'user_id' => $this->student->id, 'class_id' => SchoolClass::query()->where('level', 12)->value('id'),
+            'plan_name' => 'Class 12', 'amount' => 999, 'test_count' => 10, 'status' => Subscription::ACTIVE, 'starts_at' => now()->subMinute(),
+        ]);
+    }
+
     public function test_full_mock_test_covers_the_whole_subject(): void
     {
         $attempt = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->base() + ['mode' => 'mock'])
@@ -63,22 +73,52 @@ class ReviewFeaturesTest extends TestCase
         $this->assertGreaterThan(1, collect($attempt['questions'])->pluck('topic')->unique()->count());
     }
 
-    public function test_pyq_paper_uses_only_previous_year_questions(): void
+    public function test_previous_year_papers_are_no_longer_offered(): void
     {
         $this->actingAs($this->student)->getJson('/api/v1/tests/modes?subject_id='.$this->subtopic->topic->subject_id)
-            ->assertOk()->assertJsonPath('data.pyq.available', false);
-        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pyq'])->assertStatus(422)->assertJsonPath('code', 'insufficient_questions');
+            ->assertOk()->assertJsonMissingPath('data.pyq');
+        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pyq'])->assertStatus(422)->assertJsonValidationErrors('mode');
+        $this->getJson('/api/v1/public/catalog')->assertOk()->assertJsonMissingPath('data.classes.0.pyqCount')->assertJsonMissingPath('data.rules.pyqFromYear');
+    }
 
-        $pyqIds = Question::query()->where('subject_id', $this->subtopic->topic->subject_id)->limit(12)->pluck('id');
-        Question::query()->whereIn('id', $pyqIds)->update(['source' => 'pyq', 'year' => 2023]);
+    public function test_exam_pattern_paper_uses_only_exam_pattern_questions_and_needs_no_package(): void
+    {
+        $subjectId = $this->subtopic->topic->subject_id;
+        $this->actingAs($this->student)->getJson("/api/v1/tests/modes?subject_id={$subjectId}")->assertOk()->assertJsonPath('data.pattern.available', false);
 
-        $this->getJson('/api/v1/tests/modes?subject_id='.$this->subtopic->topic->subject_id)
-            ->assertJsonPath('data.pyq.available', true)->assertJsonPath('data.pyq.years.0.year', 2023);
+        $ids = Question::query()->where('subject_id', $subjectId)->limit(10)->pluck('id');
+        Question::query()->whereIn('id', $ids)->update(['source' => 'mock']);
 
-        $attempt = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pyq', 'year' => 2023])
-            ->assertCreated()->assertJsonPath('data.totalQuestions', 12)->json('data');
-        $this->assertEqualsCanonicalizing($pyqIds->map(fn ($id) => (string) $id)->all(), collect($attempt['questions'])->pluck('id')->all());
-        $this->assertStringEndsWith('Previous year questions 2023', $attempt['title']);
+        $this->getJson("/api/v1/tests/modes?subject_id={$subjectId}")->assertJsonPath('data.pattern.available', true)->assertJsonPath('data.pattern.questions', 10);
+
+        // A free test is enough (unlike practice papers).
+        $attempt = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pattern'])
+            ->assertCreated()->assertJsonPath('data.totalQuestions', 10)->assertJsonPath('data.labels.mode', 'Exam-pattern paper')->json('data');
+        $this->assertEqualsCanonicalizing($ids->map(fn ($id) => (string) $id)->all(), collect($attempt['questions'])->pluck('id')->all());
+        $this->assertStringEndsWith('Exam-pattern paper', $attempt['title']);
+    }
+
+    public function test_practice_papers_are_fixed_per_set_and_need_a_package(): void
+    {
+        $subjectId = $this->subtopic->topic->subject_id;
+        $this->actingAs($this->student)->getJson("/api/v1/tests/modes?subject_id={$subjectId}")
+            ->assertOk()->assertJsonPath('data.papers.available', true)->assertJsonPath('data.papers.sets', 10);
+
+        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper'])->assertStatus(422)->assertJsonValidationErrors('set');
+        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 3])->assertStatus(402)->assertJsonPath('code', 'papers_require_subscription');
+        $this->givePackage();
+
+        $first = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 3])
+            ->assertCreated()->assertJsonPath('data.labels.mode', 'Practice paper · Set 3')->assertJsonPath('data.selection.set', '3')->json('data');
+        $this->postJson("/api/v1/attempts/{$first['id']}/submit")->assertOk();
+
+        // The same set gives the same paper again; another set gives a different one.
+        $again = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 3])->assertCreated()->json('data');
+        $this->assertEqualsCanonicalizing(collect($first['questions'])->pluck('id')->all(), collect($again['questions'])->pluck('id')->all());
+        $this->postJson("/api/v1/attempts/{$again['id']}/submit")->assertOk();
+
+        $other = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 4])->assertCreated()->json('data');
+        $this->assertNotEqualsCanonicalizing(collect($first['questions'])->pluck('id')->all(), collect($other['questions'])->pluck('id')->all());
     }
 
     public function test_bookmarks_hide_the_answer_until_the_test_is_submitted(): void

@@ -1,5 +1,4 @@
 import { Navbar } from "@/components/landing/Navbar";
-import { RedirectIfSignedIn } from "@/components/auth/RedirectIfSignedIn";
 import { Hero } from "@/components/landing/Hero";
 import { ExamPreview } from "@/components/landing/ExamPreview";
 import { HighlightsBar } from "@/components/landing/HighlightsBar";
@@ -15,7 +14,6 @@ import { Footer } from "@/components/landing/Footer";
 export default function LandingPage() {
   return (
     <>
-      <RedirectIfSignedIn />
       <Navbar />
       <main id="main">
         <Hero />

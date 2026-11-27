@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\CatalogController as AdminCatalogController;
+use App\Http\Controllers\Admin\ContactMessageController;
 use App\Http\Controllers\Admin\ContentHealthController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\NoteController as AdminNoteController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
@@ -44,8 +46,15 @@ Route::prefix('v1')->group(function () {
     Route::get('public/parent-report/{token}', [ParentReportController::class, 'publicReport'])->where('token', '[A-Za-z0-9]{32,64}')->middleware('throttle:60,1');
     Route::get('public/catalog/{category}/{slug}', [PublicCatalogController::class, 'show'])->whereIn('category', ['class', 'entrance'])->where('slug', '[a-z0-9-]+');
 
+    // ---------------------------------------------------------------- contact us (public)
+    Route::get('public/contact', [ContactController::class, 'show']);
+    Route::post('public/contact', [ContactController::class, 'store'])->middleware('throttle:contact');
+
     // ---------------------------------------------------------------- auth (public, throttled)
     Route::prefix('auth')->middleware('throttle:auth')->group(function () {
+        Route::match(['get', 'post'], 'check-email', [AuthController::class, 'checkEmail'])->withoutMiddleware('throttle:auth')->name('auth.check_email');
+        Route::post('email/send-otp', [EmailVerificationController::class, 'sendOtp'])->withoutMiddleware('throttle:auth')->middleware('throttle:otp-resend')->name('auth.email.send_otp');
+        Route::post('email/verify-code', [EmailVerificationController::class, 'verifyCode'])->withoutMiddleware('throttle:auth')->name('auth.email.verify_code');
         Route::post('signup', [AuthController::class, 'signup'])->name('auth.signup');
         Route::post('signin', [AuthController::class, 'signin'])->name('auth.signin');
         Route::post('email/verify', [EmailVerificationController::class, 'verify'])->name('auth.email.verify');
@@ -160,6 +169,14 @@ Route::prefix('v1')->group(function () {
                     Route::delete('questions/{question}/image', [QuestionController::class, 'deleteImage']);
                 });
                 Route::put('students/{student}/status', [AdminController::class, 'updateStudentStatus'])->middleware('permission:students.manage');
+
+                // Contact us messages and the details shown on the Contact page
+                Route::middleware('permission:students.manage')->group(function () {
+                    Route::get('contact-messages', [ContactMessageController::class, 'index']);
+                    Route::put('contact-messages/{message}', [ContactMessageController::class, 'update']);
+                    Route::get('contact-details', [ContactMessageController::class, 'details']);
+                    Route::put('contact-details', [ContactMessageController::class, 'updateDetails']);
+                });
                 Route::get('results', [AdminController::class, 'results'])->middleware('permission:results.view');
 
                 // Subscriptions, plans and the free-test allowance
@@ -175,6 +192,9 @@ Route::prefix('v1')->group(function () {
                     Route::delete('coupons/{coupon}', [CouponController::class, 'destroy']);
                     Route::post('students/{student}/subscriptions', [AdminSubscriptionController::class, 'grant']);
                     Route::get('plans', [AdminSubscriptionController::class, 'plans']);
+                    Route::get('plans/meta', [AdminSubscriptionController::class, 'meta']);
+                    Route::post('plans/reset-defaults', [AdminSubscriptionController::class, 'resetDefaults']);
+                    Route::post('plans/batch-update', [AdminSubscriptionController::class, 'batchUpdate']);
                     Route::post('plans', [AdminSubscriptionController::class, 'storePlan']);
                     Route::put('plans/{plan}', [AdminSubscriptionController::class, 'updatePlan']);
                     Route::delete('plans/{plan}', [AdminSubscriptionController::class, 'destroyPlan']);
@@ -196,6 +216,7 @@ Route::prefix('v1')->group(function () {
                 Route::middleware('permission:tests.configure')->group(function () {
                     Route::get('test-rules', [AdminCatalogController::class, 'testRules']);
                     Route::put('test-rules', [AdminCatalogController::class, 'updateTestRules']);
+                    Route::put('test-rules/courses/{type}/{id}', [AdminCatalogController::class, 'updateCourseTestRules'])->whereIn('type', ['class', 'exam'])->whereNumber('id');
                 });
 
                 Route::middleware('permission:questions.manage')->group(function () {

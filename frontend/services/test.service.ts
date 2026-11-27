@@ -6,8 +6,12 @@ import { http } from "./http";
 import { demoTests } from "./demo/api";
 
 export const testService = {
-  /** GET /tests/config – question count, duration, marking scheme. */
-  config: (): Promise<TestSummaryConfig> => (DEMO_MODE ? demoTests.config() : http.get("/tests/config")),
+  /** GET /tests/config – question count, duration, marking scheme (of a class or exam when given). */
+  config: (course?: { classId?: string; examId?: string }): Promise<TestSummaryConfig> => {
+    if (DEMO_MODE) return demoTests.config();
+    const q = course?.classId ? `?class_id=${encodeURIComponent(course.classId)}` : course?.examId ? `?exam_id=${encodeURIComponent(course.examId)}` : "";
+    return http.get(`/tests/config${q}`);
+  },
 
   /** POST /attempts – server generates the adaptive paper and fixes started_at / expires_at. */
   start: (sel: TestSelection): Promise<TestAttempt> =>
@@ -22,7 +26,7 @@ export const testService = {
           topic_id: sel.topicId,
           subtopic_id: sel.subtopicId,
           mode: sel.mode ?? "topic",
-          year: sel.year ? Number(sel.year) : undefined,
+          set: sel.set ? Number(sel.set) : undefined,
         }),
 
   /** GET /attempts/active – the student's in-progress attempt, if any. */
@@ -39,10 +43,12 @@ export const testService = {
           selected_option: p.selected,
           marked_for_review: p.markedForReview,
           time_spent: p.timeSpent,
+          answered_at: p.answeredAt,
         }, { timeout: 8000 }),
 
-  /** POST /attempts/{id}/submit */
-  submit: (id: string): Promise<TestResult> => (DEMO_MODE ? demoTests.submit(id) : http.post(`/attempts/${id}/submit`)),
+  /** POST /attempts/{id}/submit — reason "left_window": the student left the test screen. */
+  submit: (id: string, reason?: "left_window"): Promise<TestResult> =>
+    DEMO_MODE ? demoTests.submit(id) : http.post(`/attempts/${id}/submit`, reason ? { reason } : undefined, { keepalive: !!reason }),
 
   /** GET /attempts – the student's history. */
   list: (): Promise<AttemptListItem[]> => (DEMO_MODE ? demoTests.list() : http.get("/attempts")),

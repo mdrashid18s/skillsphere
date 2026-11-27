@@ -4,7 +4,7 @@ import { track } from "@/utils/tracker";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Gift, Lock, Mail, PencilLine, Phone, User } from "lucide-react";
+import { ChevronDown, Gift, Lock, Mail, PencilLine, Phone, User } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { Field, PasswordField } from "@/components/common/Input";
 import { PasswordStrength } from "./PasswordStrength";
@@ -124,12 +124,15 @@ export function SignupForm() {
             Change
           </button>
         </p>
-      ) : showReferral ? (
-        <Field label="Friend's invite code (optional)" icon={<Gift className="h-4 w-4" />} placeholder="e.g. AARAV7K2Q" value={referral} onChange={(e) => setReferral(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))} />
       ) : (
-        <button type="button" onClick={() => setShowReferral(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-600 hover:text-navy-900">
-          <Gift className="h-4 w-4 text-accent-600" /> Have a friend's invite code?
-        </button>
+        <div className="space-y-2">
+          {/* Click opens the code field; click again collapses it. */}
+          <button type="button" onClick={() => setShowReferral((v) => !v)} aria-expanded={showReferral} className="inline-flex items-center gap-1.5 text-sm font-medium text-navy-600 hover:text-navy-900">
+            <Gift className="h-4 w-4 text-accent-600" /> Have a friend's invite code?
+            <ChevronDown className={`h-4 w-4 transition-transform ${showReferral ? "rotate-180" : ""}`} />
+          </button>
+          {showReferral && <Field label="Friend's invite code (optional)" icon={<Gift className="h-4 w-4" />} placeholder="e.g. AARAV7K2Q" value={referral} onChange={(e) => setReferral(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))} />}
+        </div>
       )}
       <Button type="submit" size="lg" className="w-full" loading={loading}>
         {editing && previousEmail ? "Save & send new code" : "Create account"}

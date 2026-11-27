@@ -6,6 +6,8 @@ import { ToastProvider } from "@/contexts/ToastContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { PreferencesProvider } from "@/contexts/PreferencesContext";
 import { ConfirmProvider } from "@/contexts/ConfirmContext";
+import { AuthModalProvider } from "@/contexts/AuthModalContext";
+import { AuthModal } from "@/components/auth/AuthModal";
 import { AutoTranslate } from "@/components/common/AutoTranslate";
 import { ActivityTracker } from "@/components/common/ActivityTracker";
 
@@ -18,7 +20,12 @@ export function Providers({ children }: { children: ReactNode }) {
         <ActivityTracker />
         <ToastProvider>
           <ConfirmProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider>
+              <AuthModalProvider>
+                {children}
+                <AuthModal />
+              </AuthModalProvider>
+            </AuthProvider>
           </ConfirmProvider>
         </ToastProvider>
       </PreferencesProvider>

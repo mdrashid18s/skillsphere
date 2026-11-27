@@ -15,6 +15,7 @@ export interface DashboardSummary {
   isFirstTime: boolean;
   skillScore: number;
   skillScoreDelta: number;
+  growthPercentage?: number;
   testsCompleted: number;
   averageAccuracy: number;
   /** Weekly goal: tests completed this week vs target. */

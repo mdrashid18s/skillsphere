@@ -1,0 +1,65 @@
+{
+  "course": { "class": 2 },
+  "subjects": {
+    "Mathematics": [
+      ["What is 24 + 13?", ["37", "36", "47", "27"], 0, "Ones: 4 + 3 = 7; tens: 2 + 1 = 3, so 37.", "e"],
+      ["What is 50 − 20?", ["20", "30", "40", "70"], 1, "5 tens − 2 tens = 3 tens = 30.", "e"],
+      ["Which number has 4 tens and 6 ones?", ["64", "46", "40", "10"], 1, "4 tens and 6 ones make 46.", "m"],
+      ["3 groups of 2 make ___.", ["5", "6", "8", "32"], 1, "2 + 2 + 2 = 6, that is 3 × 2.", "m"],
+      ["How many days are there in a week?", ["5", "6", "7", "10"], 2, "A week has 7 days.", "e"],
+      ["A pencil costs ₹5. How much do 2 pencils cost?", ["₹7", "₹10", "₹3", "₹52"], 1, "5 + 5 = ₹10.", "m"],
+      ["Which number is between 58 and 60?", ["57", "59", "61", "50"], 1, "58, 59, 60: 59 is in between.", "e"],
+      ["Arrange in order from smallest: 72, 27, 70", ["27, 70, 72", "72, 70, 27", "70, 27, 72", "27, 72, 70"], 0, "27 is smallest, then 70, then 72.", "h"]
+    ],
+    "Social Studies & EVS (SST)": [
+      ["Which of these helps us to see?", ["Ears", "Eyes", "Nose", "Tongue"], 1, "We see with our eyes.", "e"],
+      ["Which animal lives in water?", ["Fish", "Horse", "Goat", "Hen"], 0, "Fish live in water.", "e"],
+      ["Which of these is a means of transport on water?", ["Bus", "Boat", "Train", "Bicycle"], 1, "Boats travel on water.", "e"],
+      ["A doctor helps us when we are ___.", ["hungry", "sick", "sleepy", "playing"], 1, "Doctors treat people who are sick.", "m"],
+      ["Which of these is NOT a festival?", ["Diwali", "Eid", "Christmas", "Monday"], 3, "Monday is a day of the week, not a festival.", "m"],
+      ["We get wool from ___.", ["sheep", "hen", "cow", "fish"], 0, "Wool comes from the hair of sheep.", "e"],
+      ["Which house is made of snow?", ["Hut", "Igloo", "Tent", "Bungalow"], 1, "An igloo is a house made of snow blocks.", "m"],
+      ["Plants make their food in their ___.", ["roots", "leaves", "flowers", "seeds"], 1, "Green leaves make food for the plant using sunlight.", "h"]
+    ],
+    "English": [
+      ["Choose 'a' or 'an': ___ elephant.", ["a", "an", "the", "no word"], 1, "Use 'an' before a vowel sound: an elephant.", "e"],
+      ["Which word is a doing word? 'Birds fly high.'", ["Birds", "fly", "high", "none"], 1, "'Fly' tells us what the birds do (verb).", "m"],
+      ["Plural of 'box' is ___.", ["boxs", "boxes", "boxies", "box"], 1, "Words ending in x add 'es': boxes.", "m"],
+      ["The opposite of 'hot' is ___.", ["warm", "cold", "sunny", "wet"], 1, "Hot and cold are opposites.", "e"],
+      ["Fill in: She ___ my sister.", ["am", "is", "are", "be"], 1, "Use 'is' with he, she and it.", "e"],
+      ["Which word describes the ball? 'The red ball rolled.'", ["red", "ball", "rolled", "the"], 0, "'Red' describes the ball (adjective).", "m"],
+      ["Choose the correct sentence.", ["i like mangoes.", "I like mangoes.", "I like mangoes", "i Like Mangoes."], 1, "A sentence starts with a capital letter and ends with a full stop.", "h"],
+      ["Which word means the same as 'happy'?", ["sad", "glad", "angry", "tired"], 1, "Glad means happy.", "m"]
+    ],
+    "Hindi": [
+      ["'पानी' का दूसरा नाम क्या है?", ["जल", "आग", "हवा", "धरती"], 0, "पानी को जल भी कहते हैं।", "e"],
+      ["'लड़का' का स्त्रीलिंग क्या है?", ["लड़के", "लड़की", "लड़कियाँ", "लड़कों"], 1, "लड़का → लड़की।", "m"],
+      ["'दिन' का उल्टा क्या है?", ["सुबह", "रात", "शाम", "दोपहर"], 1, "दिन का विलोम रात है।", "e"],
+      ["'किताब' का बहुवचन क्या है?", ["किताबें", "किताबा", "किताबों", "किताबी"], 0, "एक किताब, कई किताबें।", "m"],
+      ["सही वाक्य चुनिए।", ["मैं स्कूल जाता हूँ।", "मैं स्कूल जाता है।", "मैं स्कूल जाते हो।", "मैं स्कूल जाती हैं।"], 0, "'मैं' के साथ 'हूँ' आता है।", "m"],
+      ["सप्ताह में कितने दिन होते हैं?", ["पाँच", "छह", "सात", "आठ"], 2, "सप्ताह में सात दिन होते हैं।", "e"],
+      ["इनमें से रंग का नाम कौन सा है?", ["लाल", "मेज़", "घोड़ा", "दौड़"], 0, "लाल एक रंग है।", "e"],
+      ["'सूरज' किस समय निकलता है?", ["सुबह", "आधी रात", "रात", "कभी नहीं"], 0, "सूरज सुबह निकलता है।", "h"]
+    ],
+    "Sanskrit": [
+      ["'अश्वः' का अर्थ क्या है?", ["हाथी", "घोड़ा", "गाय", "कुत्ता"], 1, "अश्वः = घोड़ा।", "e"],
+      ["संस्कृत में 'दो' को क्या कहते हैं?", ["एकम्", "द्वे", "पञ्च", "दश"], 1, "द्वे = दो।", "e"],
+      ["'वृक्षः' का अर्थ क्या है?", ["पेड़", "पत्थर", "पानी", "पर्वत"], 0, "वृक्षः = पेड़।", "e"],
+      ["'पुस्तकम्' का अर्थ क्या है?", ["कलम", "किताब", "बस्ता", "मेज़"], 1, "पुस्तकम् = किताब।", "m"],
+      ["'चन्द्रः' का अर्थ क्या है?", ["सूरज", "चाँद", "तारा", "आकाश"], 1, "चन्द्रः = चाँद।", "m"],
+      ["'मयूरः' किस पक्षी को कहते हैं?", ["तोता", "मोर", "कौआ", "मैना"], 1, "मयूरः = मोर।", "m"],
+      ["'गृहम्' का अर्थ क्या है?", ["घर", "गाँव", "खेत", "नदी"], 0, "गृहम् = घर।", "e"],
+      ["संस्कृत में 'पाँच' को क्या कहते हैं?", ["चत्वारि", "पञ्च", "षट्", "सप्त"], 1, "पञ्च = पाँच।", "h"]
+    ],
+    "Urdu": [
+      ["'پانی' کس کام آتا ہے؟", ["پینے کے", "پڑھنے کے", "لکھنے کے", "سونے کے"], 0, "پانی پینے کے کام آتا ہے۔", "e"],
+      ["'لڑکا' کی مؤنث کیا ہے؟", ["لڑکے", "لڑکی", "لڑکوں", "لڑکیاں"], 1, "لڑکا ← لڑکی۔", "m"],
+      ["'دن' کا الٹ کیا ہے؟", ["صبح", "رات", "شام", "دوپہر"], 1, "دن کا الٹ رات ہے۔", "e"],
+      ["ہفتے میں کتنے دن ہوتے ہیں؟", ["پانچ", "چھ", "سات", "آٹھ"], 2, "ہفتے میں سات دن ہوتے ہیں۔", "e"],
+      ["'کتاب' کی جمع کیا ہے؟", ["کتابیں", "کتابا", "کتابی", "کتابو"], 0, "ایک کتاب، کئی کتابیں۔", "m"],
+      ["ان میں سے رنگ کون سا ہے؟", ["لال", "میز", "گھوڑا", "دوڑ"], 0, "لال ایک رنگ ہے۔", "e"],
+      ["مچھلی کہاں رہتی ہے؟", ["پانی میں", "درخت پر", "گھونسلے میں", "ریت میں"], 0, "مچھلی پانی میں رہتی ہے۔", "m"],
+      ["صحیح جملہ چنیے۔", ["میں اسکول جاتا ہوں۔", "میں اسکول جاتا ہے۔", "میں اسکول جاتے ہو۔", "میں اسکول جاتی ہیں۔"], 0, "'میں' کے ساتھ 'ہوں' آتا ہے۔", "h"]
+    ]
+  }
+}

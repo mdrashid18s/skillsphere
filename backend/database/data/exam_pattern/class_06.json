@@ -1,0 +1,75 @@
+{
+  "course": { "class": 6 },
+  "subjects": {
+    "Mathematics": [
+      ["What is the HCF of 12 and 18?", ["3", "6", "9", "36"], 1, "Common factors are 1, 2, 3, 6; the highest is 6.", "m"],
+      ["What is the LCM of 4 and 6?", ["10", "12", "24", "2"], 1, "Multiples of 4: 4, 8, 12…; of 6: 6, 12…; first common is 12.", "m"],
+      ["Which of these is a prime number?", ["9", "15", "17", "21"], 2, "17 has only two factors: 1 and 17.", "e"],
+      ["(−5) + 8 = ?", ["−13", "3", "−3", "13"], 1, "Moving 8 steps right from −5 on the number line gives 3.", "e"],
+      ["Simplify: 2x + 3x", ["5x", "6x", "5x²", "x"], 0, "Like terms add: (2 + 3)x = 5x.", "e"],
+      ["The ratio 15 : 25 in simplest form is ___.", ["3 : 5", "5 : 3", "15 : 5", "1 : 5"], 0, "Divide both by 5: 3 : 5.", "m"],
+      ["A rectangle has length 12 cm and breadth 7 cm. Its perimeter is ___.", ["19 cm", "38 cm", "84 cm", "42 cm"], 1, "Perimeter = 2(l + b) = 2(12 + 7) = 38 cm.", "m"],
+      ["How many lines of symmetry does a square have?", ["2", "4", "1", "0"], 1, "Two diagonals and two lines through mid-points of opposite sides: 4.", "h"]
+    ],
+    "Science": [
+      ["Which nutrient helps build and repair the body?", ["Carbohydrates", "Proteins", "Fats", "Water"], 1, "Proteins are body-building foods.", "e"],
+      ["Which method is used to separate husk from grains by wind?", ["Sieving", "Winnowing", "Filtration", "Evaporation"], 1, "In winnowing, wind blows away the lighter husk.", "m"],
+      ["Which of these is a good conductor of electricity?", ["Plastic", "Wood", "Copper", "Rubber"], 2, "Metals like copper conduct electricity.", "e"],
+      ["Light travels in a ___.", ["curved path", "straight line", "circle", "zig-zag"], 1, "Light travels in straight lines; that is why shadows form.", "e"],
+      ["Which part of the plant conducts water from roots to leaves?", ["Stem", "Flower", "Fruit", "Seed"], 0, "The stem carries water upward.", "m"],
+      ["A magnet attracts ___.", ["wood", "iron", "glass", "paper"], 1, "Magnets attract iron and some other metals.", "e"],
+      ["The change of water into vapour is called ___.", ["condensation", "evaporation", "freezing", "melting"], 1, "Water turns into vapour by evaporation.", "m"],
+      ["Which of these is an example of periodic motion?", ["A swinging pendulum", "A car on a straight road", "A falling stone", "A ball rolling once"], 0, "A pendulum repeats its motion at regular intervals.", "h"]
+    ],
+    "Social Science (SST)": [
+      ["Which river valley saw the Harappan civilisation?", ["Ganga", "Indus", "Godavari", "Narmada"], 1, "The Harappan (Indus Valley) civilisation grew along the Indus.", "m"],
+      ["The Earth takes about ___ to complete one rotation.", ["24 hours", "365 days", "30 days", "12 hours"], 0, "One rotation on its axis = one day ≈ 24 hours.", "e"],
+      ["Which is the nearest planet to the Sun?", ["Venus", "Mercury", "Mars", "Earth"], 1, "Mercury is closest to the Sun.", "e"],
+      ["The lowest level of local government in villages is the ___.", ["Gram Panchayat", "Parliament", "State Assembly", "Supreme Court"], 0, "The Gram Panchayat governs at the village level.", "m"],
+      ["Lines joining places of equal latitude are called ___.", ["meridians", "parallels", "contours", "isobars"], 1, "Lines of latitude are also called parallels.", "m"],
+      ["Who was the founder of the Maurya Empire?", ["Ashoka", "Chandragupta Maurya", "Bindusara", "Harsha"], 1, "Chandragupta Maurya founded the empire.", "m"],
+      ["Which continent is India a part of?", ["Africa", "Asia", "Europe", "Australia"], 1, "India lies in Asia.", "e"],
+      ["'Diversity' means ___.", ["sameness", "variety", "poverty", "unity only"], 1, "Diversity refers to variety among people and cultures.", "h"]
+    ],
+    "English": [
+      ["Identify the noun: 'Honesty is the best policy.'", ["Honesty", "is", "the", "best"], 0, "'Honesty' is an abstract noun.", "m"],
+      ["Choose the correct form: Neither of them ___ ready.", ["are", "is", "were", "be"], 1, "'Neither' is singular: is.", "h"],
+      ["Synonym of 'enormous' is ___.", ["tiny", "huge", "quick", "weak"], 1, "Enormous means very large.", "e"],
+      ["Fill in: I have lived here ___ 2019.", ["for", "since", "from", "by"], 1, "'Since' is used with a point in time.", "m"],
+      ["Which sentence is correct?", ["He don't like milk.", "He doesn't like milk.", "He not like milk.", "He doesn't likes milk."], 1, "He/she/it takes 'doesn't' + base verb.", "m"],
+      ["Choose the antonym of 'generous'.", ["kind", "selfish", "giving", "helpful"], 1, "Generous ↔ selfish.", "e"],
+      ["What is the plural of 'tooth'?", ["tooths", "teeth", "teeths", "toothes"], 1, "Irregular plural: teeth.", "e"],
+      ["Which word is a conjunction? 'I was tired but I finished the work.'", ["tired", "but", "finished", "work"], 1, "'But' joins two contrasting ideas.", "m"]
+    ],
+    "Hindi": [
+      ["'प्रत्येक' का संधि-विच्छेद क्या है?", ["प्रति + एक", "प्रत + एक", "प्र + एक", "प्रती + एक"], 0, "प्रति + एक = प्रत्येक (यण् संधि)।", "h"],
+      ["'राजा' का स्त्रीलिंग क्या है?", ["राजी", "रानी", "राजिन", "राजनी"], 1, "राजा → रानी।", "e"],
+      ["'नीलकंठ' में कौन सा समास है?", ["द्वंद्व", "बहुव्रीहि", "द्विगु", "अव्ययीभाव"], 1, "नीला है कंठ जिसका (शिव) — बहुव्रीहि।", "h"],
+      ["'स्वतंत्रता' का विलोम क्या है?", ["परतंत्रता", "आज़ादी", "मुक्ति", "स्वराज"], 0, "स्वतंत्रता ↔ परतंत्रता।", "m"],
+      ["'नौ दो ग्यारह होना' का अर्थ क्या है?", ["भाग जाना", "गिनती करना", "जुड़ जाना", "लड़ना"], 0, "इस मुहावरे का अर्थ है भाग जाना।", "m"],
+      ["'सूर्य' का पर्यायवाची क्या है?", ["रवि", "चंद्र", "तारा", "अंबर"], 0, "सूर्य = रवि, दिनकर, भानु।", "e"],
+      ["'मैं पढ़ रहा था।' यह किस काल का वाक्य है?", ["वर्तमान", "भूतकाल", "भविष्य", "कोई नहीं"], 1, "'था' बीते समय को बताता है।", "e"],
+      ["'जिसका आदि न हो' के लिए एक शब्द?", ["अनादि", "अनंत", "अमर", "आदिम"], 0, "जिसका आरंभ न हो उसे अनादि कहते हैं।", "m"]
+    ],
+    "Sanskrit": [
+      ["'रामः' शब्द किस विभक्ति में है?", ["प्रथमा", "द्वितीया", "तृतीया", "षष्ठी"], 0, "रामः = प्रथमा विभक्ति, एकवचन।", "m"],
+      ["'रामेण' किस विभक्ति का रूप है?", ["प्रथमा", "तृतीया", "चतुर्थी", "सप्तमी"], 1, "तृतीया एकवचन: रामेण (राम के द्वारा)।", "m"],
+      ["'गृहे' का अर्थ क्या है?", ["घर से", "घर में", "घर को", "घर का"], 1, "सप्तमी विभक्ति: घर में।", "m"],
+      ["'पठ्' धातु का लट् लकार प्रथम पुरुष एकवचन रूप क्या है?", ["पठामि", "पठति", "पठसि", "पठन्ति"], 1, "सः पठति।", "h"],
+      ["'अहं पठामि' का अर्थ क्या है?", ["मैं पढ़ता हूँ", "वह पढ़ता है", "तुम पढ़ते हो", "हम पढ़ते हैं"], 0, "अहम् = मैं, पठामि = पढ़ता हूँ।", "e"],
+      ["'सर्वदा' का अर्थ क्या है?", ["कभी नहीं", "हमेशा", "कभी-कभी", "अभी"], 1, "सर्वदा = सदा, हमेशा।", "e"],
+      ["'वृक्षात् पत्रं पतति' का अर्थ क्या है?", ["पेड़ से पत्ता गिरता है", "पेड़ पर पत्ता है", "पत्ता पेड़ बनता है", "पेड़ गिरता है"], 0, "वृक्षात् (पंचमी) = पेड़ से।", "m"],
+      ["संस्कृत में 'सौ' को क्या कहते हैं?", ["सहस्रम्", "शतम्", "दश", "लक्षम्"], 1, "शतम् = सौ।", "e"]
+    ],
+    "Urdu": [
+      ["'اسمِ معرفہ' کی مثال کون سی ہے؟", ["شہر", "دہلی", "لڑکا", "کتاب"], 1, "خاص نام 'دہلی' اسمِ معرفہ ہے۔", "m"],
+      ["'بادشاہ' کی مؤنث کیا ہے؟", ["بادشاہی", "ملکہ", "بیگم", "شہزادی"], 1, "بادشاہ ← ملکہ۔", "e"],
+      ["'آزادی' کا الٹ کیا ہے؟", ["غلامی", "خوشی", "حکومت", "دوستی"], 0, "آزادی ← غلامی۔", "e"],
+      ["'نو دو گیارہ ہونا' کا مطلب کیا ہے؟", ["بھاگ جانا", "گنتی کرنا", "جڑ جانا", "لڑنا"], 0, "اس محاورے کا مطلب ہے بھاگ جانا۔", "m"],
+      ["'سورج' کا ہم معنی لفظ کون سا ہے؟", ["آفتاب", "مہتاب", "ستارہ", "آسمان"], 0, "سورج = آفتاب، مہتاب = چاند۔", "m"],
+      ["'میں پڑھ رہا تھا۔' یہ کس زمانے کا جملہ ہے؟", ["حال", "ماضی", "مستقبل", "کوئی نہیں"], 1, "'تھا' گزرے ہوئے وقت کو بتاتا ہے۔", "e"],
+      ["'کتاب' کس جنس کا لفظ ہے؟", ["مذکر", "مؤنث", "دونوں", "کوئی نہیں"], 1, "کتاب مؤنث ہے: کتاب اچھی ہے۔", "m"],
+      ["'کتاب' کی جمع کیا ہے؟ (عربی طریقہ)", ["کتب", "کتابا", "کتابی", "کاتب"], 0, "عربی جمع: کتاب ← کتب۔", "h"]
+    ]
+  }
+}

@@ -8,7 +8,7 @@ import { Avatar } from "@/components/common/Avatar";
 import { DemoNotice } from "@/components/common/DemoNotice";
 import { cn } from "@/utils/cn";
 import { usePrefs } from "@/contexts/PreferencesContext";
-import { FontSizeControl, LanguageMenu, ProfileButton } from "./PreferenceControls";
+import { FontSizeControl, LanguageMenu } from "./PreferenceControls";
 import { LogoMark } from "./Logo";
 
 /*
@@ -137,7 +137,7 @@ function today(locale: string) {
 }
 
 /** Top bar: menu button (mobile), section › page, date, extras and the account menu. */
-export function TopBar({ section, page, onMenu, right, profileHref }: { section: string; page: string; onMenu: () => void; right?: ReactNode; profileHref?: string }) {
+export function TopBar({ section, page, onMenu, right }: { section: string; page: string; onMenu: () => void; right?: ReactNode }) {
   const { t, locale } = usePrefs();
   const [date, setDate] = useState("");
   useEffect(() => setDate(today(locale)), [locale]); // client only (avoids a server/client date mismatch)
@@ -164,7 +164,6 @@ export function TopBar({ section, page, onMenu, right, profileHref }: { section:
           )}
           <FontSizeControl />
           <LanguageMenu />
-          {profileHref && <ProfileButton href={profileHref} />}
           {right}
         </div>
       </div>
@@ -181,7 +180,19 @@ export interface MenuEntry {
 }
 
 /** Avatar button + dropdown with the account's actions. */
-export function AccountMenu({ name, email, role, entries }: { name: string; email?: string; role: string; entries: MenuEntry[] }) {
+export function AccountMenu({
+  name,
+  email,
+  role,
+  entries,
+  dark = false,
+}: {
+  name: string;
+  email?: string;
+  role: string;
+  entries: MenuEntry[];
+  dark?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -197,13 +208,23 @@ export function AccountMenu({ name, email, role, entries }: { name: string; emai
   const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition";
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2.5 rounded-xl border border-transparent p-1 pr-2 transition hover:border-navy-100 hover:bg-surface" aria-haspopup="menu" aria-expanded={open}>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex items-center gap-2.5 rounded-xl border p-1 pr-2.5 transition",
+          dark
+            ? "border-white/20 bg-white/5 text-white hover:border-white/30 hover:bg-white/10"
+            : "border-transparent hover:border-navy-100 hover:bg-surface text-navy-900"
+        )}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
         <Avatar name={name} size="sm" />
         <span className="hidden text-left leading-tight sm:block">
-          <span className="block max-w-[140px] truncate text-sm font-semibold text-navy-900">{name}</span>
-          <span className="block text-[11px] text-navy-500">{role}</span>
+          <span className={cn("block max-w-[140px] truncate text-sm font-semibold", dark ? "text-white" : "text-navy-900")}>{name}</span>
+          <span className={cn("block text-[11px] font-medium", dark ? "text-accent-300" : "text-navy-500")}>{role}</span>
         </span>
-        <ChevronDown className={cn("h-4 w-4 text-navy-400 transition", open && "rotate-180")} />
+        <ChevronDown className={cn("h-4 w-4 transition", dark ? "text-white/70" : "text-navy-400", open && "rotate-180")} />
       </button>
       <AnimatePresence>
         {open && (

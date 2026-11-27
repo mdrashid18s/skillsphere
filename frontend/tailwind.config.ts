@@ -31,6 +31,16 @@ const config: Config = {
           900: "#0d121c",
           950: "#080b12",
         },
+        // "Review later" in the test: light pink (`violet` below is remapped to navy).
+        review: {
+          50: "#FDF2F8",
+          100: "#FCE7F3",
+          200: "#FBCFE8",
+          300: "#F9A8D4",
+          400: "#F472B6",
+          600: "#DB2777",
+          700: "#9D174D",
+        },
         violet: {
           50: "#F4F6FA",
           100: "#E8ECF3",
@@ -69,8 +79,8 @@ const config: Config = {
         },
         surface: "#F7F8FA",
         success: { 50: "#ecfdf5", 500: "#10b981", 600: "#059669", 700: "#047857" },
-        warning: { 50: "#fffbeb", 500: "#f59e0b", 600: "#d97706", 700: "#b45309" },
-        danger: { 50: "#fef2f2", 500: "#ef4444", 600: "#dc2626", 700: "#b91c1c" },
+        warning: { 50: "#fffbeb", 300: "#fcd34d", 500: "#f59e0b", 600: "#d97706", 700: "#b45309" },
+        danger: { 50: "#fef2f2", 300: "#fca5a5", 500: "#ef4444", 600: "#dc2626", 700: "#b91c1c" },
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],

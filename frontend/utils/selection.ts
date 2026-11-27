@@ -7,7 +7,7 @@ export function selectionToQuery(sel: TestSelection): string {
   const p = new URLSearchParams({ category: sel.category });
   KEYS.forEach((k) => sel[k] && p.set(k, sel[k] as string));
   if (sel.mode && sel.mode !== "topic") p.set("mode", sel.mode);
-  if (sel.year) p.set("year", sel.year);
+  if (sel.set) p.set("set", sel.set);
   return p.toString();
 }
 
@@ -20,8 +20,8 @@ export function queryToSelection(params: URLSearchParams): TestSelection | null 
     if (v) sel[k] = v;
   });
   const mode = params.get("mode");
-  if (mode === "mock" || mode === "pyq" || mode === "topic") sel.mode = mode;
-  const year = params.get("year");
-  if (year && /^\d{4}$/.test(year)) sel.year = year;
+  if (mode === "mock" || mode === "pattern" || mode === "paper" || mode === "topic") sel.mode = mode;
+  const set = params.get("set");
+  if (set && /^\d{1,2}$/.test(set)) sel.set = set;
   return sel;
 }

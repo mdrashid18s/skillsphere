@@ -117,6 +117,8 @@ class AdminController extends Controller
                 'accuracy' => $r->accuracy,
                 'status' => $r->attempt->status,
                 'focusLosses' => (int) $r->attempt->focus_losses,
+                'lateAnswers' => (int) $r->attempt->late_answers,
+                'submitReason' => $r->attempt->submit_reason,
                 'submittedAt' => $r->attempt->submitted_at->toIso8601String(),
             ]));
     }

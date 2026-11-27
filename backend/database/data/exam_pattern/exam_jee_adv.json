@@ -1,0 +1,35 @@
+{
+  "course": { "exam": "jee-adv" },
+  "subjects": {
+    "Physics": [
+      ["A uniform rod of length L pivoted at one end is released from horizontal. Its angular speed when vertical is ___.", ["√(3g/L)", "√(g/L)", "√(2g/L)", "√(6g/L)"], 0, "mgL/2 = ½(ML²/3)ω² → ω = √(3g/L).", "h"],
+      ["A block slides down a smooth incline of angle 30°. Its acceleration is (g = 10 m/s²) ___.", ["5 m/s²", "10 m/s²", "8.66 m/s²", "2.5 m/s²"], 0, "a = g sin 30° = 5 m/s².", "e"],
+      ["The magnetic field at the centre of a circular loop of radius R carrying current I is ___.", ["μ₀I/2R", "μ₀I/2πR", "μ₀I/4R", "μ₀IR"], 0, "B = μ₀I/(2R).", "m"],
+      ["An LC circuit has L = 1 mH and C = 10 µF. Its angular frequency of oscillation is ___.", ["10³ rad/s", "10⁴ rad/s", "10⁵ rad/s", "10⁶ rad/s"], 1, "ω = 1/√(LC) = 1/√(10⁻³ × 10⁻⁵) = 1/√(10⁻⁸) = 10⁴ rad/s.", "h"],
+      ["The ratio of rms speeds of H₂ and O₂ at the same temperature is ___.", ["4 : 1", "1 : 4", "16 : 1", "2 : 1"], 0, "v ∝ 1/√M: √(32/2) = 4.", "m"],
+      ["A ray passes through a prism at minimum deviation. Then the angle of incidence equals the ___.", ["angle of prism", "angle of emergence", "critical angle", "deviation"], 1, "At minimum deviation, i = e.", "m"],
+      ["The binding energy per nucleon is maximum for nuclei near ___.", ["Hydrogen", "Iron-56", "Uranium-238", "Helium-3"], 1, "Fe-56 region has the highest binding energy per nucleon.", "e"],
+      ["Two identical springs of constant k are joined in series. The effective spring constant is ___.", ["2k", "k/2", "k", "4k"], 1, "1/k_eff = 1/k + 1/k → k/2.", "e"]
+    ],
+    "Chemistry": [
+      ["The number of geometrical isomers of [Pt(NH₃)₂Cl₂] (square planar) is ___.", ["1", "2", "3", "4"], 1, "cis and trans forms.", "m"],
+      ["The spin-only magnetic moment of Fe³⁺ (d⁵, high spin) is about ___.", ["1.73 BM", "3.87 BM", "4.90 BM", "5.92 BM"], 3, "√(5 × 7) = √35 ≈ 5.92 BM.", "h"],
+      ["Which reaction converts a primary amide into an amine with one fewer carbon?", ["Hofmann bromamide degradation", "Wurtz reaction", "Aldol condensation", "Cannizzaro reaction"], 0, "RCONH₂ + Br₂ + NaOH → RNH₂.", "m"],
+      ["For a reaction at equilibrium, ΔG° = −RT ln K. If K > 1, then ΔG° is ___.", ["positive", "negative", "zero", "undefined"], 1, "ln K > 0 makes ΔG° negative.", "e"],
+      ["The number of σ bonds in ethene (C₂H₄) is ___.", ["4", "5", "6", "3"], 1, "Four C–H and one C–C σ bond.", "m"],
+      ["Which is the strongest base in water?", ["NH₃", "CH₃NH₂", "(CH₃)₂NH", "C₆H₅NH₂"], 2, "Dimethylamine is the strongest in aqueous solution (inductive + solvation balance).", "h"],
+      ["The edge length of an fcc unit cell is a. The radius of the atom is ___.", ["a/2", "a/(2√2)", "√3a/4", "a/4"], 1, "In fcc, face diagonal √2a = 4r → r = a/(2√2).", "m"],
+      ["Which of these is an example of a nucleophilic substitution that proceeds with inversion of configuration?", ["SN1", "SN2", "E1", "Free-radical substitution"], 1, "SN2 has backside attack (Walden inversion).", "e"]
+    ],
+    "Mathematics": [
+      ["The number of real solutions of x² − |x| − 6 = 0 is ___.", ["1", "2", "3", "4"], 1, "|x| = 3 (|x| = −2 rejected), so x = ±3.", "m"],
+      ["lim (x→0) (1 − cos x)/x² = ?", ["0", "1/2", "1", "2"], 1, "1 − cos x ≈ x²/2.", "m"],
+      ["The area enclosed by y = x² and y = x is ___.", ["1/2", "1/3", "1/6", "1"], 2, "∫₀¹ (x − x²) dx = 1/2 − 1/3 = 1/6.", "h"],
+      ["If the roots of x² + px + q = 0 are α and β, then α² + β² = ?", ["p² − 2q", "p² + 2q", "q² − 2p", "p − q"], 0, "(α + β)² − 2αβ = p² − 2q.", "e"],
+      ["The number of terms in the expansion of (x + y)¹⁰ is ___.", ["10", "11", "20", "9"], 1, "n + 1 = 11 terms.", "e"],
+      ["The shortest distance between the lines r = i + t j and r = k + s i is ___.", ["0", "1", "√2", "1/2"], 1, "The lines lie in the planes z = 0 and z = 1 and are skew: distance 1.", "h"],
+      ["If f(x) = x³ − 3x, then f has a local maximum at x = ___.", ["1", "−1", "0", "3"], 1, "f′(x) = 3x² − 3 = 0 → x = ±1; f″(−1) = −6 < 0.", "m"],
+      ["The probability that a leap year has 53 Sundays is ___.", ["1/7", "2/7", "3/7", "1/2"], 1, "Two extra days; 2 of 7 pairs include a Sunday.", "m"]
+    ]
+  }
+}

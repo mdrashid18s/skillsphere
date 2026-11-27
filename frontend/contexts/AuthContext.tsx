@@ -36,8 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!tokenStore.get()) return apply(null);
     // Only a 401 means the session is over. A slow or unreachable API (timeout, restart, Wi-Fi drop)
-    // must not sign the student out: keep the token and try again.
-    for (let attempt = 0; ; attempt++) {
+    // must not sign the student out: keep the token and try again up to 3 attempts.
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
         apply(await authApi.me());
         return;
@@ -47,7 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           apply(null);
           return;
         }
-        await new Promise((r) => setTimeout(r, Math.min(10_000, 1500 * (attempt + 1))));
+        if (attempt === 2) {
+          // Keep whatever session or clear if failed completely
+          break;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(5_000, 1000 * (attempt + 1))));
       }
     }
   }, [apply]);

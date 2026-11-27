@@ -27,7 +27,16 @@ class SubscriptionController extends Controller
     /** GET /subscription */
     public function show(Request $request): JsonResponse
     {
-        return $this->ok($this->state($request));
+        $track = $request->query('track');
+        if (! in_array($track, ['class', 'entrance'], true)) {
+            $track = null;
+        }
+
+        return $this->ok([
+            ...$this->subscriptions->summary($request->user(), $track),
+            'onlinePayment' => $this->payments->enabled(),
+            'plans' => $this->subscriptions->plans(),
+        ]);
     }
 
     /** POST /subscription/requests { planId } — manual flow: the super admin approves after payment. */

@@ -94,8 +94,20 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
           ) : null,
         )}
         {area && data.length > 1 && <motion.path d={areaPath} fill={`url(#area-${ariaLabel.length})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.3 }} />}
-        <motion.path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: "easeOut" }} />
-        {data.length <= 16 && data.map((d, i) => <circle key={i} cx={x(i)} cy={y(d.value)} r={3} fill="#fff" stroke={color} strokeWidth={2} />)}
+        {data.length > 1 && (
+          <motion.path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: "easeOut" }} />
+        )}
+        {data.length === 1 ? (
+          <g>
+            <circle cx={x(0)} cy={y(data[0].value)} r={14} fill={color} fillOpacity={0.15} />
+            <circle cx={x(0)} cy={y(data[0].value)} r={6} fill={color} stroke="#fff" strokeWidth={2} />
+            <text x={x(0)} y={y(data[0].value) - 12} textAnchor="middle" fontSize="12" fontWeight="700" fill={color}>
+              {format(data[0].value)}
+            </text>
+          </g>
+        ) : (
+          data.length <= 16 && data.map((d, i) => <circle key={i} cx={x(i)} cy={y(d.value)} r={3.5} fill="#fff" stroke={color} strokeWidth={2} />)
+        )}
         {hover !== null && hp && (
           <g pointerEvents="none">
             <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + h} stroke={AXIS_TEXT} strokeOpacity={0.4} />

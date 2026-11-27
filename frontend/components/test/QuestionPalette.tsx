@@ -8,24 +8,24 @@ const STYLE = {
   not_visited: "bg-white text-navy-500 ring-1 ring-inset ring-navy-200 hover:ring-navy-300",
   unanswered: "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-500/30",
   answered: "bg-success-500 text-white",
-  // Theme gold with navy text (+ green dot when also answered).
-  marked: "bg-accent-400 text-navy-900",
-  answered_marked: "bg-accent-400 text-navy-900",
+  // "Review later": light pink with deep pink text (+ green dot when also answered).
+  marked: "bg-review-200 text-review-700 ring-1 ring-inset ring-review-300",
+  answered_marked: "bg-review-200 text-review-700 ring-1 ring-inset ring-review-300",
 } as const;
 
 const LABEL = {
   not_visited: "not visited",
   unanswered: "not answered",
   answered: "answered",
-  marked: "marked for review",
-  answered_marked: "answered and marked for review",
+  marked: "review later",
+  answered_marked: "answered, review later",
 } as const;
 
 export function PaletteLegend({ counts }: { counts: { answered: number; unanswered: number; marked: number; notVisited: number } }) {
   const items = [
     { cls: STYLE.answered, label: "Answered", n: counts.answered },
     { cls: STYLE.unanswered, label: "Not answered", n: counts.unanswered - counts.notVisited },
-    { cls: STYLE.marked, label: "Marked", n: counts.marked },
+    { cls: STYLE.marked, label: "Review later", n: counts.marked },
     { cls: STYLE.not_visited, label: "Not visited", n: counts.notVisited },
   ];
   return (
@@ -42,7 +42,8 @@ export function PaletteLegend({ counts }: { counts: { answered: number; unanswer
 
 export function QuestionPalette({ answers, current, onJump }: { answers: AnswerState[]; current: number; onJump: (i: number) => void }) {
   return (
-    <div className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5" role="list" aria-label="Question navigation">
+    // As many 44px+ buttons per row as fit, so a wider panel shows more per row.
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2" role="list" aria-label="Question navigation">
       {answers.map((a, i) => {
         const s = statusOf(a);
         return (

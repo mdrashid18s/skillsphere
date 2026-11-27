@@ -10,7 +10,7 @@ const CATS = [
   {
     intent: "class",
     icon: GraduationCap,
-    title: "Class-wise tests",
+    title: "Classes",
     body: "Practise according to your school class and curriculum — CBSE, ICSE and State boards.",
     tint: "from-white to-white",
     iconTint: "bg-navy-900",
@@ -18,8 +18,8 @@ const CATS = [
   {
     intent: "entrance",
     icon: Trophy,
-    title: "Entrance exam tests",
-    body: "Prepare for competitive examinations with exam-pattern questions and negative marking.",
+    title: "Entrance Exams",
+    body: "Prepare for competitive examinations with exam-pattern questions and detailed solutions.",
     tint: "from-white to-white",
     iconTint: "bg-navy-900",
   },

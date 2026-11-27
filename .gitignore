@@ -1,6 +1,7 @@
 # Dependencies and builds
 node_modules/
 vendor/
+!backend/resources/views/vendor/
 .next/
 
 # Secrets: every .env except the examples

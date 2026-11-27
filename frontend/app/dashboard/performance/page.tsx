@@ -36,7 +36,7 @@ export default function PerformancePage() {
         <ErrorState message={error.message} onRetry={() => { tests.reload(); dash.reload(); }} />
       ) : done.length === 0 ? (
         <Card>
-          <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="Your analytics will live here" description="Complete a test to see accuracy trends, score history and subject breakdowns." action={<ButtonLink href={href("/test/start")}>Start a test</ButtonLink>} />
+          <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="Your analytics will live here" description="Complete a test to see accuracy trends, score history and subject breakdowns." action={<ButtonLink href={href("/test/start")} variant="accent">Start a test</ButtonLink>} />
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">

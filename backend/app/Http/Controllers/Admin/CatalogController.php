@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CatalogItemRequest;
+use App\Http\Requests\Admin\CourseTestRulesRequest;
 use App\Http\Requests\Admin\TestRulesRequest;
+use App\Models\EntranceExam;
+use App\Models\SchoolClass;
 use App\Services\Catalog\CatalogManagementService;
 use App\Services\Testing\TestRules;
 use Illuminate\Http\JsonResponse;
@@ -39,15 +42,24 @@ class CatalogController extends Controller
         return $this->ok($this->catalog->delete($type, $id));
     }
 
-    /** GET /admin/test-rules */
+    /** GET /admin/test-rules — global rules, full mock test settings and every course's override. */
     public function testRules(TestRules $rules): JsonResponse
     {
-        return $this->ok($rules->toApi());
+        return $this->ok($rules->adminApi());
     }
 
     /** PUT /admin/test-rules */
     public function updateTestRules(TestRulesRequest $request, TestRules $rules): JsonResponse
     {
         return $this->ok($rules->update($request->validated(), $request->user()->id));
+    }
+
+    /** PUT /admin/test-rules/courses/{type}/{id} — type: class | exam. Empty values remove the override. */
+    public function updateCourseTestRules(CourseTestRulesRequest $request, TestRules $rules, string $type, int $id): JsonResponse
+    {
+        $exists = $type === 'class' ? SchoolClass::query()->whereKey($id)->exists() : EntranceExam::query()->whereKey($id)->exists();
+        abort_unless($exists, 404);
+
+        return $this->ok($rules->updateCourse($type, $id, $request->validated(), $request->user()->id));
     }
 }

@@ -29,7 +29,6 @@ class QuestionController extends Controller
             ->when($request->string('status')->toString(), fn ($q, $v) => $q->where('status', $v))
             ->when($request->integer('id'), fn ($q, $v) => $q->whereKey($v))
             ->when($request->string('source')->toString(), fn ($q, $v) => $q->where('source', $v))
-            ->when($request->integer('year'), fn ($q, $v) => $q->where('year', $v))
             ->when($request->integer('class_id'), fn ($q, $v) => $q->where('class_id', $v))
             ->when($request->integer('exam_id'), fn ($q, $v) => $q->where('entrance_exam_id', $v))
             ->when(trim($request->string('search')->toString()), fn ($q, $v) => $this->search($q, $v))

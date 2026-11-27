@@ -12,13 +12,20 @@ class Test extends Model
 
     public const MODE_MOCK = 'mock';
 
-    public const MODE_PYQ = 'pyq';
+    /** Exam-pattern paper: original questions written in the board / exam pattern (questions.source = mock). Not an official past paper. */
+    public const MODE_PATTERN = 'pattern';
 
-    public const MODES = [self::MODE_TOPIC, self::MODE_MOCK, self::MODE_PYQ];
+    /** Practice paper: a fixed, year-style full paper (Set 1–10) built from the question bank. Same paper for every student. */
+    public const MODE_PAPER = 'paper';
+
+    /** Practice papers offered per subject. */
+    public const PAPER_SETS = 10;
+
+    public const MODES = [self::MODE_TOPIC, self::MODE_MOCK, self::MODE_PATTERN, self::MODE_PAPER];
 
     protected $fillable = [
         'category_id', 'class_id', 'board_id', 'entrance_exam_id', 'subject_id', 'topic_id', 'subtopic_id',
-        'mode', 'pyq_year', 'title', 'total_questions', 'duration_minutes', 'marks_per_question', 'negative_marks',
+        'mode', 'paper_set', 'title', 'total_questions', 'duration_minutes', 'marks_per_question', 'negative_marks',
     ];
 
     public function category(): BelongsTo

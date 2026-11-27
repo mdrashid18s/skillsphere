@@ -4,8 +4,11 @@ namespace App\Services\Subscriptions;
 
 use App\Exceptions\ApiException;
 use App\Models\Coupon;
+use App\Models\EntranceExam;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
+use App\Models\Profile;
+use App\Models\SchoolClass;
 use App\Models\Subscription;
 use App\Models\Test;
 use App\Models\User;
@@ -27,7 +30,7 @@ class SubscriptionService
 
     public function freeTestLimit(): int
     {
-        return (int) PlatformSetting::get('free_tests', self::DEFAULT_FREE_TESTS);
+        return (int) PlatformSetting::get('free_tests', config('course_settings.free_test_limit', self::DEFAULT_FREE_TESTS));
     }
 
     /** The platform allowance plus the extra free tests this student earned by inviting friends. */
@@ -44,18 +47,22 @@ class SubscriptionService
     }
 
     /**
-     * FREE tests started per track (tests taken with a package don't count).
+     * FREE tests started (tests taken with a package don't count).
      *
-     * @return array{class: int, entrance: int}
+     * @return array{class: int, entrance: int, total: int}
      */
     public function testsStarted(User $user): array
     {
         $row = DB::table('test_attempts')->join('tests', 'tests.id', '=', 'test_attempts.test_id')
             ->where('test_attempts.user_id', $user->id)->whereNull('test_attempts.subscription_id')
-            ->selectRaw('SUM(CASE WHEN tests.class_id IS NOT NULL THEN 1 ELSE 0 END) AS class_tests, SUM(CASE WHEN tests.class_id IS NULL THEN 1 ELSE 0 END) AS entrance_tests')
+            ->selectRaw('SUM(CASE WHEN tests.class_id IS NOT NULL THEN 1 ELSE 0 END) AS class_tests, SUM(CASE WHEN tests.class_id IS NULL THEN 1 ELSE 0 END) AS entrance_tests, COUNT(*) AS total_tests')
             ->first();
 
-        return ['class' => (int) ($row->class_tests ?? 0), 'entrance' => (int) ($row->entrance_tests ?? 0)];
+        return [
+            'class' => (int) ($row->class_tests ?? 0),
+            'entrance' => (int) ($row->entrance_tests ?? 0),
+            'total' => (int) ($row->total_tests ?? 0),
+        ];
     }
 
     /** Approved, unexpired packages that still have tests left. @return Collection<int, Subscription> */
@@ -83,10 +90,7 @@ class SubscriptionService
 
     public function hasFreeTest(User $user, Test $test): bool
     {
-        $track = $test->class_id ? Plan::CLASS_WISE : Plan::ENTRANCE;
-        $freeTrack = $this->freeTrack($user);
-
-        return ($freeTrack === null || $freeTrack === $track) && $this->testsStarted($user)[$track] < $this->freeTestLimitFor($user);
+        return $this->testsStarted($user)['total'] < $this->freeTestLimitFor($user);
     }
 
     public function canStart(User $user, Test $test): bool
@@ -100,6 +104,13 @@ class SubscriptionService
      */
     public function authorizeStart(User $user, Test $test): ?Subscription
     {
+        // Practice papers (Set 1–10) are part of a package: free tests don't open them.
+        if ($test->mode === Test::MODE_PAPER) {
+            if ($package = $this->covering($user, $test)) {
+                return $package;
+            }
+            $this->requirePackage($test, 'Practice papers come with the %s package. Subscribe to unlock them.', 'papers_require_subscription');
+        }
         if ($this->hasFreeTest($user, $test)) {
             return null;
         }
@@ -107,20 +118,21 @@ class SubscriptionService
             return $package;
         }
 
+        $limit = $this->freeTestLimitFor($user);
+        $track = $test->class_id ? 'Class' : 'Entrance';
+        $this->requirePackage($test, "You have used all {$limit} free {$track} tests. Get the %s package to continue.", 'subscription_required');
+    }
+
+    /** Refuse with 402, naming the course's package (and its id, so the app can open it). */
+    private function requirePackage(Test $test, string $message, string $code): never
+    {
         $test->loadMissing('schoolClass', 'entranceExam');
         $scope = $test->schoolClass?->name ?? $test->entranceExam?->short_name ?? 'this exam';
-        $track = $test->class_id ? Plan::CLASS_WISE : Plan::ENTRANCE;
-        $freeTrack = $this->freeTrack($user);
-        $limit = $this->freeTestLimitFor($user);
         $plan = Plan::query()->where('is_active', true)
             ->when($test->class_id, fn ($q) => $q->where('class_id', $test->class_id), fn ($q) => $q->where('entrance_exam_id', $test->entrance_exam_id))
-            ->value('id');
+            ->orderBy('price')->value('id');
 
-        $message = $freeTrack !== null && $freeTrack !== $track
-            ? "Your {$limit} free tests are for {$freeTrack} tests. Get the {$scope} package to take {$track} tests."
-            : "No tests left. Get the {$scope} package for more tests.";
-
-        throw new ApiException(402, $message, 'subscription_required', ['planId' => [$plan ? (string) $plan : null]]);
+        throw new ApiException(402, sprintf($message, $scope), $code, ['planId' => [$plan ? (string) $plan : null]]);
     }
 
     public function assertCanStart(User $user, Test $test): void
@@ -133,18 +145,22 @@ class SubscriptionService
      *
      * @return array<string, mixed>
      */
-    public function summary(User $user): array
+    public function summary(User $user, ?string $track = null): array
     {
         $limit = $this->freeTestLimitFor($user);
-        $freeTrack = $this->freeTrack($user);
-        $used = $freeTrack ? $this->testsStarted($user)[$freeTrack] : 0;
+        $started = $this->testsStarted($user);
+        $totalUsed = min($limit, $started['total']);
+        $totalRemaining = max(0, $limit - $totalUsed);
 
         return [
             'freeTestLimit' => $limit,
-            // null until the first test; then "class" or "entrance" — the only track the free tests cover.
-            'freeTrack' => $freeTrack,
-            'freeUsed' => min($limit, $used),
-            'freeRemaining' => max(0, $limit - $used),
+            'freeTrack' => $this->freeTrack($user) ?? $track,
+            'freeUsed' => $totalUsed,
+            'freeRemaining' => $totalRemaining,
+            'classFreeUsed' => $totalUsed,
+            'classFreeRemaining' => $totalRemaining,
+            'entranceFreeUsed' => $totalUsed,
+            'entranceFreeRemaining' => $totalRemaining,
             'active' => $this->current($user)->map(fn (Subscription $s) => $s->toApi())->values()->all(),
             'pending' => Subscription::query()->where('user_id', $user->id)->where('status', Subscription::PENDING)->latest('id')->get()->map(fn (Subscription $s) => $s->toApi())->values()->all(),
         ];
@@ -153,7 +169,11 @@ class SubscriptionService
     /** @return array<int, array<string, mixed>> */
     public function plans(bool $onlyActive = true): array
     {
-        return Plan::query()->with('schoolClass', 'entranceExam')->when($onlyActive, fn ($q) => $q->where('is_active', true))
+        return Plan::query()->with('schoolClass', 'entranceExam')
+            ->when($onlyActive, fn ($q) => $q->where('is_active', true)->where(function ($sub) {
+                $sub->whereNull('entrance_exam_id')
+                    ->orWhereHas('entranceExam', fn ($eq) => $eq->where('is_active', true));
+            }))
             ->orderBy('sort_order')->orderBy('price')->get()->map(fn (Plan $p) => $p->toApi(forStudents: $onlyActive))->all();
     }
 
@@ -165,6 +185,11 @@ class SubscriptionService
     {
         if (! $plan->is_active) {
             throw new ApiException(422, 'This plan is not available right now.', 'plan_inactive');
+        }
+        // A course the student already has can't be requested again.
+        $owned = $this->current($user)->first(fn (Subscription $s) => $plan->class_id ? $s->class_id === $plan->class_id : $s->entrance_exam_id === $plan->entrance_exam_id);
+        if ($owned) {
+            throw new ApiException(409, "You already have {$owned->plan_name} for this course.", 'already_subscribed');
         }
         $quote = filled($couponCode) ? app(CouponService::class)->quote($couponCode, $plan, $user) : null;
 
@@ -276,6 +301,22 @@ class SubscriptionService
         return $this->activate($subscription, null, 'Paid online');
     }
 
+    /**
+     * The student's profile follows the course they bought, so the dashboard, test page and papers
+     * all use that course: a class package sets the class, an exam package sets the target exam.
+     */
+    public function syncProfileCourse(Subscription $subscription): void
+    {
+        $value = $subscription->class_id
+            ? ['current_class' => SchoolClass::query()->whereKey($subscription->class_id)->value('level')]
+            : ['target_exam' => EntranceExam::query()->whereKey($subscription->entrance_exam_id)->value('short_name')];
+        if (reset($value) === null) {
+            return;
+        }
+
+        Profile::query()->updateOrCreate(['user_id' => $subscription->user_id], $value);
+    }
+
     /** Packages start now; ends_at only when the package has a validity (duration_days). */
     private function activate(Subscription $subscription, ?User $admin, ?string $note): Subscription
     {
@@ -290,6 +331,7 @@ class SubscriptionService
         if ($subscription->coupon_id) {
             Coupon::query()->whereKey($subscription->coupon_id)->increment('used_count');
         }
+        $this->syncProfileCourse($subscription);
         $tests = $subscription->test_count ? "{$subscription->test_count} tests" : 'Unlimited tests';
         $subscription->user?->notify(new StudentMessage('package', "{$subscription->plan_name} package is active", "{$tests} are unlocked. Start a test whenever you are ready.", '/test/start'));
 

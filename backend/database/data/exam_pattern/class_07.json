@@ -1,0 +1,75 @@
+{
+  "course": { "class": 7 },
+  "subjects": {
+    "Mathematics": [
+      ["(−4) × (−6) = ?", ["−24", "24", "−10", "10"], 1, "The product of two negative numbers is positive: 24.", "e"],
+      ["Solve: x + 7 = 15", ["x = 22", "x = 8", "x = 7", "x = −8"], 1, "x = 15 − 7 = 8.", "e"],
+      ["What is 2/3 × 9/4?", ["3/2", "18/12", "11/7", "6/4"], 0, "(2 × 9)/(3 × 4) = 18/12 = 3/2.", "m"],
+      ["The sum of the angles of a triangle is ___.", ["90°", "180°", "270°", "360°"], 1, "Angle sum property: 180°.", "e"],
+      ["20% of 150 is ___.", ["20", "30", "15", "45"], 1, "20/100 × 150 = 30.", "m"],
+      ["The mean of 4, 8, 6, 10, 12 is ___.", ["6", "8", "10", "40"], 1, "Sum = 40; 40 ÷ 5 = 8.", "m"],
+      ["Simple interest on ₹2,000 at 5% per year for 3 years is ___.", ["₹100", "₹300", "₹600", "₹150"], 1, "SI = P × R × T / 100 = 2000 × 5 × 3 / 100 = ₹300.", "h"],
+      ["Two angles are supplementary. One is 65°. The other is ___.", ["25°", "115°", "125°", "295°"], 1, "Supplementary angles add up to 180°: 180 − 65 = 115°.", "m"]
+    ],
+    "Science": [
+      ["In which process do green plants make food using sunlight?", ["Respiration", "Photosynthesis", "Digestion", "Transpiration"], 1, "Photosynthesis uses sunlight, CO₂ and water.", "e"],
+      ["The pH of a neutral solution is ___.", ["0", "7", "14", "1"], 1, "Neutral solutions have pH 7.", "m"],
+      ["Which organ in humans absorbs most digested food?", ["Stomach", "Small intestine", "Large intestine", "Liver"], 1, "The small intestine absorbs nutrients.", "m"],
+      ["Rusting of iron is a ___ change.", ["physical", "chemical", "reversible", "no"], 1, "Rust is a new substance (iron oxide): chemical change.", "e"],
+      ["Heat flows from a ___ object to a ___ object.", ["cold, hot", "hot, cold", "heavy, light", "big, small"], 1, "Heat flows from higher to lower temperature.", "e"],
+      ["Speed = ?", ["Distance × Time", "Distance ÷ Time", "Time ÷ Distance", "Distance + Time"], 1, "Speed is distance covered per unit time.", "e"],
+      ["Which gas do we breathe out more of?", ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"], 2, "Exhaled air has more CO₂ than inhaled air.", "m"],
+      ["An image formed by a plane mirror is ___.", ["real and inverted", "virtual and laterally inverted", "real and larger", "virtual and smaller"], 1, "Plane mirrors form virtual, same-size, laterally inverted images.", "h"]
+    ],
+    "Social Science (SST)": [
+      ["Who built the Qutub Minar's first storey?", ["Qutbuddin Aibak", "Akbar", "Shah Jahan", "Iltutmish"], 0, "Qutbuddin Aibak began it; Iltutmish added storeys.", "h"],
+      ["The layer of air around the Earth is called the ___.", ["lithosphere", "hydrosphere", "atmosphere", "biosphere"], 2, "The atmosphere is the blanket of air.", "e"],
+      ["Which is the largest component of air?", ["Oxygen", "Nitrogen", "Carbon dioxide", "Argon"], 1, "Nitrogen makes up about 78% of air.", "m"],
+      ["The Mughal emperor who built the Taj Mahal was ___.", ["Akbar", "Shah Jahan", "Babur", "Aurangzeb"], 1, "Shah Jahan built it in memory of Mumtaz Mahal.", "e"],
+      ["Equality before law means ___.", ["only the rich are protected", "everyone is treated equally by law", "laws apply to the poor only", "the police make laws"], 1, "Every citizen, rich or poor, is equal before the law.", "m"],
+      ["Which type of rock is formed from molten magma?", ["Sedimentary", "Igneous", "Metamorphic", "Fossil"], 1, "Igneous rocks form when magma cools.", "m"],
+      ["The Bhakti saint who wrote dohas in simple Hindi was ___.", ["Kabir", "Akbar", "Ashoka", "Tansen"], 0, "Kabir's dohas are widely known.", "m"],
+      ["A market where goods are sold to shopkeepers in large quantity is a ___ market.", ["retail", "wholesale", "weekly", "online"], 1, "Wholesalers sell in bulk to retailers.", "e"]
+    ],
+    "English": [
+      ["Identify the type: 'Please close the door.'", ["Assertive", "Imperative", "Interrogative", "Exclamatory"], 1, "It gives a request/command: imperative.", "m"],
+      ["Choose the correct reported speech: He said, \"I am tired.\"", ["He said that he was tired.", "He said that I am tired.", "He said he is tired.", "He says that he was tired."], 0, "Pronoun and tense shift: he was tired.", "h"],
+      ["Synonym of 'rapid' is ___.", ["slow", "fast", "late", "calm"], 1, "Rapid means fast.", "e"],
+      ["Fill in: She has been reading ___ two hours.", ["since", "for", "from", "at"], 1, "'For' is used with a period of time.", "m"],
+      ["Which word is spelt correctly?", ["recieve", "receive", "receeve", "reseive"], 1, "'i before e except after c': receive.", "m"],
+      ["Choose the superlative: This is the ___ building in the city.", ["tall", "taller", "tallest", "most tall"], 2, "Comparing more than two: tallest.", "e"],
+      ["Find the error: 'Each of the boys have a book.'", ["Each", "of the boys", "have", "a book"], 2, "'Each' is singular, so it should be 'has'.", "h"],
+      ["The antonym of 'transparent' is ___.", ["clear", "opaque", "bright", "thin"], 1, "Transparent ↔ opaque.", "m"]
+    ],
+    "Hindi": [
+      ["'हिमालय' का संधि-विच्छेद क्या है?", ["हिम + आलय", "हिमा + लय", "हि + मालय", "हिम + लय"], 0, "हिम + आलय = हिमालय (दीर्घ संधि)।", "m"],
+      ["'चौराहा' में कौन सा समास है?", ["द्विगु", "द्वंद्व", "तत्पुरुष", "बहुव्रीहि"], 0, "चार राहों का समूह — संख्यावाचक पूर्वपद, द्विगु।", "h"],
+      ["'आग बबूला होना' का अर्थ क्या है?", ["बहुत गुस्सा होना", "आग लगाना", "खुश होना", "डर जाना"], 0, "इसका अर्थ अत्यधिक क्रोधित होना है।", "m"],
+      ["'कोमल' का विलोम क्या है?", ["कठोर", "मुलायम", "नरम", "सरल"], 0, "कोमल ↔ कठोर।", "e"],
+      ["'अग्नि' का पर्यायवाची क्या है?", ["अनल", "अनिल", "नीर", "वारि"], 0, "अग्नि = अनल, पावक। अनिल = हवा।", "m"],
+      ["'सीता ने गीत गाया।' इसमें कर्ता कौन है?", ["गीत", "सीता", "गाया", "ने"], 1, "काम करने वाली सीता है।", "e"],
+      ["'जो कम बोलता हो' के लिए एक शब्द?", ["वाचाल", "मितभाषी", "मौन", "बकवादी"], 1, "कम बोलने वाला मितभाषी कहलाता है।", "m"],
+      ["इनमें से अव्यय शब्द कौन सा है?", ["धीरे-धीरे", "लड़का", "सुंदर", "खाना"], 0, "धीरे-धीरे अविकारी (क्रियाविशेषण) है।", "h"]
+    ],
+    "Sanskrit": [
+      ["'बालकाय' किस विभक्ति का रूप है?", ["तृतीया", "चतुर्थी", "पंचमी", "षष्ठी"], 1, "चतुर्थी एकवचन: बालकाय (बालक के लिए)।", "m"],
+      ["'रामस्य' का अर्थ क्या है?", ["राम का", "राम को", "राम से", "राम में"], 0, "षष्ठी विभक्ति: राम का।", "e"],
+      ["'गम्' धातु का लृट् लकार (भविष्यत्) प्रथम पुरुष एकवचन रूप क्या है?", ["गच्छति", "गमिष्यति", "अगच्छत्", "गच्छतु"], 1, "भविष्यत् काल: गमिष्यति।", "h"],
+      ["'अगच्छत्' किस लकार का रूप है?", ["लट्", "लङ्", "लृट्", "लोट्"], 1, "लङ् लकार (भूतकाल): अगच्छत्।", "h"],
+      ["'छात्राः विद्यालयं गच्छन्ति' का अर्थ क्या है?", ["छात्र विद्यालय जाते हैं", "छात्र विद्यालय से आते हैं", "छात्र विद्यालय में हैं", "छात्र घर जाते हैं"], 0, "गच्छन्ति = जाते हैं (बहुवचन)।", "e"],
+      ["'उद्यानम्' का अर्थ क्या है?", ["बगीचा", "नदी", "पर्वत", "आकाश"], 0, "उद्यानम् = बगीचा।", "e"],
+      ["'शीघ्रम्' का अर्थ क्या है?", ["धीरे", "जल्दी", "देर से", "कभी नहीं"], 1, "शीघ्रम् = जल्दी।", "m"],
+      ["'परोपकाराय सतां विभूतयः' का भाव क्या है?", ["सज्जनों की संपत्ति परोपकार के लिए होती है", "धन जमा करना चाहिए", "सज्जन धनी होते हैं", "उपकार नहीं करना चाहिए"], 0, "सज्जनों का वैभव दूसरों की भलाई के लिए होता है।", "m"]
+    ],
+    "Urdu": [
+      ["'آگ بگولا ہونا' کا مطلب کیا ہے؟", ["بہت غصہ ہونا", "آگ لگانا", "خوش ہونا", "ڈر جانا"], 0, "اس محاورے کا مطلب سخت غصہ ہونا ہے۔", "m"],
+      ["'نرم' کا الٹ کیا ہے؟", ["سخت", "ملائم", "آسان", "ہلکا"], 0, "نرم ← سخت۔", "e"],
+      ["'آگ' کا ہم معنی لفظ کون سا ہے؟", ["آتش", "آب", "باد", "خاک"], 0, "آگ = آتش؛ آب = پانی، باد = ہوا۔", "m"],
+      ["'سیما نے گیت گایا۔' اس میں فاعل کون ہے؟", ["گیت", "سیما", "گایا", "نے"], 1, "کام کرنے والی سیما ہے، وہی فاعل ہے۔", "e"],
+      ["جو کم بولتا ہو اسے کیا کہتے ہیں؟", ["کم گو", "باتونی", "بلند آواز", "زبان دراز"], 0, "کم بولنے والے کو کم گو کہتے ہیں۔", "m"],
+      ["'غزل' کس صنفِ ادب سے تعلق رکھتی ہے؟", ["نثر", "نظم (شاعری)", "ڈراما", "خط"], 1, "غزل شاعری کی ایک صنف ہے۔", "m"],
+      ["'کتابیں' کس تعداد میں ہے؟", ["واحد", "جمع", "دونوں", "کوئی نہیں"], 1, "کتابیں = ایک سے زیادہ، یعنی جمع۔", "e"],
+      ["'مرزا غالب' کس زبان کے مشہور شاعر تھے؟", ["اردو اور فارسی", "انگریزی", "تامل", "بنگالی"], 0, "غالب نے اردو اور فارسی میں شاعری کی۔", "h"]
+    ]
+  }
+}

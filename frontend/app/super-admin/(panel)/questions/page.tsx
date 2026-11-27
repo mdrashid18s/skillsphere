@@ -177,7 +177,6 @@ export default function AdminQuestionsPage() {
                       {r.source && r.source !== "practice" && (
                         <span className="rounded bg-accent-50 px-1.5 font-semibold uppercase text-accent-700">
                           {r.source}
-                          {r.year ? ` ${r.year}` : ""}
                         </span>
                       )}
                       {r.imageUrl && (

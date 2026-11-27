@@ -101,7 +101,7 @@ export default function BookmarksPage() {
       <PageHeader
         eyebrow="Practice"
         title="Saved questions"
-        description="Questions you saved during a test or a review. Practise them again before your exam."
+        description="Questions you marked “Review later” in a test, or saved in the detailed analysis. Practise them again before your exam."
         action={<QuestionLangToggle available={items.some((b) => !!b.textHi)} />}
       />
 
@@ -117,7 +117,7 @@ export default function BookmarksPage() {
         <EmptyState
           icon={<BookmarkCheck className="h-5 w-5" />}
           title="No saved questions yet"
-          description="Tap Save on any question during a test or in the detailed analysis, and it will be kept here."
+          description="Mark a question for review during a test, or tap Save in the detailed analysis. It appears here once the test is submitted."
           action={<ButtonLink href="/test/start">Take a test</ButtonLink>}
         />
       ) : (

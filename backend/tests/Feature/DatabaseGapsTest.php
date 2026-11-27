@@ -124,7 +124,7 @@ class DatabaseGapsTest extends TestCase
         $this->postJson('/api/v1/notifications/read')->assertOk()->assertJsonPath('data.unread', 0);
     }
 
-    public function test_previous_year_questions_need_a_year(): void
+    public function test_questions_take_a_source_but_previous_year_questions_are_gone(): void
     {
         $sub = Subtopic::query()->with('topic.subject')->whereHas('topic.subject', fn ($q) => $q->whereNotNull('class_id'))->firstOrFail();
         $base = [
@@ -133,9 +133,9 @@ class DatabaseGapsTest extends TestCase
             'correctOption' => 'B', 'explanation' => '2 + 2 = 4', 'marks' => 4, 'status' => 'active',
         ];
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/questions', $base + ['source' => 'pyq'])->assertStatus(422)->assertJsonValidationErrors('year');
-        $this->postJson('/api/v1/admin/questions', $base + ['source' => 'pyq', 'year' => 2023])->assertCreated()
-            ->assertJsonPath('data.source', 'pyq')->assertJsonPath('data.year', 2023);
-        $this->getJson('/api/v1/admin/questions?source=pyq&year=2023')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/questions', $base + ['source' => 'pyq'])->assertStatus(422)->assertJsonValidationErrors('source');
+        $this->postJson('/api/v1/admin/questions', $base + ['source' => 'ncert'])->assertCreated()
+            ->assertJsonPath('data.source', 'ncert')->assertJsonMissingPath('data.year');
+        $this->getJson('/api/v1/admin/questions?source=ncert')->assertOk()->assertJsonPath('meta.total', 1);
     }
 }

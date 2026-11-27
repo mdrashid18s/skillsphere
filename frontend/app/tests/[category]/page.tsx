@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
-import { ArrowRight, BookOpen, FileQuestion, GraduationCap, Sparkles, Timer, Trophy } from "lucide-react";
+import { ArrowRight, BookOpen, FileQuestion, GraduationCap, Trophy } from "lucide-react";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 import { PageHero } from "@/components/landing/TestsPageParts";
@@ -15,13 +15,7 @@ import { useCatalogFacts } from "@/components/landing/useCatalogFacts";
 const STAGES = ["Primary", "Middle school", "Secondary", "Senior secondary"];
 const STAGE_RANGE: Record<string, string> = { Primary: "Class 1–5", "Middle school": "Class 6–8", Secondary: "Class 9–10", "Senior secondary": "Class 11–12" };
 
-function Stat({ icon: Icon, children }: { icon: typeof Timer; children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-sm text-white">
-      <Icon className="h-4 w-4 text-accent-300" /> {children}
-    </span>
-  );
-}
+
 
 function ClassCard({ c }: { c: PublicClass }) {
   return (
@@ -57,21 +51,15 @@ export default function TestsCategoryPage() {
       <Navbar />
       <main id="main">
         <PageHero
-          crumbs={[{ label: "Home", href: "/" }, { label: isClass ? "Class-wise tests" : "Entrance exam tests" }]}
+          crumbs={[{ label: "Home", href: "/" }, { label: isClass ? "Classes" : "Entrance Exams" }]}
           eyebrow={isClass ? facts.classRange : facts.examNames.join(" · ")}
-          title={isClass ? "Class-wise tests" : "Entrance exam tests"}
+          title={isClass ? "Classes" : "Entrance Exams"}
           description={
             isClass
               ? "Practise your school syllabus, class by class. Every class has its own subjects, topics and subtopics: CBSE, ICSE and State boards."
-              : "Full-pattern practice for competitive exams, with exam-style questions and negative marking. Each exam has its own syllabus."
+              : "Full-pattern practice for competitive exams, with exam-style questions and detailed solutions. Each exam has its own syllabus."
           }
-        >
-          <div className="mt-7 flex flex-wrap gap-2">
-            <Stat icon={Sparkles}>{free} free mock tests</Stat>
-            <Stat icon={FileQuestion}>{data?.rules.totalQuestions ?? 50} questions each</Stat>
-            <Stat icon={Timer}>{data?.rules.durationMinutes ?? 60} minutes</Stat>
-          </div>
-        </PageHero>
+        />
 
         <section className="py-14 sm:py-16">
           <div className="container">

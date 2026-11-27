@@ -47,9 +47,15 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
           <li className="flex gap-2.5">
             <PlusCircle className="mt-0.5 h-4 w-4 shrink-0 text-success-600" /> +{config.marksPerQuestion} for each correct answer
           </li>
-          <li className="flex gap-2.5">
-            <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-600" /> −{config.negativeMarks} for each incorrect answer; unattempted questions score 0
-          </li>
+          {config.negativeMarks > 0 ? (
+            <li className="flex gap-2.5">
+              <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-600" /> −{config.negativeMarks} for each incorrect answer; unattempted questions score 0
+            </li>
+          ) : (
+            <li className="flex gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-600" /> No negative marking; unattempted questions score 0
+            </li>
+          )}
           <li className="flex gap-2.5">
             <Save className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" /> Answers save automatically — you can refresh without losing progress
           </li>

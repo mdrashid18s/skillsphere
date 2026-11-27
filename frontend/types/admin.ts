@@ -26,9 +26,8 @@ export interface AdminQuestion {
   explanation: string;
   marks: number;
   status: "active" | "draft" | "retired";
-  /** practice | pyq (previous-year paper) | ncert | mock */
+  /** practice | ncert | mock (exam-pattern) */
   source?: QuestionSource;
-  year?: number | null;
   /** Hindi medium (optional). */
   textHi?: string | null;
   optionsHi?: Partial<Record<OptionKey, string | null>>;
@@ -197,6 +196,9 @@ export interface AdminResultRow {
   status: "submitted" | "auto_submitted";
   /** Times the student left the test window. */
   focusLosses?: number;
+  /** Answers synced after the deadline (chosen in time while offline). */
+  lateAnswers?: number;
+  submitReason?: "time_up" | "left_window" | null;
   submittedAt: string;
 }
 
@@ -238,4 +240,4 @@ export interface BulkImportRow {
   errors: string[];
 }
 
-export type QuestionSource = "practice" | "pyq" | "ncert" | "mock";
+export type QuestionSource = "practice" | "ncert" | "mock";

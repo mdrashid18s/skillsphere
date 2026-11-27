@@ -1,0 +1,75 @@
+{
+  "course": { "class": 9 },
+  "subjects": {
+    "Mathematics": [
+      ["Which of these is an irrational number?", ["√16", "2/3", "√2", "0.25"], 2, "√2 cannot be written as p/q; its decimal never ends or repeats.", "e"],
+      ["The degree of the polynomial 4x³ − 2x + 7 is ___.", ["1", "2", "3", "7"], 2, "The highest power of x is 3.", "e"],
+      ["If p(x) = x² − 3x + 2, then p(1) = ?", ["0", "1", "2", "6"], 0, "1 − 3 + 2 = 0, so 1 is a zero of p(x).", "m"],
+      ["In which quadrant does the point (−3, 4) lie?", ["I", "II", "III", "IV"], 1, "x negative and y positive: quadrant II.", "e"],
+      ["The linear equation 2x + 3y = 6 has ___ solutions.", ["no", "exactly one", "exactly two", "infinitely many"], 3, "A linear equation in two variables has infinitely many solutions.", "m"],
+      ["Using Heron's formula, the area of a triangle with sides 3, 4, 5 cm is ___.", ["6 cm²", "12 cm²", "7.5 cm²", "10 cm²"], 0, "s = 6; area = √(6·3·2·1) = √36 = 6 cm².", "m"],
+      ["The total surface area of a cube of edge 5 cm is ___.", ["125 cm²", "150 cm²", "100 cm²", "25 cm²"], 1, "TSA = 6a² = 6 × 25 = 150 cm².", "m"],
+      ["Angles in the same segment of a circle are ___.", ["equal", "supplementary", "complementary", "always 90°"], 0, "Angles subtended by the same arc in the same segment are equal.", "h"]
+    ],
+    "Science": [
+      ["The SI unit of force is ___.", ["joule", "newton", "watt", "pascal"], 1, "Force is measured in newtons (N).", "e"],
+      ["Acceleration due to gravity on Earth is about ___.", ["9.8 m/s²", "98 m/s²", "1.6 m/s²", "0.98 m/s²"], 0, "g ≈ 9.8 m/s² near the Earth's surface.", "e"],
+      ["Which cell organelle is called the 'powerhouse of the cell'?", ["Ribosome", "Mitochondria", "Golgi body", "Lysosome"], 1, "Mitochondria release energy (ATP).", "e"],
+      ["The number of electrons in the outermost shell of sodium (Z = 11) is ___.", ["1", "2", "8", "11"], 0, "Configuration 2, 8, 1: one valence electron.", "m"],
+      ["Which tissue helps in the movement of the body?", ["Epithelial", "Muscular", "Xylem", "Meristem"], 1, "Muscle tissue contracts to produce movement.", "m"],
+      ["Work done = ?", ["Force × displacement (along force)", "Mass × velocity", "Power × force", "Force ÷ time"], 0, "W = F × s when force and displacement are in the same direction.", "e"],
+      ["Which of these is a mixture?", ["Water", "Air", "Oxygen", "Sodium chloride"], 1, "Air is a mixture of gases in varying proportions.", "m"],
+      ["The molecular mass of H₂O is ___ (H = 1, O = 16).", ["17 u", "18 u", "16 u", "20 u"], 1, "2 × 1 + 16 = 18 u.", "h"]
+    ],
+    "Social Science (SST)": [
+      ["The French Revolution began in ___.", ["1689", "1789", "1848", "1917"], 1, "It began with the storming of the Bastille in 1789.", "e"],
+      ["The Russian Revolution of October 1917 was led by the ___.", ["Mensheviks", "Bolsheviks", "Liberals", "Tsar"], 1, "Lenin's Bolsheviks took power in October 1917.", "m"],
+      ["The southernmost point of mainland India is ___.", ["Indira Point", "Kanyakumari", "Rameswaram", "Chennai"], 1, "Kanyakumari; Indira Point is in the Andaman & Nicobar Islands.", "h"],
+      ["Which is the longest river of India?", ["Yamuna", "Ganga", "Godavari", "Brahmaputra"], 1, "The Ganga is the longest river flowing within India.", "e"],
+      ["India's monsoon rainfall is mainly brought by the ___ monsoon.", ["north-east", "south-west", "north-west", "south-east"], 1, "The south-west monsoon brings most rain (June–September).", "m"],
+      ["Universal adult franchise means ___.", ["only educated adults vote", "every adult citizen can vote", "only tax-payers vote", "only men vote"], 1, "All adult citizens have the right to vote.", "e"],
+      ["Which is a feature of a democracy?", ["Rulers chosen by people", "Rule of one family", "No elections", "Army rule"], 0, "In a democracy rulers are elected by the people.", "e"],
+      ["The Green Revolution in India mainly increased production of ___.", ["wheat and rice", "tea", "cotton", "jute"], 0, "High-yielding varieties boosted wheat and rice output.", "m"]
+    ],
+    "English Language & Literature": [
+      ["Choose the correct determiner: There isn't ___ milk left.", ["many", "much", "few", "a few"], 1, "'Much' is used with uncountable nouns in negatives.", "m"],
+      ["Choose the correct modal: You ___ wear a helmet; it is the law.", ["may", "must", "might", "could"], 1, "'Must' expresses obligation.", "e"],
+      ["Find the error: 'He has went to the market.'", ["He", "has", "went", "the market"], 2, "Present perfect needs the past participle: has gone.", "m"],
+      ["Choose the correct reported question: She asked, \"Where do you live?\"", ["She asked where I lived.", "She asked where do I live.", "She asked where did I live.", "She asked that where I lived."], 0, "Reported questions use statement order and back-shift: where I lived.", "h"],
+      ["What does 'to break the ice' mean?", ["To start a conversation in an awkward situation", "To break something cold", "To end a friendship", "To feel cold"], 0, "The idiom means easing initial awkwardness.", "m"],
+      ["Choose the word closest in meaning to 'diligent'.", ["lazy", "hard-working", "clever", "careless"], 1, "Diligent means hard-working.", "e"],
+      ["Choose the correct linker: He was ill; ___, he attended school.", ["therefore", "nevertheless", "because", "so that"], 1, "'Nevertheless' shows contrast.", "m"],
+      ["Which sentence uses the article correctly?", ["He is an honest man.", "He is a honest man.", "He is the honest man of.", "He is honest a man."], 0, "'Honest' begins with a vowel sound (silent h): an.", "e"]
+    ],
+    "Hindi": [
+      ["'विद्यार्थी' का संधि-विच्छेद क्या है?", ["विद्या + अर्थी", "विद्य + आर्थी", "विद्या + आर्थी", "विद + अर्थी"], 0, "विद्या + अर्थी = विद्यार्थी (दीर्घ संधि)।", "m"],
+      ["'यथाशक्ति' में कौन सा समास है?", ["अव्ययीभाव", "तत्पुरुष", "द्विगु", "कर्मधारय"], 0, "पहला पद अव्यय (यथा) प्रधान है — अव्ययीभाव।", "h"],
+      ["'प्रतिदिन' में उपसर्ग कौन सा है?", ["प्रति", "प्र", "दिन", "प्रत"], 0, "प्रति + दिन।", "e"],
+      ["'मिठास' में प्रत्यय कौन सा है?", ["आस", "स", "मिठ", "ठास"], 0, "मीठा + आस = मिठास।", "m"],
+      ["'श्याम ने पत्र लिखा।' यह वाक्य किस वाच्य में है?", ["कर्तृवाच्य", "कर्मवाच्य", "भाववाच्य", "कोई नहीं"], 0, "कर्ता प्रधान है, इसलिए कर्तृवाच्य।", "m"],
+      ["'जब मैं पहुँचा, तब वह जा चुका था।' यह कैसा वाक्य है?", ["सरल", "संयुक्त", "मिश्र", "आज्ञावाचक"], 2, "एक प्रधान और एक आश्रित उपवाक्य — मिश्र वाक्य।", "h"],
+      ["'करुण रस' का स्थायी भाव क्या है?", ["शोक", "हास", "क्रोध", "उत्साह"], 0, "करुण रस का स्थायी भाव शोक है।", "m"],
+      ["'नाक कटना' मुहावरे का अर्थ क्या है?", ["बदनामी होना", "चोट लगना", "गुस्सा आना", "सम्मान मिलना"], 0, "नाक कटना = अपमान/बदनामी होना।", "e"]
+    ],
+    "Sanskrit": [
+      ["'विद्यालयः' का संधि-विच्छेद क्या है?", ["विद्या + आलयः", "विद्य + आलयः", "विद्या + लयः", "विदि + आलयः"], 0, "दीर्घ संधि: आ + आ = आ।", "m"],
+      ["'राजपुरुषः' में कौन सा समास है?", ["तत्पुरुष", "द्वन्द्व", "बहुव्रीहि", "द्विगु"], 0, "राज्ञः पुरुषः — षष्ठी तत्पुरुष।", "h"],
+      ["'पठितुम्' में कौन सा प्रत्यय है?", ["तुमुन्", "क्त्वा", "ल्यप्", "क्त"], 0, "पठ् + तुमुन् = पठितुम् (पढ़ने के लिए)।", "m"],
+      ["'गत्वा' में कौन सा प्रत्यय है?", ["तुमुन्", "क्त्वा", "ल्यप्", "शतृ"], 1, "गम् + क्त्वा = गत्वा (जाकर)।", "m"],
+      ["'अस्मद्' शब्द का प्रथमा बहुवचन रूप क्या है?", ["अहम्", "आवाम्", "वयम्", "माम्"], 2, "अहम्, आवाम्, वयम्।", "e"],
+      ["'तेन सह' — 'सह' के योग में कौन सी विभक्ति होती है?", ["द्वितीया", "तृतीया", "चतुर्थी", "षष्ठी"], 1, "सह के योग में तृतीया विभक्ति।", "e"],
+      ["'उदयति सूर्यः' का अर्थ क्या है?", ["सूर्य उगता है", "सूर्य डूबता है", "सूर्य चमकता है", "सूर्य छिपता है"], 0, "उदयति = उगता है।", "e"],
+      ["'आचार्यः शिष्येभ्यः ज्ञानं ददाति' में 'शिष्येभ्यः' किस विभक्ति में है?", ["तृतीया", "चतुर्थी", "पंचमी", "षष्ठी"], 1, "देने के योग में (सम्प्रदान) चतुर्थी बहुवचन।", "h"]
+    ],
+    "Urdu": [
+      ["'غزل' کے پہلے شعر کو کیا کہتے ہیں؟", ["مطلع", "مقطع", "قافیہ", "ردیف"], 0, "غزل کا پہلا شعر مطلع کہلاتا ہے۔", "m"],
+      ["غزل کے آخری شعر کو، جس میں شاعر کا تخلص ہو، کیا کہتے ہیں؟", ["مطلع", "مقطع", "بیت", "مصرع"], 1, "تخلص والا آخری شعر مقطع کہلاتا ہے۔", "m"],
+      ["'نظم' اور 'نثر' میں فرق کیا ہے؟", ["نظم شاعری ہے، نثر عام عبارت", "دونوں ایک ہیں", "نثر شاعری ہے", "نظم صرف خط ہے"], 0, "نظم موزوں کلام (شاعری) ہے اور نثر عام تحریر۔", "e"],
+      ["'خوش' کا الٹ کیا ہے؟", ["ناخوش", "شاد", "مسرور", "خرم"], 0, "خوش ← ناخوش (یا غمگین)۔", "e"],
+      ["'کتاب' کی عربی جمع کیا ہے؟", ["کتب", "کتابیں", "کاتب", "مکتب"], 0, "عربی جمع: کتب۔", "m"],
+      ["'سر سید احمد خان' نے کون سا ادارہ قائم کیا؟", ["محمڈن اینگلو اورینٹل کالج، علی گڑھ", "جامعہ ملیہ", "دارالعلوم دیوبند", "ندوۃ العلماء"], 0, "1875 میں علی گڑھ میں ایم اے او کالج قائم ہوا۔", "h"],
+      ["'منشی پریم چند' کس صنف کے لیے مشہور ہیں؟", ["افسانہ اور ناول", "غزل", "قصیدہ", "مرثیہ"], 0, "پریم چند افسانوں اور ناولوں کے لیے مشہور ہیں۔", "m"],
+      ["'ہوا' کا ہم معنی لفظ کون سا ہے؟", ["باد", "آب", "آتش", "خاک"], 0, "ہوا = باد۔", "e"]
+    ]
+  }
+}

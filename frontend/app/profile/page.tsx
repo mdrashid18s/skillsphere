@@ -181,63 +181,108 @@ export default function ProfilePage() {
             </CardBody>
           </Card>
 
-          <Card>
-            <CardHeader title="Study goals" subtitle="We use these to suggest tests and to show the right notes." action={<Target className="h-5 w-5 text-navy-400" />} />
-            <CardBody className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="pf-class">
-                  <span className="inline-flex items-center gap-1.5">
-                    <GraduationCap className="h-4 w-4 text-navy-400" /> Class
-                  </span>
-                </Label>
-                <select id="pf-class" className={selectCls} value={form.currentClass} onChange={(e) => set({ currentClass: e.target.value, board: e.target.value ? form.board : "" })}>
-                  <option value="">I&apos;m not in school</option>
-                  {(facts.classLevels ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).map((c) => (
-                    <option key={c} value={c}>
-                      Class {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {form.currentClass ? (
-                <div>
-                  <Label htmlFor="pf-board">Board</Label>
-                  <select id="pf-board" className={selectCls} value={form.board} onChange={(e) => set({ board: e.target.value })}>
-                    <option value="">Select board</option>
-                    {BOARDS.map((b) => (
-                      <option key={b}>{b}</option>
-                    ))}
-                  </select>
+          <div id="courses" className="scroll-mt-24">
+            <Card className="ring-2 ring-accent-400/20 border-accent-300">
+              <CardHeader
+                title="My Enrolled Courses & Add Another Course"
+                subtitle="Only your selected courses appear on your dashboard and test screens. You can add or change courses anytime."
+                action={<GraduationCap className="h-5 w-5 text-accent-600" />}
+              />
+              <CardBody className="space-y-6">
+                {/* Active enrolled course summary */}
+                <div className="rounded-2xl bg-accent-50/60 border border-accent-200/80 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-accent-800">Currently Enrolled Courses</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {form.currentClass ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-navy-900 border border-navy-100 shadow-sm">
+                        <GraduationCap className="h-3.5 w-3.5 text-accent-600" />
+                        Class {form.currentClass} {form.board ? `(${form.board})` : ""}
+                      </span>
+                    ) : null}
+                    {form.targetExam ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-navy-900 border border-navy-100 shadow-sm">
+                        <Trophy className="h-3.5 w-3.5 text-accent-600" />
+                        {form.targetExam}
+                      </span>
+                    ) : null}
+                    {!form.currentClass && !form.targetExam && (
+                      <span className="text-xs text-navy-500 italic">No course selected yet. Choose a class or exam below.</span>
+                    )}
+                  </div>
                 </div>
-              ) : (
-                <div className="hidden sm:block" aria-hidden />
-              )}
-              <div className="sm:col-span-2">
-                <Label htmlFor="pf-exam">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Trophy className="h-4 w-4 text-navy-400" /> Target exam
-                  </span>
-                </Label>
-                <div id="pf-exam" role="radiogroup" className="flex flex-wrap gap-2">
-                  {["", ...(facts.exams?.map((e) => e.label) ?? ["NEET", "JEE Main", "JEE Advanced", "CUET", "BITSAT"])].map((x) => {
-                    const on = form.targetExam === x;
-                    return (
-                      <button
-                        key={x || "none"}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => set({ targetExam: x })}
-                        className={cn("rounded-xl px-3.5 py-2 text-sm font-semibold ring-1 ring-inset transition", on ? "bg-navy-900 text-white ring-navy-900" : "bg-white text-navy-700 ring-navy-200 hover:ring-navy-400")}
-                      >
-                        {x || "None"}
-                      </button>
-                    );
-                  })}
+
+                <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="pf-class">
+                      <span className="inline-flex items-center gap-1.5">
+                        <GraduationCap className="h-4 w-4 text-navy-400" /> School Class
+                      </span>
+                    </Label>
+                    <select
+                      id="pf-class"
+                      className={selectCls}
+                      value={form.currentClass}
+                      onChange={(e) => set({ currentClass: e.target.value, board: e.target.value ? form.board : "" })}
+                    >
+                      <option value="">I&apos;m not in school</option>
+                      {(facts.classLevels ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).map((c) => (
+                        <option key={c} value={c}>
+                          Class {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {form.currentClass ? (
+                    <div>
+                      <Label htmlFor="pf-board">School Board</Label>
+                      <select id="pf-board" className={selectCls} value={form.board} onChange={(e) => set({ board: e.target.value })}>
+                        <option value="">Select board</option>
+                        {BOARDS.map((b) => (
+                          <option key={b}>{b}</option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="hidden sm:block" aria-hidden />
+                  )}
+
+                  <div className="sm:col-span-2">
+                    <Label htmlFor="pf-exam">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Trophy className="h-4 w-4 text-navy-400" /> Add / Choose Competitive Entrance Exam
+                      </span>
+                    </Label>
+                    <p className="mb-2 text-xs text-navy-500">
+                      Preparing for a competitive entrance exam? Select one to add its test track alongside your class.
+                    </p>
+                    <div id="pf-exam" role="radiogroup" className="flex flex-wrap gap-2">
+                      {["", ...(facts.exams?.map((e) => e.label) ?? ["NEET", "JEE Main", "JEE Advanced", "BITSAT"])].map((x) => {
+                        const on = form.targetExam === x;
+                        return (
+                          <button
+                            key={x || "none"}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => set({ targetExam: x })}
+                            className={cn(
+                              "rounded-xl px-3.5 py-2 text-sm font-semibold ring-1 ring-inset transition",
+                              on
+                                ? "bg-navy-900 text-white ring-navy-900"
+                                : "bg-white text-navy-700 ring-navy-200 hover:ring-navy-400"
+                            )}
+                          >
+                            {x || "None (School only)"}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </CardBody>
-          </Card>
+              </CardBody>
+            </Card>
+          </div>
 
           {/* Save bar: only when something changed. */}
           <div className={cn("sticky bottom-4 z-20 transition-all duration-200", dirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>

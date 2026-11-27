@@ -1,0 +1,2444 @@
+{
+  "classes": [
+    {
+      "level": 1,
+      "name": "Class 1",
+      "slug": "class-1",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Numbers & Place Value",
+              "slug": "numbers-place-value",
+              "subtopics": [
+                "Counting & Number Names",
+                "Place Value & Face Value",
+                "Comparing & Ordering Numbers"
+              ]
+            },
+            {
+              "name": "Addition & Subtraction",
+              "slug": "addition-subtraction",
+              "subtopics": [
+                "Single & Double Digit Addition",
+                "Subtraction with Word Problems",
+                "Mental Math Strategies"
+              ]
+            },
+            {
+              "name": "Shapes & Patterns",
+              "slug": "shapes-patterns",
+              "subtopics": [
+                "2D & 3D Basic Shapes",
+                "Repeating Patterns & Symmetry",
+                "Spatial Orientation & Positions"
+              ]
+            },
+            {
+              "name": "Measurement & Time",
+              "slug": "measurement-time",
+              "subtopics": [
+                "Measuring Length & Weight",
+                "Days, Weeks & Reading Clocks",
+                "Money & Currency Calculations"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Environmental Studies (EVS)",
+          "slug": "evs",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "My Family & Myself",
+              "slug": "my-family-myself",
+              "subtopics": [
+                "Human Body Parts & Senses",
+                "Family Relationships & Types",
+                "Healthy Habits & Cleanliness"
+              ]
+            },
+            {
+              "name": "Plants & Animals Around Us",
+              "slug": "plants-animals",
+              "subtopics": [
+                "Parts of a Plant & Trees",
+                "Domestic & Wild Animals",
+                "Habitats & Animal Food Habits"
+              ]
+            },
+            {
+              "name": "Food, Water & Shelter",
+              "slug": "food-water-shelter",
+              "subtopics": [
+                "Sources of Food & Nutrients",
+                "Water Cycle & Conservation",
+                "Different Types of Houses"
+              ]
+            },
+            {
+              "name": "Weather, Sky & Seasons",
+              "slug": "weather-sky-seasons",
+              "subtopics": [
+                "Sun, Moon & Stars",
+                "Summer, Monsoon & Winter",
+                "Air & Its Properties"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar Fundamentals",
+              "slug": "grammar-fundamentals",
+              "subtopics": [
+                "Nouns (Common & Proper)",
+                "Pronouns & Articles (A, An, The)",
+                "Action Verbs & Helping Verbs"
+              ]
+            },
+            {
+              "name": "Describing Words & Connectors",
+              "slug": "describing-words",
+              "subtopics": [
+                "Adjectives & Opposites",
+                "Prepositions of Place",
+                "Simple Conjunctions (And, But, Or)"
+              ]
+            },
+            {
+              "name": "Vocabulary & Reading",
+              "slug": "vocabulary-reading",
+              "subtopics": [
+                "Sight Words & Rhyming Words",
+                "Singular & Plural Nouns",
+                "Short Story Reading Comprehension"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Varna & Shabda Rachna",
+              "slug": "varna-shabda",
+              "subtopics": [
+                "Swar, Vyanjan & Matrayen",
+                "Sanyukt Vyanjan",
+                "Shabda Nirman & Vartani"
+              ]
+            },
+            {
+              "name": "Vyakaran Parichay",
+              "slug": "vyakaran-parichay",
+              "subtopics": [
+                "Sangya & Uske Bhed",
+                "Sarvanam & Visheshan",
+                "Kriya & Ling-Vachan"
+              ]
+            },
+            {
+              "name": "Shabda Bhandar",
+              "slug": "shabda-bhandar",
+              "subtopics": [
+                "Paryayvachi Shabda",
+                "Vilom Shabda",
+                "Laghu Kahani & Vakya Prayog"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Class 2",
+      "slug": "class-2",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Numbers & Place Value",
+              "slug": "numbers-place-value",
+              "subtopics": [
+                "Counting & Number Names",
+                "Place Value & Face Value",
+                "Comparing & Ordering Numbers"
+              ]
+            },
+            {
+              "name": "Addition & Subtraction",
+              "slug": "addition-subtraction",
+              "subtopics": [
+                "Single & Double Digit Addition",
+                "Subtraction with Word Problems",
+                "Mental Math Strategies"
+              ]
+            },
+            {
+              "name": "Shapes & Patterns",
+              "slug": "shapes-patterns",
+              "subtopics": [
+                "2D & 3D Basic Shapes",
+                "Repeating Patterns & Symmetry",
+                "Spatial Orientation & Positions"
+              ]
+            },
+            {
+              "name": "Measurement & Time",
+              "slug": "measurement-time",
+              "subtopics": [
+                "Measuring Length & Weight",
+                "Days, Weeks & Reading Clocks",
+                "Money & Currency Calculations"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Environmental Studies (EVS)",
+          "slug": "evs",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "My Family & Myself",
+              "slug": "my-family-myself",
+              "subtopics": [
+                "Human Body Parts & Senses",
+                "Family Relationships & Types",
+                "Healthy Habits & Cleanliness"
+              ]
+            },
+            {
+              "name": "Plants & Animals Around Us",
+              "slug": "plants-animals",
+              "subtopics": [
+                "Parts of a Plant & Trees",
+                "Domestic & Wild Animals",
+                "Habitats & Animal Food Habits"
+              ]
+            },
+            {
+              "name": "Food, Water & Shelter",
+              "slug": "food-water-shelter",
+              "subtopics": [
+                "Sources of Food & Nutrients",
+                "Water Cycle & Conservation",
+                "Different Types of Houses"
+              ]
+            },
+            {
+              "name": "Weather, Sky & Seasons",
+              "slug": "weather-sky-seasons",
+              "subtopics": [
+                "Sun, Moon & Stars",
+                "Summer, Monsoon & Winter",
+                "Air & Its Properties"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar Fundamentals",
+              "slug": "grammar-fundamentals",
+              "subtopics": [
+                "Nouns (Common & Proper)",
+                "Pronouns & Articles (A, An, The)",
+                "Action Verbs & Helping Verbs"
+              ]
+            },
+            {
+              "name": "Describing Words & Connectors",
+              "slug": "describing-words",
+              "subtopics": [
+                "Adjectives & Opposites",
+                "Prepositions of Place",
+                "Simple Conjunctions (And, But, Or)"
+              ]
+            },
+            {
+              "name": "Vocabulary & Reading",
+              "slug": "vocabulary-reading",
+              "subtopics": [
+                "Sight Words & Rhyming Words",
+                "Singular & Plural Nouns",
+                "Short Story Reading Comprehension"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Varna & Shabda Rachna",
+              "slug": "varna-shabda",
+              "subtopics": [
+                "Swar, Vyanjan & Matrayen",
+                "Sanyukt Vyanjan",
+                "Shabda Nirman & Vartani"
+              ]
+            },
+            {
+              "name": "Vyakaran Parichay",
+              "slug": "vyakaran-parichay",
+              "subtopics": [
+                "Sangya & Uske Bhed",
+                "Sarvanam & Visheshan",
+                "Kriya & Ling-Vachan"
+              ]
+            },
+            {
+              "name": "Shabda Bhandar",
+              "slug": "shabda-bhandar",
+              "subtopics": [
+                "Paryayvachi Shabda",
+                "Vilom Shabda",
+                "Laghu Kahani & Vakya Prayog"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "name": "Class 3",
+      "slug": "class-3",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Numbers & Place Value",
+              "slug": "numbers-place-value",
+              "subtopics": [
+                "Counting & Number Names",
+                "Place Value & Face Value",
+                "Comparing & Ordering Numbers"
+              ]
+            },
+            {
+              "name": "Addition & Subtraction",
+              "slug": "addition-subtraction",
+              "subtopics": [
+                "Single & Double Digit Addition",
+                "Subtraction with Word Problems",
+                "Mental Math Strategies"
+              ]
+            },
+            {
+              "name": "Shapes & Patterns",
+              "slug": "shapes-patterns",
+              "subtopics": [
+                "2D & 3D Basic Shapes",
+                "Repeating Patterns & Symmetry",
+                "Spatial Orientation & Positions"
+              ]
+            },
+            {
+              "name": "Measurement & Time",
+              "slug": "measurement-time",
+              "subtopics": [
+                "Measuring Length & Weight",
+                "Days, Weeks & Reading Clocks",
+                "Money & Currency Calculations"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Environmental Studies (EVS)",
+          "slug": "evs",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "My Family & Myself",
+              "slug": "my-family-myself",
+              "subtopics": [
+                "Human Body Parts & Senses",
+                "Family Relationships & Types",
+                "Healthy Habits & Cleanliness"
+              ]
+            },
+            {
+              "name": "Plants & Animals Around Us",
+              "slug": "plants-animals",
+              "subtopics": [
+                "Parts of a Plant & Trees",
+                "Domestic & Wild Animals",
+                "Habitats & Animal Food Habits"
+              ]
+            },
+            {
+              "name": "Food, Water & Shelter",
+              "slug": "food-water-shelter",
+              "subtopics": [
+                "Sources of Food & Nutrients",
+                "Water Cycle & Conservation",
+                "Different Types of Houses"
+              ]
+            },
+            {
+              "name": "Weather, Sky & Seasons",
+              "slug": "weather-sky-seasons",
+              "subtopics": [
+                "Sun, Moon & Stars",
+                "Summer, Monsoon & Winter",
+                "Air & Its Properties"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar Fundamentals",
+              "slug": "grammar-fundamentals",
+              "subtopics": [
+                "Nouns (Common & Proper)",
+                "Pronouns & Articles (A, An, The)",
+                "Action Verbs & Helping Verbs"
+              ]
+            },
+            {
+              "name": "Describing Words & Connectors",
+              "slug": "describing-words",
+              "subtopics": [
+                "Adjectives & Opposites",
+                "Prepositions of Place",
+                "Simple Conjunctions (And, But, Or)"
+              ]
+            },
+            {
+              "name": "Vocabulary & Reading",
+              "slug": "vocabulary-reading",
+              "subtopics": [
+                "Sight Words & Rhyming Words",
+                "Singular & Plural Nouns",
+                "Short Story Reading Comprehension"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Varna & Shabda Rachna",
+              "slug": "varna-shabda",
+              "subtopics": [
+                "Swar, Vyanjan & Matrayen",
+                "Sanyukt Vyanjan",
+                "Shabda Nirman & Vartani"
+              ]
+            },
+            {
+              "name": "Vyakaran Parichay",
+              "slug": "vyakaran-parichay",
+              "subtopics": [
+                "Sangya & Uske Bhed",
+                "Sarvanam & Visheshan",
+                "Kriya & Ling-Vachan"
+              ]
+            },
+            {
+              "name": "Shabda Bhandar",
+              "slug": "shabda-bhandar",
+              "subtopics": [
+                "Paryayvachi Shabda",
+                "Vilom Shabda",
+                "Laghu Kahani & Vakya Prayog"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "name": "Class 4",
+      "slug": "class-4",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Numbers & Place Value",
+              "slug": "numbers-place-value",
+              "subtopics": [
+                "Counting & Number Names",
+                "Place Value & Face Value",
+                "Comparing & Ordering Numbers"
+              ]
+            },
+            {
+              "name": "Addition & Subtraction",
+              "slug": "addition-subtraction",
+              "subtopics": [
+                "Single & Double Digit Addition",
+                "Subtraction with Word Problems",
+                "Mental Math Strategies"
+              ]
+            },
+            {
+              "name": "Shapes & Patterns",
+              "slug": "shapes-patterns",
+              "subtopics": [
+                "2D & 3D Basic Shapes",
+                "Repeating Patterns & Symmetry",
+                "Spatial Orientation & Positions"
+              ]
+            },
+            {
+              "name": "Measurement & Time",
+              "slug": "measurement-time",
+              "subtopics": [
+                "Measuring Length & Weight",
+                "Days, Weeks & Reading Clocks",
+                "Money & Currency Calculations"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Environmental Studies (EVS)",
+          "slug": "evs",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "My Family & Myself",
+              "slug": "my-family-myself",
+              "subtopics": [
+                "Human Body Parts & Senses",
+                "Family Relationships & Types",
+                "Healthy Habits & Cleanliness"
+              ]
+            },
+            {
+              "name": "Plants & Animals Around Us",
+              "slug": "plants-animals",
+              "subtopics": [
+                "Parts of a Plant & Trees",
+                "Domestic & Wild Animals",
+                "Habitats & Animal Food Habits"
+              ]
+            },
+            {
+              "name": "Food, Water & Shelter",
+              "slug": "food-water-shelter",
+              "subtopics": [
+                "Sources of Food & Nutrients",
+                "Water Cycle & Conservation",
+                "Different Types of Houses"
+              ]
+            },
+            {
+              "name": "Weather, Sky & Seasons",
+              "slug": "weather-sky-seasons",
+              "subtopics": [
+                "Sun, Moon & Stars",
+                "Summer, Monsoon & Winter",
+                "Air & Its Properties"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar Fundamentals",
+              "slug": "grammar-fundamentals",
+              "subtopics": [
+                "Nouns (Common & Proper)",
+                "Pronouns & Articles (A, An, The)",
+                "Action Verbs & Helping Verbs"
+              ]
+            },
+            {
+              "name": "Describing Words & Connectors",
+              "slug": "describing-words",
+              "subtopics": [
+                "Adjectives & Opposites",
+                "Prepositions of Place",
+                "Simple Conjunctions (And, But, Or)"
+              ]
+            },
+            {
+              "name": "Vocabulary & Reading",
+              "slug": "vocabulary-reading",
+              "subtopics": [
+                "Sight Words & Rhyming Words",
+                "Singular & Plural Nouns",
+                "Short Story Reading Comprehension"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Varna & Shabda Rachna",
+              "slug": "varna-shabda",
+              "subtopics": [
+                "Swar, Vyanjan & Matrayen",
+                "Sanyukt Vyanjan",
+                "Shabda Nirman & Vartani"
+              ]
+            },
+            {
+              "name": "Vyakaran Parichay",
+              "slug": "vyakaran-parichay",
+              "subtopics": [
+                "Sangya & Uske Bhed",
+                "Sarvanam & Visheshan",
+                "Kriya & Ling-Vachan"
+              ]
+            },
+            {
+              "name": "Shabda Bhandar",
+              "slug": "shabda-bhandar",
+              "subtopics": [
+                "Paryayvachi Shabda",
+                "Vilom Shabda",
+                "Laghu Kahani & Vakya Prayog"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "name": "Class 5",
+      "slug": "class-5",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Numbers & Place Value",
+              "slug": "numbers-place-value",
+              "subtopics": [
+                "Counting & Number Names",
+                "Place Value & Face Value",
+                "Comparing & Ordering Numbers"
+              ]
+            },
+            {
+              "name": "Addition & Subtraction",
+              "slug": "addition-subtraction",
+              "subtopics": [
+                "Single & Double Digit Addition",
+                "Subtraction with Word Problems",
+                "Mental Math Strategies"
+              ]
+            },
+            {
+              "name": "Shapes & Patterns",
+              "slug": "shapes-patterns",
+              "subtopics": [
+                "2D & 3D Basic Shapes",
+                "Repeating Patterns & Symmetry",
+                "Spatial Orientation & Positions"
+              ]
+            },
+            {
+              "name": "Measurement & Time",
+              "slug": "measurement-time",
+              "subtopics": [
+                "Measuring Length & Weight",
+                "Days, Weeks & Reading Clocks",
+                "Money & Currency Calculations"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Environmental Studies (EVS)",
+          "slug": "evs",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "My Family & Myself",
+              "slug": "my-family-myself",
+              "subtopics": [
+                "Human Body Parts & Senses",
+                "Family Relationships & Types",
+                "Healthy Habits & Cleanliness"
+              ]
+            },
+            {
+              "name": "Plants & Animals Around Us",
+              "slug": "plants-animals",
+              "subtopics": [
+                "Parts of a Plant & Trees",
+                "Domestic & Wild Animals",
+                "Habitats & Animal Food Habits"
+              ]
+            },
+            {
+              "name": "Food, Water & Shelter",
+              "slug": "food-water-shelter",
+              "subtopics": [
+                "Sources of Food & Nutrients",
+                "Water Cycle & Conservation",
+                "Different Types of Houses"
+              ]
+            },
+            {
+              "name": "Weather, Sky & Seasons",
+              "slug": "weather-sky-seasons",
+              "subtopics": [
+                "Sun, Moon & Stars",
+                "Summer, Monsoon & Winter",
+                "Air & Its Properties"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar Fundamentals",
+              "slug": "grammar-fundamentals",
+              "subtopics": [
+                "Nouns (Common & Proper)",
+                "Pronouns & Articles (A, An, The)",
+                "Action Verbs & Helping Verbs"
+              ]
+            },
+            {
+              "name": "Describing Words & Connectors",
+              "slug": "describing-words",
+              "subtopics": [
+                "Adjectives & Opposites",
+                "Prepositions of Place",
+                "Simple Conjunctions (And, But, Or)"
+              ]
+            },
+            {
+              "name": "Vocabulary & Reading",
+              "slug": "vocabulary-reading",
+              "subtopics": [
+                "Sight Words & Rhyming Words",
+                "Singular & Plural Nouns",
+                "Short Story Reading Comprehension"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Varna & Shabda Rachna",
+              "slug": "varna-shabda",
+              "subtopics": [
+                "Swar, Vyanjan & Matrayen",
+                "Sanyukt Vyanjan",
+                "Shabda Nirman & Vartani"
+              ]
+            },
+            {
+              "name": "Vyakaran Parichay",
+              "slug": "vyakaran-parichay",
+              "subtopics": [
+                "Sangya & Uske Bhed",
+                "Sarvanam & Visheshan",
+                "Kriya & Ling-Vachan"
+              ]
+            },
+            {
+              "name": "Shabda Bhandar",
+              "slug": "shabda-bhandar",
+              "subtopics": [
+                "Paryayvachi Shabda",
+                "Vilom Shabda",
+                "Laghu Kahani & Vakya Prayog"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 6,
+      "name": "Class 6",
+      "slug": "class-6",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Number System & Arithmetic",
+              "slug": "number-system-arithmetic",
+              "subtopics": [
+                "Integers & Absolute Values",
+                "Fractions, Decimals & Rational Numbers",
+                "Exponents, Powers & Scientific Notation"
+              ]
+            },
+            {
+              "name": "Algebraic Methods",
+              "slug": "algebraic-methods",
+              "subtopics": [
+                "Linear Equations in One Variable",
+                "Algebraic Expressions & Identities",
+                "Factorisation of Polynomials"
+              ]
+            },
+            {
+              "name": "Geometry & Mensuration",
+              "slug": "geometry-mensuration",
+              "subtopics": [
+                "Lines, Angles & Transversals",
+                "Triangles & Quadrilateral Properties",
+                "Perimeter, Area & Surface Area of Prisms"
+              ]
+            },
+            {
+              "name": "Data Handling & Practical Math",
+              "slug": "data-handling-practical-math",
+              "subtopics": [
+                "Ratio, Proportion & Percentages",
+                "Simple Interest & Compound Interest",
+                "Bar Graphs, Pie Charts & Probability"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Science",
+          "slug": "science",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "Physical World & Measurements",
+              "slug": "physical-world-measurements",
+              "subtopics": [
+                "Motion, Speed & Distance-Time Graphs",
+                "Force, Pressure & Friction",
+                "Light: Reflection, Mirrors & Lenses",
+                "Sound & Vibration Mechanics"
+              ]
+            },
+            {
+              "name": "Matter & Chemical Changes",
+              "slug": "matter-chemical-changes",
+              "subtopics": [
+                "Acids, Bases & Universal Indicators",
+                "Physical & Chemical Changes",
+                "Metals, Non-Metals & Corrosion",
+                "Combustion, Fuels & Flame Zones"
+              ]
+            },
+            {
+              "name": "Living Organisms & Ecology",
+              "slug": "living-organisms-ecology",
+              "subtopics": [
+                "Cell Structure, Organelles & Tissues",
+                "Nutrition & Respiration in Organisms",
+                "Transportation & Excretion in Humans",
+                "Reproduction in Plants & Animals"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Social Science",
+          "slug": "social-science",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "History: India & The World",
+              "slug": "history-india-world",
+              "subtopics": [
+                "Medieval Empires & Regional Kingdoms",
+                "Colonial Rule & Company Governance",
+                "The Revolt of 1857 & National Awakening"
+              ]
+            },
+            {
+              "name": "Geography: Resources & Environment",
+              "slug": "geography-resources-environment",
+              "subtopics": [
+                "Land, Soil, Water & Natural Vegetation",
+                "Mineral & Energy Resources",
+                "Agriculture, Cropping Patterns & Industries"
+              ]
+            },
+            {
+              "name": "Civics: Social & Political Life",
+              "slug": "civics-social-political-life",
+              "subtopics": [
+                "The Indian Constitution & Preamble",
+                "Parliamentary Democracy & Law Making",
+                "Judiciary & Fundamental Rights Protection"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar & Syntax",
+              "slug": "grammar-syntax",
+              "subtopics": [
+                "Tenses (Simple, Continuous, Perfect)",
+                "Active & Passive Voice Transformation",
+                "Direct & Indirect Reported Speech",
+                "Subject-Verb Agreement Rules"
+              ]
+            },
+            {
+              "name": "Comprehension & Composition",
+              "slug": "comprehension-composition",
+              "subtopics": [
+                "Factual & Discursive Passages",
+                "Synonyms, Antonyms & Idioms",
+                "Formal Letter & Paragraph Writing"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Vyakaran & Bhasha Gyan",
+              "slug": "vyakaran-bhasha",
+              "subtopics": [
+                "Sandhi, Samas & Upsarg-Pratyaya",
+                "Kaal, Vachya & Pad-Parichay",
+                "Muhavare, Lokoktiyan & Alankar Parichay",
+                "Apathit Gadyansh & Kavyansh"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 7,
+      "name": "Class 7",
+      "slug": "class-7",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Number System & Arithmetic",
+              "slug": "number-system-arithmetic",
+              "subtopics": [
+                "Integers & Absolute Values",
+                "Fractions, Decimals & Rational Numbers",
+                "Exponents, Powers & Scientific Notation"
+              ]
+            },
+            {
+              "name": "Algebraic Methods",
+              "slug": "algebraic-methods",
+              "subtopics": [
+                "Linear Equations in One Variable",
+                "Algebraic Expressions & Identities",
+                "Factorisation of Polynomials"
+              ]
+            },
+            {
+              "name": "Geometry & Mensuration",
+              "slug": "geometry-mensuration",
+              "subtopics": [
+                "Lines, Angles & Transversals",
+                "Triangles & Quadrilateral Properties",
+                "Perimeter, Area & Surface Area of Prisms"
+              ]
+            },
+            {
+              "name": "Data Handling & Practical Math",
+              "slug": "data-handling-practical-math",
+              "subtopics": [
+                "Ratio, Proportion & Percentages",
+                "Simple Interest & Compound Interest",
+                "Bar Graphs, Pie Charts & Probability"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Science",
+          "slug": "science",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "Physical World & Measurements",
+              "slug": "physical-world-measurements",
+              "subtopics": [
+                "Motion, Speed & Distance-Time Graphs",
+                "Force, Pressure & Friction",
+                "Light: Reflection, Mirrors & Lenses",
+                "Sound & Vibration Mechanics"
+              ]
+            },
+            {
+              "name": "Matter & Chemical Changes",
+              "slug": "matter-chemical-changes",
+              "subtopics": [
+                "Acids, Bases & Universal Indicators",
+                "Physical & Chemical Changes",
+                "Metals, Non-Metals & Corrosion",
+                "Combustion, Fuels & Flame Zones"
+              ]
+            },
+            {
+              "name": "Living Organisms & Ecology",
+              "slug": "living-organisms-ecology",
+              "subtopics": [
+                "Cell Structure, Organelles & Tissues",
+                "Nutrition & Respiration in Organisms",
+                "Transportation & Excretion in Humans",
+                "Reproduction in Plants & Animals"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Social Science",
+          "slug": "social-science",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "History: India & The World",
+              "slug": "history-india-world",
+              "subtopics": [
+                "Medieval Empires & Regional Kingdoms",
+                "Colonial Rule & Company Governance",
+                "The Revolt of 1857 & National Awakening"
+              ]
+            },
+            {
+              "name": "Geography: Resources & Environment",
+              "slug": "geography-resources-environment",
+              "subtopics": [
+                "Land, Soil, Water & Natural Vegetation",
+                "Mineral & Energy Resources",
+                "Agriculture, Cropping Patterns & Industries"
+              ]
+            },
+            {
+              "name": "Civics: Social & Political Life",
+              "slug": "civics-social-political-life",
+              "subtopics": [
+                "The Indian Constitution & Preamble",
+                "Parliamentary Democracy & Law Making",
+                "Judiciary & Fundamental Rights Protection"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar & Syntax",
+              "slug": "grammar-syntax",
+              "subtopics": [
+                "Tenses (Simple, Continuous, Perfect)",
+                "Active & Passive Voice Transformation",
+                "Direct & Indirect Reported Speech",
+                "Subject-Verb Agreement Rules"
+              ]
+            },
+            {
+              "name": "Comprehension & Composition",
+              "slug": "comprehension-composition",
+              "subtopics": [
+                "Factual & Discursive Passages",
+                "Synonyms, Antonyms & Idioms",
+                "Formal Letter & Paragraph Writing"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Vyakaran & Bhasha Gyan",
+              "slug": "vyakaran-bhasha",
+              "subtopics": [
+                "Sandhi, Samas & Upsarg-Pratyaya",
+                "Kaal, Vachya & Pad-Parichay",
+                "Muhavare, Lokoktiyan & Alankar Parichay",
+                "Apathit Gadyansh & Kavyansh"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 8,
+      "name": "Class 8",
+      "slug": "class-8",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Number System & Arithmetic",
+              "slug": "number-system-arithmetic",
+              "subtopics": [
+                "Integers & Absolute Values",
+                "Fractions, Decimals & Rational Numbers",
+                "Exponents, Powers & Scientific Notation"
+              ]
+            },
+            {
+              "name": "Algebraic Methods",
+              "slug": "algebraic-methods",
+              "subtopics": [
+                "Linear Equations in One Variable",
+                "Algebraic Expressions & Identities",
+                "Factorisation of Polynomials"
+              ]
+            },
+            {
+              "name": "Geometry & Mensuration",
+              "slug": "geometry-mensuration",
+              "subtopics": [
+                "Lines, Angles & Transversals",
+                "Triangles & Quadrilateral Properties",
+                "Perimeter, Area & Surface Area of Prisms"
+              ]
+            },
+            {
+              "name": "Data Handling & Practical Math",
+              "slug": "data-handling-practical-math",
+              "subtopics": [
+                "Ratio, Proportion & Percentages",
+                "Simple Interest & Compound Interest",
+                "Bar Graphs, Pie Charts & Probability"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Science",
+          "slug": "science",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "Physical World & Measurements",
+              "slug": "physical-world-measurements",
+              "subtopics": [
+                "Motion, Speed & Distance-Time Graphs",
+                "Force, Pressure & Friction",
+                "Light: Reflection, Mirrors & Lenses",
+                "Sound & Vibration Mechanics"
+              ]
+            },
+            {
+              "name": "Matter & Chemical Changes",
+              "slug": "matter-chemical-changes",
+              "subtopics": [
+                "Acids, Bases & Universal Indicators",
+                "Physical & Chemical Changes",
+                "Metals, Non-Metals & Corrosion",
+                "Combustion, Fuels & Flame Zones"
+              ]
+            },
+            {
+              "name": "Living Organisms & Ecology",
+              "slug": "living-organisms-ecology",
+              "subtopics": [
+                "Cell Structure, Organelles & Tissues",
+                "Nutrition & Respiration in Organisms",
+                "Transportation & Excretion in Humans",
+                "Reproduction in Plants & Animals"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Social Science",
+          "slug": "social-science",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "History: India & The World",
+              "slug": "history-india-world",
+              "subtopics": [
+                "Medieval Empires & Regional Kingdoms",
+                "Colonial Rule & Company Governance",
+                "The Revolt of 1857 & National Awakening"
+              ]
+            },
+            {
+              "name": "Geography: Resources & Environment",
+              "slug": "geography-resources-environment",
+              "subtopics": [
+                "Land, Soil, Water & Natural Vegetation",
+                "Mineral & Energy Resources",
+                "Agriculture, Cropping Patterns & Industries"
+              ]
+            },
+            {
+              "name": "Civics: Social & Political Life",
+              "slug": "civics-social-political-life",
+              "subtopics": [
+                "The Indian Constitution & Preamble",
+                "Parliamentary Democracy & Law Making",
+                "Judiciary & Fundamental Rights Protection"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Grammar & Syntax",
+              "slug": "grammar-syntax",
+              "subtopics": [
+                "Tenses (Simple, Continuous, Perfect)",
+                "Active & Passive Voice Transformation",
+                "Direct & Indirect Reported Speech",
+                "Subject-Verb Agreement Rules"
+              ]
+            },
+            {
+              "name": "Comprehension & Composition",
+              "slug": "comprehension-composition",
+              "subtopics": [
+                "Factual & Discursive Passages",
+                "Synonyms, Antonyms & Idioms",
+                "Formal Letter & Paragraph Writing"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Hindi",
+          "slug": "hindi",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Vyakaran & Bhasha Gyan",
+              "slug": "vyakaran-bhasha",
+              "subtopics": [
+                "Sandhi, Samas & Upsarg-Pratyaya",
+                "Kaal, Vachya & Pad-Parichay",
+                "Muhavare, Lokoktiyan & Alankar Parichay",
+                "Apathit Gadyansh & Kavyansh"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 9,
+      "name": "Class 9",
+      "slug": "class-9",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Number Systems & Polynomials",
+              "slug": "real-numbers-polynomials",
+              "subtopics": [
+                "Irrational Numbers & Real Number Line",
+                "Remainder & Factor Theorems",
+                "Algebraic Identities Expansion"
+              ]
+            },
+            {
+              "name": "Linear Equations in Two Variables",
+              "slug": "equations-algebra",
+              "subtopics": [
+                "Linear Equations Graphing & Solutions",
+                "Equations of Lines Parallel to Axes"
+              ]
+            },
+            {
+              "name": "Coordinate Geometry & Triangles",
+              "slug": "trig-coord-geometry",
+              "subtopics": [
+                "Cartesian Plane & Coordinates",
+                "Congruence Criteria of Triangles (SAS, ASA, SSS, RHS)",
+                "Properties of Parallelograms & Quadrilaterals"
+              ]
+            },
+            {
+              "name": "Circles & Surface Areas",
+              "slug": "geometry-mensuration",
+              "subtopics": [
+                "Circle Theorems & Subtended Angles",
+                "Herons Formula for Triangle Area",
+                "Surface Areas & Volumes of Cones, Spheres & Cylinders"
+              ]
+            },
+            {
+              "name": "Statistics & Probability",
+              "slug": "statistics-probability",
+              "subtopics": [
+                "Mean, Median & Mode of Ungrouped Data",
+                "Empirical Probability Basics"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Science",
+          "slug": "science",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "Matter in Our Surroundings & Atomic Structure",
+              "slug": "chemistry-foundations",
+              "subtopics": [
+                "States of Matter, Evaporation & Latent Heat",
+                "Elements, Compounds, Mixtures & Colloids",
+                "Laws of Chemical Combination & Mole Concept",
+                "Thomson, Rutherford & Bohr Atomic Models"
+              ]
+            },
+            {
+              "name": "Cell Biology, Tissues & Living Diversity",
+              "slug": "biology-life-sciences",
+              "subtopics": [
+                "Cell Organelles: Mitochondria, ER, Golgi & Nucleus",
+                "Plant Tissues (Meristematic & Permanent)",
+                "Animal Tissues (Epithelial, Muscular, Nervous)",
+                "Improvement in Crop Yields & Organic Farming"
+              ]
+            },
+            {
+              "name": "Motion, Force, Gravitation & Work",
+              "slug": "physics-energy-fields",
+              "subtopics": [
+                "Equations of Motion under Constant Acceleration",
+                "Newtons Laws of Motion & Momentum Conservation",
+                "Universal Law of Gravitation & Free Fall",
+                "Work-Energy Theorem, Kinetic & Potential Energy",
+                "Sound Waves, Frequency, Amplitude & Ultrasound Echoes"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Social Science",
+          "slug": "social-science",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "History: Revolutions & Modern World",
+              "slug": "history-nationalism-modern",
+              "subtopics": [
+                "The French Revolution & Storming of Bastille",
+                "Socialism in Europe & Russian Revolution of 1917",
+                "Nazism & Rise of Adolf Hitler in Germany"
+              ]
+            },
+            {
+              "name": "Geography: Physical Features & Climate",
+              "slug": "geography-resources-climate",
+              "subtopics": [
+                "Indias Geographic Location & Frontiers",
+                "Physiographic Divisions: Himalayas, Northern Plains, Peninsular Plateau",
+                "Monsoon Mechanism & Factors Influencing Climate"
+              ]
+            },
+            {
+              "name": "Democratic Institutions & Economy",
+              "slug": "civics-economics",
+              "subtopics": [
+                "What is Democracy & Democratic Decision Making",
+                "Constitutional Assembly & Framing of Indian Constitution",
+                "Electoral Process & Election Commission of India",
+                "Poverty as a Challenge & Food Security System"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English Language & Literature",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Applied Grammar & Editing",
+              "slug": "applied-grammar",
+              "subtopics": [
+                "Determiners, Articles & Quantifiers",
+                "Tenses, Modals & Subject-Verb Concord",
+                "Reported Speech: Statements & Imperatives",
+                "Sentence Reordering & Error Correction"
+              ]
+            },
+            {
+              "name": "Reading Comprehension & Critical Analysis",
+              "slug": "reading-critical-analysis",
+              "subtopics": [
+                "Discursive Passages with Inference Questions",
+                "Case-based Factual Passages with Data Analysis",
+                "Literary Figures of Speech (Metaphor, Simile, Irony, Personification)"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 10,
+      "name": "Class 10",
+      "slug": "class-10",
+      "subjects": [
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Real Numbers & Polynomials",
+              "slug": "real-numbers-polynomials",
+              "subtopics": [
+                "Fundamental Theorem of Arithmetic",
+                "Zeroes of Quadratic & Cubic Polynomials",
+                "Relationship Between Zeroes & Coefficients"
+              ]
+            },
+            {
+              "name": "Linear & Quadratic Equations",
+              "slug": "equations-algebra",
+              "subtopics": [
+                "Pair of Linear Equations (Substitution & Elimination)",
+                "Quadratic Formula & Discriminant Analysis",
+                "Arithmetic Progressions (nth Term & Sum)"
+              ]
+            },
+            {
+              "name": "Trigonometry & Its Applications",
+              "slug": "trig-coord-geometry",
+              "subtopics": [
+                "Trigonometric Ratios & Specific Angles",
+                "Trigonometric Identities (sin²θ + cos²θ = 1)",
+                "Heights & Distances (Angle of Elevation/Depression)"
+              ]
+            },
+            {
+              "name": "Geometry & Mensuration",
+              "slug": "geometry-mensuration",
+              "subtopics": [
+                "Similarity Criteria & Basic Proportionality Theorem",
+                "Tangents to a Circle from an External Point",
+                "Surface Areas & Volumes of Combinations of Solids"
+              ]
+            },
+            {
+              "name": "Statistics & Probability",
+              "slug": "statistics-probability",
+              "subtopics": [
+                "Mean of Grouped Data (Assumed Mean & Step Deviation)",
+                "Mode & Median of Grouped Data",
+                "Theoretical Probability & Event Outcomes"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Science",
+          "slug": "science",
+          "icon": "microscope",
+          "topics": [
+            {
+              "name": "Chemical Reactions, Acids & Bases",
+              "slug": "chemistry-foundations",
+              "subtopics": [
+                "Balancing Chemical Equations & Types of Reactions",
+                "pH Scale, Neutralisation & Common Salts",
+                "Metals, Non-Metals & Reactivity Series",
+                "Carbon Compounds: Covalent Bonds, Homologous Series & Functional Groups"
+              ]
+            },
+            {
+              "name": "Life Processes, Heredity & Environment",
+              "slug": "biology-life-sciences",
+              "subtopics": [
+                "Nutrition, Respiration & Circulation in Humans",
+                "Excretory System & Nephron Functioning",
+                "Nervous System, Hormones & Reflex Arc",
+                "Mendels Laws of Monohybrid & Dihybrid Crosses",
+                "Food Chains, Trophic Levels & Ozone Depletion"
+              ]
+            },
+            {
+              "name": "Light, Electricity & Magnetism",
+              "slug": "physics-energy-fields",
+              "subtopics": [
+                "Mirror Formula, Magnification & Spherical Mirrors",
+                "Snells Law, Refractive Index & Lens Formula",
+                "Ohms Law, Resistance, Resistivity & Series/Parallel Circuits",
+                "Electric Power, Heating Effect & Magnetic Field of a Solenoid"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Social Science",
+          "slug": "social-science",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "History: Nationalism & Globalization",
+              "slug": "history-nationalism-modern",
+              "subtopics": [
+                "Rise of Nationalism in Europe & Liberalism",
+                "Nationalism in India: Non-Cooperation & Civil Disobedience",
+                "Print Culture & The Modern World"
+              ]
+            },
+            {
+              "name": "Geography: Resources & Agriculture",
+              "slug": "geography-resources-climate",
+              "subtopics": [
+                "Resource Planning & Soil Classification in India",
+                "Water Resources & Multipurpose River Valley Projects",
+                "Commercial Crops, Food Grains & Agricultural Seasons",
+                "Manufacturing Industries & Mineral Distribution"
+              ]
+            },
+            {
+              "name": "Democratic Politics & Economics",
+              "slug": "civics-economics",
+              "subtopics": [
+                "Power Sharing Mechanisms in Belgium & Sri Lanka",
+                "Federalism & Decentralisation in India",
+                "Political Parties, Functions & National Party Recognition",
+                "Economic Development, Per Capita Income & HDI",
+                "Sectors of Indian Economy (Primary, Secondary, Tertiary)",
+                "Money, Commercial Banking & Formal Credit"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English Language & Literature",
+          "slug": "english",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Applied Grammar & Editing",
+              "slug": "applied-grammar",
+              "subtopics": [
+                "Determiners, Articles & Quantifiers",
+                "Tenses, Modals & Subject-Verb Concord",
+                "Reported Speech: Statements & Imperatives",
+                "Sentence Reordering & Error Correction"
+              ]
+            },
+            {
+              "name": "Reading Comprehension & Critical Analysis",
+              "slug": "reading-critical-analysis",
+              "subtopics": [
+                "Discursive Passages with Inference Questions",
+                "Case-based Factual Passages with Data Analysis",
+                "Literary Figures of Speech (Metaphor, Simile, Irony, Personification)"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 11,
+      "name": "Class 11",
+      "slug": "class-11",
+      "subjects": [
+        {
+          "name": "Physics",
+          "slug": "physics",
+          "icon": "atom",
+          "topics": [
+            {
+              "name": "Mechanics & Kinematics",
+              "slug": "core-physics-1",
+              "subtopics": [
+                "Units, Significant Figures & Dimensional Analysis",
+                "Uniformly Accelerated Motion in 1D & 2D (Projectiles)",
+                "Newtons Laws, Friction & Circular Motion Dynamics",
+                "Work, Energy, Power & Potential Energy of a Spring"
+              ]
+            },
+            {
+              "name": "Rotational Motion, Gravitation & Fluids",
+              "slug": "core-physics-2",
+              "subtopics": [
+                "Center of Mass, Torque & Moment of Inertia",
+                "Keplers Laws, Gravitational Potential & Escape Velocity",
+                "Hookes Law, Modulus of Elasticity & Fluid Viscosity",
+                "Bernoullis Theorem, Surface Tension & Capillarity"
+              ]
+            },
+            {
+              "name": "Thermodynamics & Oscillations",
+              "slug": "core-physics-3",
+              "subtopics": [
+                "First Law of Thermodynamics & Specific Heats (Cp, Cv)",
+                "Carnot Engine Efficiency & Second Law of Thermodynamics",
+                "Simple Harmonic Motion (SHM) Equations & Time Period",
+                "Doppler Effect, Standing Waves in Strings & Organ Pipes"
+              ]
+            },
+            {
+              "name": "Kinetic Theory & Waves",
+              "slug": "core-physics-4",
+              "subtopics": [
+                "Ideal Gas Equation, Degrees of Freedom & Equipartition of Energy",
+                "Mean Free Path & Speed Distributions (RMS, Average, Most Probable)"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "slug": "chemistry",
+          "icon": "flask",
+          "topics": [
+            {
+              "name": "Atomic Structure & Chemical Bonding",
+              "slug": "physical-chemistry",
+              "subtopics": [
+                "Bohr Atomic Model, Quantum Numbers & Electronic Configuration",
+                "Aufbau Principle, Hunds Rule & Pauli Exclusion Principle",
+                "Lewis Structures, Formal Charge & VSEPR Geometry",
+                "Hybridisation (sp, sp², sp³, sp³d) & Molecular Orbital Theory"
+              ]
+            },
+            {
+              "name": "Thermodynamics & Equilibrium",
+              "slug": "inorganic-physical",
+              "subtopics": [
+                "First Law of Thermodynamics, Enthalpy & Hesss Law",
+                "Entropy, Gibbs Free Energy & Criteria for Spontaneity",
+                "Le Chateliers Principle & Equilibrium Constant (Kp, Kc)",
+                "pH of Buffer Solutions, Solubility Product (Ksp) & Common Ion Effect"
+              ]
+            },
+            {
+              "name": "Organic Principles & Hydrocarbons",
+              "slug": "organic-chemistry",
+              "subtopics": [
+                "IUPAC Nomenclature, Resonance & Inductive/Electromeric Effects",
+                "Hyperconjugation & Stability of Carbocations/Carbanions",
+                "Alkanes, Alkenes & Alkynes: Markovnikovs Rule & Ozonolysis",
+                "Aromatic Hydrocarbons: Electrophilic Aromatic Substitution (Friedel-Crafts)"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Sets, Relations & Functions",
+              "slug": "calculus-relations",
+              "subtopics": [
+                "Sets, Subsets, Power Set & Cartesian Product",
+                "Types of Relations (Reflexive, Symmetric, Transitive, Equivalence)",
+                "Domain, Range & Graphs of Real Functions",
+                "Trigonometric Equations, General Solutions & Angle Addition Formulas"
+              ]
+            },
+            {
+              "name": "Algebra & Coordinate Geometry",
+              "slug": "linear-algebra-geometry",
+              "subtopics": [
+                "Complex Numbers, Argand Plane & Polar Representation",
+                "Permutations, Combinations & Fundamental Principle of Counting",
+                "Binomial Theorem for Positive Integral Index",
+                "Straight Lines, Slope, Angle between Lines & Distance from a Point",
+                "Conic Sections: Circles, Parabolas, Ellipses & Hyperbolas"
+              ]
+            },
+            {
+              "name": "Limits, Statistics & Probability",
+              "slug": "applied-probability",
+              "subtopics": [
+                "Limits of Algebraic & Trigonometric Functions",
+                "First Principle of Differentiation",
+                "Mean Deviation, Variance & Standard Deviation of Grouped Data",
+                "Axiomatic Probability, Addition Rule & Independent Events"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Biology",
+          "slug": "biology",
+          "icon": "dna",
+          "topics": [
+            {
+              "name": "Cell Structure & Plant Physiology",
+              "slug": "genetics-cell-bio",
+              "subtopics": [
+                "Prokaryotic vs Eukaryotic Cell Architecture",
+                "Cell Cycle Phases: Interphase, Mitosis & Meiosis Stages",
+                "Photosynthesis: Light Reaction, Calvin Cycle (C3) & Hatch-Slack Pathway (C4)",
+                "Cellular Respiration: Glycolysis, Krebs Cycle & Electron Transport Chain"
+              ]
+            },
+            {
+              "name": "Human Physiology & Organ Systems",
+              "slug": "reproduction-physiology",
+              "subtopics": [
+                "Digestion, Absorption of Macronutrients & Digestive Enzymes",
+                "Breathing Mechanism, Respiratory Volumes (TV, VC) & Gas Transport",
+                "Cardiac Cycle, ECG Interpretation & Double Circulation",
+                "Nephron Structure, Urine Formation & Counter-Current Mechanism",
+                "Sliding Filament Theory of Muscle Contraction & Neural Synapse Transmission"
+              ]
+            },
+            {
+              "name": "Diversity & Plant Anatomy",
+              "slug": "ecology-diversity",
+              "subtopics": [
+                "Five Kingdom Classification (Monera, Protista, Fungi, Plantae, Animalia)",
+                "Algae, Bryophytes, Pteridophytes, Gymnosperms & Angiosperms",
+                "Non-Chordates & Chordates Phylum Characteristics"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English Core",
+          "slug": "english-core",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Advanced Reading & Composition",
+              "slug": "advanced-reading-composition",
+              "subtopics": [
+                "Unseen Discursive Passages with Critical Reasoning",
+                "Case-Based Factual Passages with Comparative Synthesis",
+                "Formal Letter to Editor, Job Application with Resume",
+                "Article Writing, Report Writing & Analytical Speech"
+              ]
+            },
+            {
+              "name": "Literary Appreciation & Critical Insight",
+              "slug": "literary-appreciation",
+              "subtopics": [
+                "Poetic Devices: Tone, Alliteration, Imagery & Symbolism",
+                "Theme Analysis, Character Sketches & Subtext Comprehension",
+                "Irony, Satire & Authorial Perspective in Literature"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 12,
+      "name": "Class 12",
+      "slug": "class-12",
+      "subjects": [
+        {
+          "name": "Physics",
+          "slug": "physics",
+          "icon": "atom",
+          "topics": [
+            {
+              "name": "Electrostatics & Current Electricity",
+              "slug": "core-physics-1",
+              "subtopics": [
+                "Coulombs Law, Electric Field & Gauss Theorem",
+                "Electrostatic Potential & Capacitors in Series/Parallel",
+                "Drift Velocity, Ohms Law & Kirchhoffs Laws",
+                "Potentiometer & Wheatstone Bridge Principles"
+              ]
+            },
+            {
+              "name": "Magnetism & Electromagnetic Induction",
+              "slug": "core-physics-2",
+              "subtopics": [
+                "Biot-Savart Law, Amperes Law & Cyclotron",
+                "Magnetic Dipole Moment & Earths Magnetism",
+                "Faradays Laws, Lenzs Law & Self/Mutual Inductance",
+                "AC Circuit Analysis: RLC Series, Resonance & Power Factor"
+              ]
+            },
+            {
+              "name": "Optics & Wave Physics",
+              "slug": "core-physics-3",
+              "subtopics": [
+                "Total Internal Reflection, Lens Makers Formula & Prism Dispersion",
+                "Huygens Principle, Interference & Youngs Double Slit Experiment",
+                "Diffraction at a Single Slit & Polarisation by Brewster Angle"
+              ]
+            },
+            {
+              "name": "Modern Physics & Semiconductors",
+              "slug": "core-physics-4",
+              "subtopics": [
+                "Photoelectric Effect & Einsteins Photoelectric Equation",
+                "de Broglie Wavelength & Davisson-Germer Experiment",
+                "Bohr Model of Hydrogen Atom & Energy Level Transitions",
+                "Radioactive Decay Law, Half Life & Nuclear Binding Energy",
+                "p-n Junction Diode, Rectifier & Zener Diode Regulation"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "slug": "chemistry",
+          "icon": "flask",
+          "topics": [
+            {
+              "name": "Solutions & Electrochemistry",
+              "slug": "physical-chemistry",
+              "subtopics": [
+                "Raoults Law, Ideal/Non-Ideal Solutions & Azeotropes",
+                "Colligative Properties & Vant Hoff Factor",
+                "Nernst Equation & Standard Electrode Potentials",
+                "Kohlrauschs Law & Molar Conductivity at Infinite Dilution",
+                "Chemical Kinetics: Order, Molecularity & Arrhenius Equation"
+              ]
+            },
+            {
+              "name": "Coordination Compounds & d/f-Block Elements",
+              "slug": "inorganic-physical",
+              "subtopics": [
+                "Transition Metals: Electronic Configuration, Oxidation States & Color",
+                "Werners Theory & IUPAC Nomenclature of Coordination Complexes",
+                "Valence Bond Theory & Crystal Field Theory (Octahedral/Tetrahedral)",
+                "Isomerism in Coordination Compounds (Geometric & Optical)"
+              ]
+            },
+            {
+              "name": "Organic Chemistry & Reaction Mechanisms",
+              "slug": "organic-chemistry",
+              "subtopics": [
+                "Haloalkanes & Haloarenes: SN1 vs SN2 Mechanisms",
+                "Alcohols, Phenols & Ethers: Kolbes Reaction & Reimer-Tiemann",
+                "Aldehydes, Ketones & Carboxylic Acids: Aldol & Cannizzaro",
+                "Amines: Gabriel Phthalimide Synthesis & Carbylamine Test",
+                "Biomolecules: Glucose Structure, Peptides, DNA & RNA"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Calculus: Differential & Integral",
+              "slug": "calculus-relations",
+              "subtopics": [
+                "Continuity & Differentiability Theorems",
+                "Derivatives of Implicit, Inverse Trig & Parametric Functions",
+                "Applications of Derivatives: Tangents, Monotonicity & Maxima/Minima",
+                "Indefinite & Definite Integrals Properties",
+                "Differential Equations: Variable Separable, Homogeneous & Linear (IF)"
+              ]
+            },
+            {
+              "name": "Matrices, Vectors & 3D Geometry",
+              "slug": "linear-algebra-geometry",
+              "subtopics": [
+                "Matrix Multiplication, Transpose & Invertible Matrices",
+                "Determinant Properties, Minors, Cofactors & Inverse of Matrix",
+                "Dot & Cross Product of Vectors, Projection & Area",
+                "Direction Cosines, Shortest Distance between Skew Lines & Plane Equations"
+              ]
+            },
+            {
+              "name": "Linear Programming & Probability",
+              "slug": "applied-probability",
+              "subtopics": [
+                "Conditional Probability & Multiplication Theorem",
+                "Total Probability Theorem & Bayes Theorem",
+                "Random Variables, Probability Distribution & Mean/Variance",
+                "Linear Programming: Feasible Region & Corner Point Method"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Biology",
+          "slug": "biology",
+          "icon": "dna",
+          "topics": [
+            {
+              "name": "Genetics, Evolution & Biotechnology",
+              "slug": "genetics-cell-bio",
+              "subtopics": [
+                "Principles of Inheritance, Chromosomal Theory & Sex Determination",
+                "Molecular Basis of Inheritance: DNA Replication, Transcription & Genetic Code",
+                "Theories of Evolution, Hardy-Weinberg Principle & Human Evolution",
+                "Recombinant DNA Technology: Restriction Enzymes, Plasmids & PCR",
+                "Biotechnology Applications in Agriculture (Bt Cotton) & Gene Therapy"
+              ]
+            },
+            {
+              "name": "Reproduction & Human Welfare",
+              "slug": "reproduction-physiology",
+              "subtopics": [
+                "Microsporogenesis, Megasporogenesis & Double Fertilisation in Angiosperms",
+                "Male & Female Reproductive Systems, Gametogenesis & Menstrual Cycle",
+                "Fertilisation, Blastocyst Implantation & Placenta",
+                "Contraceptive Methods & Assisted Reproductive Technologies (IVF, ICSI)",
+                "Immune System: Innate vs Acquired Immunity, Antibodies, AIDS & Cancer"
+              ]
+            },
+            {
+              "name": "Ecology & Biodiversity Conservation",
+              "slug": "ecology-diversity",
+              "subtopics": [
+                "Organisms & Environment: Abiotic Factors, Adaptations & Population Growth Models",
+                "Ecosystem Dynamics: Productivity, Decomposition & Ecological Pyramids",
+                "Biodiversity Hotspots, Threats & In-situ vs Ex-situ Conservation"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English Core",
+          "slug": "english-core",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "Advanced Reading & Composition",
+              "slug": "advanced-reading-composition",
+              "subtopics": [
+                "Unseen Discursive Passages with Critical Reasoning",
+                "Case-Based Factual Passages with Comparative Synthesis",
+                "Formal Letter to Editor, Job Application with Resume",
+                "Article Writing, Report Writing & Analytical Speech"
+              ]
+            },
+            {
+              "name": "Literary Appreciation & Critical Insight",
+              "slug": "literary-appreciation",
+              "subtopics": [
+                "Poetic Devices: Tone, Alliteration, Imagery & Symbolism",
+                "Theme Analysis, Character Sketches & Subtext Comprehension",
+                "Irony, Satire & Authorial Perspective in Literature"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "entranceExams": [
+    {
+      "slug": "neet",
+      "name": "NEET UG",
+      "shortName": "NEET",
+      "subjects": [
+        {
+          "name": "Physics",
+          "slug": "physics",
+          "icon": "atom",
+          "topics": [
+            {
+              "name": "Mechanics & Gravitation",
+              "slug": "mechanics-gravitation",
+              "subtopics": [
+                "Kinematics & Friction Dynamics",
+                "Circular Motion & Work-Power-Energy",
+                "System of Particles & Rotational Equilibrium",
+                "Gravitation & Satellite Mechanics"
+              ]
+            },
+            {
+              "name": "Electrodynamics & Optics",
+              "slug": "electrodynamics-optics",
+              "subtopics": [
+                "Electrostatic Field & Capacitance",
+                "Current Electricity & Circuit Networks",
+                "Electromagnetic Induction & AC Circuits",
+                "Ray Optics, Prism & Wave Interference"
+              ]
+            },
+            {
+              "name": "Thermodynamics & Modern Physics",
+              "slug": "thermo-modern-physics",
+              "subtopics": [
+                "Thermal Properties, Heat Engines & Calorimetry",
+                "Photoelectric Effect & de Broglie Dual Nature",
+                "Bohr Atom & Nuclear Radioactive Decay",
+                "Semiconductor Diodes & Logic Gates"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "slug": "chemistry",
+          "icon": "flask",
+          "topics": [
+            {
+              "name": "Physical Chemistry",
+              "slug": "physical-chemistry",
+              "subtopics": [
+                "Mole Concept & Stoichiometry",
+                "Thermodynamics & Thermochemistry",
+                "Chemical & Ionic Equilibrium",
+                "Solutions, Colligative Properties & Electrochemistry",
+                "Chemical Kinetics & Rate Laws"
+              ]
+            },
+            {
+              "name": "Inorganic Chemistry",
+              "slug": "inorganic-chemistry",
+              "subtopics": [
+                "Periodic Table & Periodic Properties",
+                "Chemical Bonding & Hybridisation Geometry",
+                "Coordination Compounds & Ligand Field Theory",
+                "p-Block & d-Block Transition Elements"
+              ]
+            },
+            {
+              "name": "Organic Chemistry",
+              "slug": "organic-chemistry",
+              "subtopics": [
+                "GOC: Resonance, Hyperconjugation & Stability",
+                "Reaction Mechanisms: Nucleophilic & Electrophilic Substitution",
+                "Oxygen Containing Functional Groups (Alcohols, Aldehydes, Acids)",
+                "Amines, Diazonium Salts & Biomolecules"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Biology",
+          "slug": "biology",
+          "icon": "dna",
+          "topics": [
+            {
+              "name": "Botany: Plant Life & Cell Biology",
+              "slug": "botany-plant-cell",
+              "subtopics": [
+                "Plant Kingdom & Morphology of Angiosperms",
+                "Cell Cycle, Mitosis, Meiosis & Biomolecules",
+                "Photosynthesis (C3/C4) & Cellular Respiration",
+                "Plant Growth Regulators & Mineral Nutrition"
+              ]
+            },
+            {
+              "name": "Genetics, Evolution & Biotechnology",
+              "slug": "genetics-biotechnology",
+              "subtopics": [
+                "Mendelian Genetics & Chromosomal Aberrations",
+                "Molecular Biology: DNA Replication & Genetic Code",
+                "Biotechnology Principles (rDNA, Restriction Enzymes)",
+                "Biotechnology Applications in Medicine & Agriculture"
+              ]
+            },
+            {
+              "name": "Zoology: Human Physiology & Reproduction",
+              "slug": "zoology-human-physiology",
+              "subtopics": [
+                "Digestion, Respiration & Circulation in Humans",
+                "Excretory System, Neural Transmission & Endocrine Control",
+                "Human Reproductive System & Gametogenesis",
+                "Reproductive Health, STDs & Contraceptive Science",
+                "Ecology, Ecosystem Pyramids & Biodiversity Conservation"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "jee-main",
+      "name": "JEE Main",
+      "shortName": "JEE Main",
+      "subjects": [
+        {
+          "name": "Physics",
+          "slug": "physics",
+          "icon": "atom",
+          "topics": [
+            {
+              "name": "Mechanics & Properties of Matter",
+              "slug": "mechanics-properties",
+              "subtopics": [
+                "Kinematics & Relative Motion in 2D",
+                "Work-Energy Theorem & Conservation of Momentum",
+                "Rotational Inertia, Torque & Angular Momentum Conservation",
+                "Elasticity, Fluid Statics & Fluid Dynamics (Bernoulli)"
+              ]
+            },
+            {
+              "name": "Electromagnetism & Wave Optics",
+              "slug": "electromagnetism-optics",
+              "subtopics": [
+                "Gauss Law Applications & Potential Calculations",
+                "Kirchhoffs Laws & RC Transient Analysis",
+                "Moving Charges in Magnetic Fields & Ampere-Maxwell Law",
+                "LCR AC Circuits & Electromagnetic Waves Spectrum",
+                "Wave Optics: Interference & Single Slit Diffraction"
+              ]
+            },
+            {
+              "name": "Thermodynamics, SHM & Modern Physics",
+              "slug": "thermo-shm-modern",
+              "subtopics": [
+                "Thermodynamic Processes & Specific Heat Ratios",
+                "Simple Harmonic Motion Dynamics & Damped Vibrations",
+                "Atomic Transitions, X-Rays & Nuclear Reactions",
+                "Semiconductor Junctions & Transistor Characteristics"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "slug": "chemistry",
+          "icon": "flask",
+          "topics": [
+            {
+              "name": "Physical Chemistry",
+              "slug": "physical-chemistry",
+              "subtopics": [
+                "Atomic Spectra & Quantum Numbers",
+                "Gaseous State & Thermodynamics Calculations",
+                "Chemical & Ionic Equilibrium Constants",
+                "Electrochemistry & Galvanic Cells",
+                "Chemical Kinetics & Collision Theory"
+              ]
+            },
+            {
+              "name": "Inorganic Chemistry",
+              "slug": "inorganic-chemistry",
+              "subtopics": [
+                "Chemical Bonding & Molecular Orbital Theory (MOT)",
+                "Coordination Chemistry: Isomerism & Crystal Field Splitting",
+                "Representative Elements (p-Block Chemistry)",
+                "Transition Elements & Qualitative Inorganic Analysis"
+              ]
+            },
+            {
+              "name": "Organic Chemistry",
+              "slug": "organic-chemistry",
+              "subtopics": [
+                "Isomerism: Structural, Geometrical & Optical (Chirality)",
+                "Reaction Intermediates: Carbocations & Radicals",
+                "Named Reactions: Aldol, Cannizzaro, Hoffmann & Sandmeyer",
+                "Polymers, Biomolecules & Practical Organic Chemistry"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Calculus",
+              "slug": "calculus",
+              "subtopics": [
+                "Limits, Continuity & Differentiability",
+                "Applications of Derivatives: Tangents, Normals & Maxima-Minima",
+                "Indefinite & Definite Integrals Properties",
+                "Differential Equations & Area Under Curves"
+              ]
+            },
+            {
+              "name": "Algebra & Matrices",
+              "slug": "algebra-matrices",
+              "subtopics": [
+                "Complex Numbers: Modulus, Argument & De Moivres Theorem",
+                "Quadratic Equations & Roots Location",
+                "Matrices & Determinants: System of Linear Equations (Cramers Rule)",
+                "Permutations, Combinations & Probability",
+                "Binomial Theorem & Sequence and Series (AP, GP, HP)"
+              ]
+            },
+            {
+              "name": "Coordinate Geometry & Vectors",
+              "slug": "coordinate-vectors",
+              "subtopics": [
+                "Straight Lines & Pair of Lines Equations",
+                "Circles: Tangents, Normals & Radical Axis",
+                "Conics: Parabola, Ellipse & Hyperbola Standard Forms",
+                "Vector Algebra (Dot, Cross & Scalar Triple Products)",
+                "Three Dimensional Geometry: Direction Ratios & Shortest Distance"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "jee-adv",
+      "name": "JEE Advanced",
+      "shortName": "JEE Advanced",
+      "subjects": [
+        {
+          "name": "Physics",
+          "slug": "physics",
+          "icon": "atom",
+          "topics": [
+            {
+              "name": "Advanced Mechanics & Gravitation",
+              "slug": "advanced-mechanics",
+              "subtopics": [
+                "Variable Mass Systems & Rocket Propulsion",
+                "Rigid Body Dynamics: Pure Rolling & Collision of Extended Bodies",
+                "Gravitational Field of Continuous Bodies & Orbit Perturbations",
+                "Fluid Dynamics: Viscous Flow & Terminal Velocity"
+              ]
+            },
+            {
+              "name": "Advanced Electrodynamics & Waves",
+              "slug": "advanced-electrodynamics",
+              "subtopics": [
+                "Boundary Value Electrostatics & Method of Images",
+                "Mutual Inductance & Coupled Oscillators",
+                "Electromagnetic Wave Equations & Poynting Vector",
+                "Doppler Effect with Moving Source, Observer & Wind"
+              ]
+            },
+            {
+              "name": "Advanced Thermal & Modern Physics",
+              "slug": "advanced-thermal-modern",
+              "subtopics": [
+                "Statistical Thermodynamics & Maxwell Speed Distribution",
+                "Photoelectric Stopping Potential & Compton Scattering",
+                "Nuclear Fission, Fusion & Q-Value Calculations"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "slug": "chemistry",
+          "icon": "flask",
+          "topics": [
+            {
+              "name": "Advanced Physical Chemistry",
+              "slug": "advanced-physical-chem",
+              "subtopics": [
+                "Van der Waals Real Gas Equation & Critical Constants",
+                "Clapeyron-Clausius & Thermodynamics of Mixing",
+                "Debye-Huckel Theory & Ionic Strength",
+                "Kinetics of Parallel, Opposing & Consecutive Reactions"
+              ]
+            },
+            {
+              "name": "Advanced Inorganic Chemistry",
+              "slug": "advanced-inorganic-chem",
+              "subtopics": [
+                "Jahn-Teller Distortion & Spectrochemical Series",
+                "Organometallic Compounds & Synergic Bonding",
+                "Boranes, Silicates & Noble Gas Fluorides Chemistry"
+              ]
+            },
+            {
+              "name": "Advanced Organic Synthesis",
+              "slug": "advanced-organic-synthesis",
+              "subtopics": [
+                "Stereochemistry: Enantiomers, Diastereomers & R/S Configuration",
+                "Pericyclic Reactions & Rearrangements (Pinacol, Beckmann)",
+                "Multi-Step Organic Synthesis & Retrosynthetic Analysis"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Advanced Calculus & Analysis",
+              "slug": "advanced-calculus",
+              "subtopics": [
+                "Rolles Theorem, LMVT & Cauchy Mean Value Theorem",
+                "Integration as Limit of Sum & Leibniz Integral Rule",
+                "Orthogonal Trajectories & Higher Order Differential Equations",
+                "Multivariable Functions & Partial Differentiation Basics"
+              ]
+            },
+            {
+              "name": "Advanced Algebra & Combinatorics",
+              "slug": "advanced-algebra",
+              "subtopics": [
+                "Roots of Unity & Geometry in the Complex Plane",
+                "Principle of Mathematical Induction & Binomial Coefficients Combinations",
+                "Eigenvalues & Cayley-Hamilton Theorem in Matrices",
+                "Bayes Theorem with Multiple Hypotheses & Random Variables"
+              ]
+            },
+            {
+              "name": "Advanced Coordinate Geometry & 3D",
+              "slug": "advanced-coordinate-3d",
+              "subtopics": [
+                "Director Circle, Auxiliary Circle & Asymptotes of Hyperbola",
+                "Pole and Polar & Chord with Midpoint Formulas",
+                "Intersection of Planes, Coplanar Lines & Skew Distance in 3D"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "bitsat",
+      "name": "BITSAT",
+      "shortName": "BITSAT",
+      "subjects": [
+        {
+          "name": "Physics",
+          "slug": "physics",
+          "icon": "atom",
+          "topics": [
+            {
+              "name": "Speed & Accuracy Physics",
+              "slug": "speed-accuracy-physics",
+              "subtopics": [
+                "Kinematics & Laws of Motion Quick Solvers",
+                "Work, Energy & Gravitation Formula Drills",
+                "Current Electricity & Magnetism Shortcut Techniques",
+                "Optics & Modern Physics High-Yield Problems"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "slug": "chemistry",
+          "icon": "flask",
+          "topics": [
+            {
+              "name": "Speed & Accuracy Chemistry",
+              "slug": "speed-accuracy-chemistry",
+              "subtopics": [
+                "Stoichiometry & Solutions Rapid Calculation",
+                "Chemical Bonding, Periodic Trends & Coordination Compounds",
+                "Organic Reactions & Functional Group Conversions"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Mathematics",
+          "slug": "mathematics",
+          "icon": "sigma",
+          "topics": [
+            {
+              "name": "Speed & Accuracy Mathematics",
+              "slug": "speed-accuracy-math",
+              "subtopics": [
+                "Algebra, Matrices & Binomial Quick Drills",
+                "Coordinate Geometry & Conic Sections Formulae",
+                "Calculus: Limits, Derivatives & Integrals Short Methods"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "English Proficiency & Logical Reasoning",
+          "slug": "english-reasoning",
+          "icon": "book",
+          "topics": [
+            {
+              "name": "English Proficiency",
+              "slug": "english-proficiency",
+              "subtopics": [
+                "Grammar & Error Spotting Rules",
+                "Vocabulary: Synonyms, Antonyms & One-Word Substitutions",
+                "Reading Comprehension & Contextual Vocabulary"
+              ]
+            },
+            {
+              "name": "Logical Reasoning",
+              "slug": "logical-reasoning",
+              "subtopics": [
+                "Number & Letter Series Completion",
+                "Analogy, Classification & Odd One Out",
+                "Blood Relations, Direction Sense & Syllogisms",
+                "Pattern Recognition, Paper Folding & Spatial Reasoning"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pyqBank": []
+}

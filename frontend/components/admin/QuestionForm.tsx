@@ -45,7 +45,6 @@ function initialPayload(q: AdminQuestion | undefined, catalog: AdminCatalog): Qu
       marks: q.marks,
       status: q.status,
       source: q.source ?? "practice",
-      year: q.year ?? null,
       textHi: q.textHi ?? "",
       optionsHi: { A: q.optionsHi?.A ?? "", B: q.optionsHi?.B ?? "", C: q.optionsHi?.C ?? "", D: q.optionsHi?.D ?? "" },
       explanationHi: q.explanationHi ?? "",
@@ -109,7 +108,7 @@ export function QuestionForm({ initial, catalog, onSubmit, onCancel, saving }: {
     <form onSubmit={submit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Select id="qf-cat" label="Category" value={q.category} onChange={(v) => setScope(v === "class" ? { category: "class", classId: catalog.classes[0]?.id ?? null, examId: null } : { category: "entrance", examId: catalog.exams[0]?.id ?? null, classId: null })}>
-          <option value="class">Class-wise</option>
+          <option value="class">Classes</option>
           <option value="entrance">Entrance exam</option>
         </Select>
         {q.category === "class" ? (
@@ -233,15 +232,11 @@ export function QuestionForm({ initial, catalog, onSubmit, onCancel, saving }: {
           <option value="active">Active (used in tests)</option>
           <option value="retired">Retired</option>
         </Select>
-        <Select id="qf-source" label="Source" value={q.source ?? "practice"} onChange={(v) => setQ((p) => ({ ...p, source: v as QuestionSource, year: v === "practice" ? null : p.year }))}>
+        <Select id="qf-source" label="Source" value={q.source ?? "practice"} onChange={(v) => setQ((p) => ({ ...p, source: v as QuestionSource }))}>
           <option value="practice">Practice question</option>
-          <option value="pyq">Previous year paper (PYQ)</option>
           <option value="ncert">NCERT</option>
-          <option value="mock">Mock test</option>
+          <option value="mock">Exam-pattern question (not an official paper)</option>
         </Select>
-        {q.source && q.source !== "practice" && (
-          <Field label={q.source === "pyq" ? "Exam year" : "Year (optional)"} type="number" min={1990} max={2100} value={q.year ?? ""} onChange={(e) => set("year", e.target.value ? Number(e.target.value) : null)} error={errors.year} />
-        )}
       </div>
 
       <div className="flex flex-col-reverse gap-2 border-t border-navy-100 pt-4 sm:flex-row sm:justify-end">

@@ -19,12 +19,12 @@ interface Props {
   animated?: boolean;
   /** Use light text when the ring sits on a dark background. */
   onDark?: boolean;
-  /** Colour ring and number by the value: red (low) → green (high). Used for skill scores. */
+  /** Colour ring and number by the value: red (low) → green (high). On by default for every ring; pass false for a fixed colour. */
   scoreColored?: boolean;
 }
 
 /** Circular progress indicator with a counting number in the centre (animated by default). */
-export function ScoreRing({ value, max = 100, size = 160, stroke = 12, color = "#252e40", track = "#E8ECF3", label, sublabel, format = (v) => String(Math.round(v)), gradient, animated = true, onDark = false, scoreColored = false }: Props) {
+export function ScoreRing({ value, max = 100, size = 160, stroke = 12, color = "#252e40", track = "#E8ECF3", label, sublabel, format = (v) => String(Math.round(v)), gradient, animated = true, onDark = false, scoreColored = true }: Props) {
   if (scoreColored) {
     color = scoreColor(value, max);
     gradient = false;

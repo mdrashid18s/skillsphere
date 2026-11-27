@@ -1,0 +1,45 @@
+{
+  "course": { "exam": "cuet" },
+  "subjects": {
+    "Physics": [
+      ["A car travels 120 km in 2 hours. Its average speed is ___.", ["40 km/h", "60 km/h", "240 km/h", "120 km/h"], 1, "Average speed = 120 / 2 = 60 km/h.", "e"],
+      ["Newton's first law is also called the law of ___.", ["acceleration", "inertia", "gravitation", "momentum conservation"], 1, "A body keeps its state unless acted on by a force: inertia.", "e"],
+      ["Kinetic energy of a 2 kg body moving at 3 m/s is ___.", ["3 J", "6 J", "9 J", "18 J"], 2, "KE = ½mv² = ½ × 2 × 9 = 9 J.", "m"],
+      ["Three 6 Ω resistors are connected in parallel. The equivalent resistance is ___.", ["18 Ω", "2 Ω", "6 Ω", "3 Ω"], 1, "1/R = 3/6 → R = 2 Ω.", "m"],
+      ["The SI unit of electric current is ___.", ["volt", "ampere", "ohm", "coulomb"], 1, "Current is measured in amperes.", "e"],
+      ["Power is the rate of doing ___.", ["force", "work", "momentum", "displacement"], 1, "P = W / t.", "e"],
+      ["A 60 W bulb runs for 5 hours. Energy used is ___.", ["0.3 kWh", "3 kWh", "300 kWh", "12 kWh"], 0, "60 × 5 = 300 Wh = 0.3 kWh.", "m"],
+      ["Momentum is conserved when ___.", ["no external force acts", "friction is large", "speed is constant", "mass changes"], 0, "Total momentum stays constant without an external force.", "h"]
+    ],
+    "Chemistry": [
+      ["Avogadro's number is approximately ___.", ["6.022 × 10²³", "3 × 10⁸", "1.6 × 10⁻¹⁹", "9.8"], 0, "Number of particles in one mole.", "e"],
+      ["The atomic number of an element equals the number of ___.", ["neutrons", "protons", "nucleons", "molecules"], 1, "Atomic number = number of protons.", "e"],
+      ["Which bond is formed by sharing of electrons?", ["Ionic", "Covalent", "Metallic", "Hydrogen"], 1, "Covalent bonds share electron pairs.", "e"],
+      ["NaCl is an example of a/an ___ compound.", ["covalent", "ionic", "metallic", "coordinate only"], 1, "Na⁺ and Cl⁻ are held by ionic bonds.", "m"],
+      ["The pH of pure water at 25 °C is ___.", ["0", "7", "14", "1"], 1, "Pure water is neutral: pH 7.", "e"],
+      ["How many moles are in 36 g of water (H₂O = 18 g/mol)?", ["1", "2", "18", "0.5"], 1, "36 / 18 = 2 mol.", "m"],
+      ["Which of these is a strong acid?", ["Acetic acid", "Hydrochloric acid", "Carbonic acid", "Citric acid"], 1, "HCl ionises almost completely.", "m"],
+      ["The shape of a water molecule is ___.", ["linear", "bent (V-shaped)", "tetrahedral", "trigonal planar"], 1, "Two lone pairs on O give a bent shape (≈104.5°).", "h"]
+    ],
+    "Mathematics": [
+      ["If f(x) = 2x + 3, then f(4) = ?", ["8", "11", "14", "5"], 1, "2 × 4 + 3 = 11.", "e"],
+      ["The roots of x² − 5x + 6 = 0 are ___.", ["2 and 3", "−2 and −3", "1 and 6", "5 and 6"], 0, "(x − 2)(x − 3) = 0.", "e"],
+      ["d/dx (eˣ) = ?", ["xeˣ⁻¹", "eˣ", "e", "ln x"], 1, "The exponential function is its own derivative.", "e"],
+      ["The probability of getting a head when a fair coin is tossed is ___.", ["0", "1/2", "1", "1/4"], 1, "Two equally likely outcomes.", "e"],
+      ["The mean of 2, 4, 6, 8, 10 is ___.", ["5", "6", "8", "30"], 1, "Sum 30 / 5 = 6.", "e"],
+      ["tan 45° = ?", ["0", "1", "√3", "1/√3"], 1, "sin 45° = cos 45°, so tan 45° = 1.", "m"],
+      ["∫₀¹ 2x dx = ?", ["0", "1", "2", "1/2"], 1, "[x²] from 0 to 1 = 1.", "m"],
+      ["If A = [[1, 2], [3, 4]], then |A| = ?", ["−2", "2", "10", "−10"], 0, "1 × 4 − 2 × 3 = −2.", "h"]
+    ],
+    "Biology": [
+      ["The basic unit of life is the ___.", ["tissue", "cell", "organ", "atom"], 1, "All living things are made of cells.", "e"],
+      ["DNA stands for ___.", ["Deoxyribonucleic acid", "Dinitro acid", "Deoxyribose amine", "Dual nucleic acid"], 0, "Deoxyribonucleic acid.", "e"],
+      ["In humans, gas exchange takes place in the ___.", ["bronchi", "alveoli", "trachea", "larynx"], 1, "Alveoli have thin walls and many capillaries.", "e"],
+      ["Which blood group is the universal donor?", ["A", "B", "AB", "O negative"], 3, "O negative red cells carry no A, B or Rh antigens.", "m"],
+      ["Mendel's law of segregation states that ___.", ["alleles separate during gamete formation", "genes blend", "traits never pass on", "all offspring are identical"], 0, "Each gamete receives one allele of a pair.", "m"],
+      ["Which part of the plant carries water upward?", ["Phloem", "Xylem", "Stomata", "Cambium"], 1, "Xylem conducts water and minerals.", "e"],
+      ["The hormone that regulates blood glucose is ___.", ["Insulin", "Thyroxine", "Adrenaline", "Oxytocin"], 0, "Insulin lowers blood glucose.", "e"],
+      ["In a monohybrid cross Tt × Tt, the phenotypic ratio is ___.", ["1 : 2 : 1", "3 : 1", "9 : 3 : 3 : 1", "1 : 1"], 1, "Dominant : recessive = 3 : 1.", "h"]
+    ]
+  }
+}

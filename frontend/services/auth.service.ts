@@ -19,6 +19,24 @@ export function signup(payload: SignupPayload): Promise<SignupResponse> {
   });
 }
 
+/** GET /auth/check-email?email=... → checks if verified account already exists */
+export function checkEmailExists(email: string): Promise<{ exists: boolean; email: string }> {
+  if (DEMO_MODE) return Promise.resolve({ exists: false, email });
+  return http.get<{ exists: boolean; email: string }>(`/auth/check-email?email=${encodeURIComponent(email)}`);
+}
+
+/** POST /auth/email/send-otp → issues OTP for inline email verification */
+export function sendEmailOtp(email: string): Promise<SignupResponse> {
+  if (DEMO_MODE) return Promise.resolve({ email, resendAvailableIn: 30, demoOtp: "123456" });
+  return http.post<SignupResponse>("/auth/email/send-otp", { email });
+}
+
+/** POST /auth/email/verify-code → verifies the OTP without creating a session */
+export function verifyEmailCode(email: string, code: string): Promise<{ verified: boolean; email: string }> {
+  if (DEMO_MODE) return Promise.resolve({ verified: true, email });
+  return http.post<{ verified: boolean; email: string }>("/auth/email/verify-code", { email, code });
+}
+
 /** POST /auth/email/verify → verifies OTP, creates the profile, returns a Sanctum token. */
 export function verifyEmail(email: string, code: string): Promise<AuthSession> {
   if (DEMO_MODE) return demoAuth.verifyEmail(email, code);

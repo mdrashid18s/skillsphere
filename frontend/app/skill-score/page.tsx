@@ -52,6 +52,7 @@ export default function SkillScorePage() {
   ];
 
   const topics = subject === "all" ? data.topics : data.topics.filter((t) => t.subject === subject);
+  const growthPct = data.growthPercentage ?? 0;
 
   return (
     <>
@@ -81,9 +82,23 @@ export default function SkillScorePage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader title="Improvement over time" subtitle="Overall skill score after each test" />
+          <CardHeader
+            title="Improvement over time"
+            subtitle={
+              data.history.length <= 1
+                ? `Test 1 completed · Baseline score: ${data.overall} (Growth: 0%)`
+                : `Comparing ${data.history.length} tests · ${growthPct > 0 ? `+${growthPct}%` : `${growthPct}%`} overall growth`
+            }
+          />
           <CardBody>
-            <LineChart ariaLabel="Skill score after each test" data={data.history.map((h, i) => ({ label: formatDate(h.date), value: h.score, detail: `Test ${i + 1}` }))} />
+            <LineChart
+              ariaLabel="Skill score after each test"
+              data={data.history.map((h, i) => ({
+                label: `Test ${h.testNumber ?? i + 1}`,
+                value: h.score,
+                detail: `${h.subject ? `${h.subject} · ` : ""}${formatDate(h.date)} (${h.score} pts${h.delta ? ` · ${h.delta > 0 ? `+${h.delta}` : h.delta}` : ""})`,
+              }))}
+            />
           </CardBody>
         </Card>
       </div>

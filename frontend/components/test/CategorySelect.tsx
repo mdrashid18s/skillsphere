@@ -8,7 +8,7 @@ import type { TestCategory } from "@/types/catalog";
 const CARDS = [
   {
     key: "class" as const,
-    title: "Class-Wise Test",
+    title: "Classes",
     body: "Practise according to your school class and curriculum.",
     meta: "Class 1–12 · CBSE, ICSE, State",
     icon: GraduationCap,
@@ -17,7 +17,7 @@ const CARDS = [
   },
   {
     key: "entrance" as const,
-    title: "Entrance Exam Test",
+    title: "Entrance Exams",
     body: "Prepare for competitive examinations.",
     meta: "{examsDot}",
     icon: Trophy,

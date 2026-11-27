@@ -1,0 +1,65 @@
+{
+  "course": { "class": 5 },
+  "subjects": {
+    "Mathematics": [
+      ["What is 25 × 12?", ["250", "300", "275", "320"], 1, "25 × 12 = 25 × 10 + 25 × 2 = 250 + 50 = 300.", "e"],
+      ["What is 3/4 of 20?", ["12", "15", "16", "5"], 1, "20 ÷ 4 = 5; 5 × 3 = 15.", "m"],
+      ["Write 0.5 as a fraction.", ["1/5", "1/2", "5/100", "2/5"], 1, "0.5 = 5/10 = 1/2.", "m"],
+      ["The area of a rectangle 8 m long and 5 m wide is ___.", ["13 m²", "26 m²", "40 m²", "45 m²"], 2, "Area = length × width = 8 × 5 = 40 m².", "m"],
+      ["Which is a factor of 24?", ["5", "7", "8", "10"], 2, "24 ÷ 8 = 3 exactly, so 8 is a factor.", "e"],
+      ["How many degrees make a right angle?", ["45°", "90°", "180°", "360°"], 1, "A right angle measures 90°.", "e"],
+      ["What is 1.25 + 2.5?", ["3.75", "3.30", "1.50", "4.75"], 0, "1.25 + 2.50 = 3.75.", "m"],
+      ["A train leaves at 9:45 a.m. and the journey takes 2 h 30 min. When does it arrive?", ["11:75 a.m.", "12:15 p.m.", "12:05 p.m.", "11:15 a.m."], 1, "9:45 + 2:00 = 11:45; + 30 min = 12:15 p.m.", "h"]
+    ],
+    "Social Studies & EVS (SST)": [
+      ["Which is the largest ocean?", ["Indian Ocean", "Atlantic Ocean", "Pacific Ocean", "Arctic Ocean"], 2, "The Pacific is the largest ocean.", "e"],
+      ["Which instrument is used to find directions?", ["Thermometer", "Compass", "Clock", "Scale"], 1, "A magnetic compass points north–south.", "e"],
+      ["Which vitamin do we get from sunlight?", ["Vitamin A", "Vitamin C", "Vitamin D", "Vitamin K"], 2, "Our skin makes vitamin D in sunlight.", "m"],
+      ["The Earth goes around the ___.", ["Moon", "Sun", "Mars", "stars"], 1, "The Earth revolves around the Sun once a year.", "e"],
+      ["Which of these is a non-metal?", ["Iron", "Copper", "Oxygen", "Silver"], 2, "Oxygen is a non-metal gas.", "m"],
+      ["Who was called the 'Father of the Nation' in India?", ["Jawaharlal Nehru", "Mahatma Gandhi", "Subhas Chandra Bose", "B. R. Ambedkar"], 1, "Mahatma Gandhi is called the Father of the Nation.", "e"],
+      ["Germs that cause diseases can spread through ___.", ["clean water", "dirty water", "fresh air", "sunlight"], 1, "Dirty water carries germs of diseases like cholera.", "m"],
+      ["The line that divides the Earth into northern and southern halves is the ___.", ["Prime Meridian", "Equator", "Tropic of Cancer", "Arctic Circle"], 1, "The Equator divides the Earth into two hemispheres.", "h"]
+    ],
+    "English": [
+      ["Identify the tense: 'I have finished my work.'", ["Simple past", "Present perfect", "Future", "Past perfect"], 1, "'Have + past participle' is the present perfect.", "m"],
+      ["Choose the synonym of 'begin'.", ["end", "start", "stop", "close"], 1, "Begin means start.", "e"],
+      ["Fill in: She is ___ than her sister.", ["tall", "taller", "tallest", "more tall"], 1, "Comparing two people uses the comparative: taller.", "e"],
+      ["Change to plural: 'This is a mouse.'", ["These are mouses.", "These are mice.", "This are mice.", "Those is mice."], 1, "This → these, is → are, mouse → mice.", "m"],
+      ["Which sentence is in the passive voice?", ["The cat chased the rat.", "The rat was chased by the cat.", "The cat is chasing the rat.", "The cat will chase the rat."], 1, "In the passive, the object (rat) becomes the subject.", "h"],
+      ["Choose the correct spelling.", ["beautiful", "beautifull", "beutiful", "beautyful"], 0, "b-e-a-u-t-i-f-u-l.", "m"],
+      ["What is the antonym of 'ancient'?", ["old", "modern", "past", "historic"], 1, "Ancient ↔ modern.", "e"],
+      ["Fill in with the correct preposition: He is good ___ drawing.", ["in", "at", "on", "for"], 1, "We say 'good at' a skill.", "m"]
+    ],
+    "Hindi": [
+      ["'विद्यालय' का संधि-विच्छेद क्या है?", ["विद्या + आलय", "विद्य + आलय", "विद्या + लय", "विद + आलय"], 0, "विद्या + आलय = विद्यालय (दीर्घ संधि)।", "h"],
+      ["'जल' का पर्यायवाची कौन सा नहीं है?", ["नीर", "पानी", "अंबु", "अनल"], 3, "अनल का अर्थ आग है।", "m"],
+      ["'उन्नति' का विलोम क्या है?", ["अवनति", "प्रगति", "विकास", "सफलता"], 0, "उन्नति ↔ अवनति।", "m"],
+      ["'बच्चे खेल रहे हैं।' यह किस काल का वाक्य है?", ["भूतकाल", "वर्तमान काल", "भविष्य काल", "कोई नहीं"], 1, "'रहे हैं' अभी चल रहे काम को बताता है।", "e"],
+      ["'आँखों का तारा' मुहावरे का अर्थ क्या है?", ["बहुत प्यारा", "आँख का रोग", "तारा देखना", "दूर की चीज़"], 0, "आँखों का तारा = बहुत प्रिय।", "m"],
+      ["'मिठाई' शब्द का लिंग क्या है?", ["पुल्लिंग", "स्त्रीलिंग", "दोनों", "कोई नहीं"], 1, "मिठाई स्त्रीलिंग है: मिठाई अच्छी है।", "m"],
+      ["'जो ईश्वर को मानता हो' के लिए एक शब्द?", ["नास्तिक", "आस्तिक", "धार्मिक", "पुजारी"], 1, "ईश्वर में विश्वास करने वाला आस्तिक कहलाता है।", "m"],
+      ["सही वाक्य चुनिए।", ["मेरे को घर जाना है।", "मुझे घर जाना है।", "मैंने घर जाना है।", "मेरा घर जाना है।"], 1, "शुद्ध रूप: मुझे घर जाना है।", "e"]
+    ],
+    "Sanskrit": [
+      ["'रामः वनं गच्छति' का अर्थ क्या है?", ["राम वन जाता है", "राम वन से आता है", "राम घर जाता है", "राम वन देखता है"], 0, "गच्छति = जाता है, वनम् = वन (को)।", "m"],
+      ["'लता' का प्रथमा बहुवचन क्या है?", ["लताः", "लते", "लताम्", "लतया"], 0, "आकारान्त स्त्रीलिंग: लता, लते, लताः।", "h"],
+      ["'वदति' का अर्थ क्या है?", ["सुनता है", "बोलता है", "हँसता है", "रोता है"], 1, "वदति = बोलता है।", "e"],
+      ["'जननी' का अर्थ क्या है?", ["पिता", "माता", "बहन", "पुत्री"], 1, "जननी = माँ।", "e"],
+      ["संस्कृत में 'बीस' को क्या कहते हैं?", ["दश", "विंशतिः", "त्रिंशत्", "शतम्"], 1, "विंशतिः = बीस।", "m"],
+      ["'अत्र' का अर्थ क्या है?", ["वहाँ", "यहाँ", "कहाँ", "कब"], 1, "अत्र = यहाँ, तत्र = वहाँ।", "m"],
+      ["'कुत्र' का अर्थ क्या है?", ["कहाँ", "क्यों", "कौन", "कब"], 0, "कुत्र = कहाँ।", "m"],
+      ["'विद्या ददाति विनयम्' का अर्थ क्या है?", ["विद्या विनम्रता देती है", "विद्या धन देती है", "विनय विद्या देता है", "विद्या घमंड देती है"], 0, "ददाति = देती है, विनयम् = विनम्रता।", "h"]
+    ],
+    "Urdu": [
+      ["'پانی' کا ہم معنی لفظ کون سا ہے؟", ["آب", "آگ", "ہوا", "خاک"], 0, "پانی = آب۔", "e"],
+      ["'ترقی' کا الٹ کیا ہے؟", ["تنزلی", "کامیابی", "اونچائی", "خوشی"], 0, "ترقی ← تنزلی۔", "m"],
+      ["'بچے کھیل رہے ہیں۔' یہ کس زمانے کا جملہ ہے؟", ["ماضی", "حال", "مستقبل", "کوئی نہیں"], 1, "'رہے ہیں' اس وقت جاری کام کو بتاتا ہے۔", "e"],
+      ["'آنکھوں کا تارا' محاورے کا مطلب کیا ہے؟", ["بہت پیارا", "آنکھ کی بیماری", "تارا دیکھنا", "دور کی چیز"], 0, "آنکھوں کا تارا = بہت عزیز۔", "m"],
+      ["'مٹھائی' کس جنس کا لفظ ہے؟", ["مذکر", "مؤنث", "دونوں", "کوئی نہیں"], 1, "مٹھائی مؤنث ہے: مٹھائی اچھی ہے۔", "m"],
+      ["صحیح جملہ چنیے۔", ["میرے کو گھر جانا ہے۔", "مجھے گھر جانا ہے۔", "میں نے گھر جانا ہے۔", "میرا گھر جانا ہے۔"], 1, "درست جملہ: مجھے گھر جانا ہے۔", "e"],
+      ["'استاد' کی جمع کیا ہے؟", ["استادوں", "اساتذہ", "استادیں", "استادی"], 1, "عربی جمع: اساتذہ۔", "h"],
+      ["'علم' کا الٹ کیا ہے؟", ["جہالت", "دانش", "عقل", "فہم"], 0, "علم ← جہالت۔", "m"]
+    ]
+  }
+}

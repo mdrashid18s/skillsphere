@@ -19,6 +19,8 @@ class ResultResource extends JsonResource
             'title' => $a->test->title,
             'labels' => AttemptResource::labels($a->test),
             'status' => $a->status,
+            // time_up | left_window, null when the student submitted.
+            'submitReason' => $a->submit_reason,
             'score' => $r->score,
             'maxScore' => $r->max_score,
             'correct' => $r->correct,

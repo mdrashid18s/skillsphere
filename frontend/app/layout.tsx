@@ -10,9 +10,14 @@ const display = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-displa
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   openGraph: { type: "website", siteName: "SkillSphere", locale: "en_IN" },
-  keywords: ["online test", "mock test", "NEET mock test", "JEE mock test", "CUET practice", "class wise test", "adaptive test", "CBSE practice test"],
+  keywords: ["online test", "mock test", "NEET mock test", "JEE mock test", "BITSAT mock test", "class wise test", "adaptive test", "CBSE practice test"],
   title: { default: "SkillSphere — Adaptive testing for students", template: "%s · SkillSphere" },
-  description: "An intelligent testing platform that adapts to your learning level and helps you improve every day. Class 1–12 and NEET, JEE, CUET practice.",
+  description: "An intelligent testing platform that adapts to your learning level and helps you improve every day. Class 1–12 and NEET, JEE, BITSAT practice.",
+  icons: {
+    icon: "/icon.png",
+    shortcut: "/favicon.ico",
+    apple: "/icon.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -23,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html lang="en" className={`${sans.variable} ${display.variable}`} data-scroll-behavior="smooth">
       <body>
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-soft">
           Skip to content

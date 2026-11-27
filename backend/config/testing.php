@@ -15,13 +15,20 @@ return [
     // Full mock test: a whole-subject paper (questions spread over every topic).
     'mock_questions' => (int) env('TEST_MOCK_QUESTIONS', 90),
     'mock_minutes' => (int) env('TEST_MOCK_MINUTES', 120),
-    // Previous-year (PYQ) papers can be shorter when fewer PYQs exist, but never below this.
-    'pyq_min_questions' => 10,
+    // Exam-pattern and practice papers can be shorter when fewer questions exist, but never below this.
+    'paper_min_questions' => (int) env('TEST_PAPER_MIN_QUESTIONS', 2),
+    // Screen lock: tests run in full screen with the tab check, and leaving the screen gives this many
+    // warnings before it submits the test (0 = submits at once). The super admin can change both, per course too.
+    'screen_lock' => (bool) env('TEST_SCREEN_LOCK', true),
+    'max_warnings' => (int) env('TEST_MAX_WARNINGS', 3),
     // Free tests a student and their friend each get when the friend signs up with their code.
     'referral_bonus_tests' => (int) env('REFERRAL_BONUS_TESTS', 2),
     'referral_max_rewards' => (int) env('REFERRAL_MAX_REWARDS', 10),
 
     'grace_seconds' => (int) env('TEST_GRACE_SECONDS', 5),
+    // A device that went offline before the end can still sync answers it recorded in time
+    // for this many minutes after the deadline; the attempt is auto-submitted after that.
+    'offline_window_minutes' => (int) env('TEST_OFFLINE_WINDOW_MINUTES', 15),
 
     'otp' => [
         'length' => 6,

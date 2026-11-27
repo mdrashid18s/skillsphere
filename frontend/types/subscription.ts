@@ -76,6 +76,10 @@ export interface AccessSummary {
   freeTrack: PlanCategory | null;
   freeUsed: number;
   freeRemaining: number;
+  classFreeUsed?: number;
+  classFreeRemaining?: number;
+  entranceFreeUsed?: number;
+  entranceFreeRemaining?: number;
   active: Subscription[];
   pending: Subscription[];
   plans: Plan[];
@@ -91,6 +95,21 @@ export interface AdminSubscriptions {
   subscriptions: AdminSubscription[];
   stats: { pending: number; active: number; revenue: number };
   freeTestLimit: number;
+}
+
+export interface PlanMeta {
+  freeTestLimit: number;
+  featurePresets: string[];
+  testRules: {
+    totalQuestions: number;
+    durationMinutes: number;
+    marksPerQuestion: number;
+    negativeMarks: number;
+  };
+  defaultConfig: {
+    freeTestLimit: number;
+    testRules: Record<string, unknown>;
+  };
 }
 
 export interface PlanInput {

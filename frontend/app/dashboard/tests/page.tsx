@@ -14,8 +14,8 @@ import { cn } from "@/utils/cn";
 
 const FILTERS = [
   { key: "all", label: "All" },
-  { key: "class", label: "Class-wise" },
-  { key: "entrance", label: "Entrance" },
+  { key: "class", label: "Classes" },
+  { key: "entrance", label: "Entrance Exams" },
 ] as const;
 
 export default function MyTestsPage() {
@@ -31,7 +31,7 @@ export default function MyTestsPage() {
 
   return (
     <>
-      <PageHeader title="My Tests" description="Every test you’ve taken, newest first." action={<ButtonLink href={href("/test/start")}>Start a test</ButtonLink>} />
+      <PageHeader title="My Tests" description="Every test you’ve taken, newest first." action={<ButtonLink href={href("/test/start")} variant="accent">Start a test</ButtonLink>} />
       <Card className="p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div role="tablist" className="inline-flex rounded-xl bg-navy-50 p-1">
@@ -57,7 +57,7 @@ export default function MyTestsPage() {
           ) : data?.length ? (
             <EmptyState icon={<Search className="h-5 w-5" />} title="No tests match" description="Try a different filter or search term." />
           ) : (
-            <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No tests yet" description="Your completed tests will appear here." action={<ButtonLink href={href("/test/start")}>Start your first test</ButtonLink>} />
+            <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No tests yet" description="Your completed tests will appear here." action={<ButtonLink href={href("/test/start")} variant="accent">Start your free trial</ButtonLink>} />
           )}
         </div>
       </Card>

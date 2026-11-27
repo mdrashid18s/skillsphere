@@ -17,6 +17,8 @@ class SaveAnswerRequest extends FormRequest
             'selected_option' => ['present', 'nullable', 'in:A,B,C,D'],
             'marked_for_review' => ['required', 'boolean'],
             'time_spent' => ['required', 'integer', 'min:0', 'max:86400'],
+            // When the answer was chosen (server-clock estimate); used only for answers synced after an offline spell.
+            'answered_at' => ['nullable', 'date'],
         ];
     }
 }

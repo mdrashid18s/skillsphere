@@ -13,7 +13,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { JourneyIllustration } from "./JourneyIllustration";
 import { greetingName } from "@/utils/format";
-import { catalogService } from "@/services/catalog.service";
 import { cn } from "@/utils/cn";
 
 const DEFAULT_CLASSES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -21,7 +20,6 @@ const DEFAULT_EXAMS = [
   { id: "neet", label: "NEET" },
   { id: "jee-main", label: "JEE Main" },
   { id: "jee-adv", label: "JEE Advanced" },
-  { id: "cuet", label: "CUET" },
   { id: "bitsat", label: "BITSAT" },
 ];
 
@@ -63,23 +61,6 @@ export function OnboardingFlow() {
     }
   };
 
-  /** Resolve the real catalog id (works for both demo and Laravel ids) and deep-link the wizard. */
-  const startFirstTest = async () => {
-    try {
-      if (track === "class" && level) {
-        const c = (await catalogService.classes()).find((x) => x.level === level);
-        if (c) return router.push(href(`/test/start?category=class&classId=${encodeURIComponent(c.id)}`));
-      } else if (track === "entrance" && exam) {
-        const label = EXAMS.find((e) => e.id === exam)?.label;
-        const e = (await catalogService.exams()).find((x) => x.shortName === label);
-        if (e) return router.push(href(`/test/start?category=entrance&examId=${encodeURIComponent(e.id)}`));
-      }
-    } catch {
-      /* fall through to the plain wizard */
-    }
-    router.push(href("/test/start"));
-  };
-
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden bg-white px-5 py-12">
       <div className="absolute inset-0 bg-dots opacity-60 [mask-image:radial-gradient(60%_60%_at_50%_40%,black,transparent)]" aria-hidden />
@@ -113,12 +94,12 @@ export function OnboardingFlow() {
             <motion.div key="choose" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} className="rounded-3xl border border-navy-100 bg-white p-6 shadow-soft sm:p-8">
               <p className="text-sm font-semibold text-primary-700">Step 1 of 2</p>
               <h1 className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">What are you preparing for?</h1>
-              <p className="mt-1 text-sm text-navy-500">We’ll use this to suggest your first test. You can change it anytime.</p>
+              <p className="mt-1 text-sm text-navy-500">This is required — we use it to set up your course and first test. You can change it later from your profile.</p>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 {(
                   [
                     { k: "class", icon: GraduationCap, t: "School curriculum", d: "Class 1 to 12" },
-                    { k: "entrance", icon: Trophy, t: "Entrance exam", d: "NEET, JEE, CUET…" },
+                    { k: "entrance", icon: Trophy, t: "Entrance exam", d: "NEET, JEE, BITSAT…" },
                   ] as const
                 ).map((o) => (
                   <button
@@ -159,10 +140,8 @@ export function OnboardingFlow() {
                 )}
               </AnimatePresence>
 
-              <div className="mt-8 flex items-center justify-between">
-                <button onClick={() => router.push(href("/dashboard"))} className="text-sm font-medium text-navy-500 hover:text-navy-800">
-                  Skip for now
-                </button>
+              <div className="mt-8 flex items-center justify-between gap-3">
+                <p className="text-xs text-navy-500">{choiceValid ? "" : track ? (track === "class" ? "Select your class to continue." : "Select your exam to continue.") : "Choose one to continue."}</p>
                 <Button onClick={savePrefs} disabled={!choiceValid} loading={saving} rightIcon={<ArrowRight className="h-4 w-4" />}>
                   Continue
                 </Button>
@@ -183,14 +162,9 @@ export function OnboardingFlow() {
                 <Button variant="ghost" leftIcon={<ArrowLeft className="h-4 w-4" />} onClick={() => setStep(1)}>
                   Back
                 </Button>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button variant="outline" onClick={() => router.push(href("/dashboard"))}>
-                    Go to dashboard
-                  </Button>
-                  <Button onClick={() => void startFirstTest()} rightIcon={<ArrowRight className="h-4 w-4" />}>
-                    Start Your First Test
-                  </Button>
-                </div>
+                <Button onClick={() => router.push(href("/dashboard"))} rightIcon={<ArrowRight className="h-4 w-4" />}>
+                  Go to dashboard
+                </Button>
               </div>
             </motion.div>
           )}

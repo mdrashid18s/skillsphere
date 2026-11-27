@@ -101,6 +101,72 @@ class CatalogManagementTest extends TestCase
         $this->assertSame(30, $attempt['durationMinutes']);
     }
 
+    public function test_a_course_override_changes_only_that_courses_tests(): void
+    {
+        (new SampleQuestionSeeder)->run(8);
+        $class12 = SchoolClass::query()->where('level', 12)->value('id');
+        $class11 = SchoolClass::query()->where('level', 11)->value('id');
+
+        // Negative marks above the (global) marks for a right answer are refused.
+        $this->putJson("/api/v1/admin/test-rules/courses/class/{$class12}", ['negativeMarks' => 9])->assertStatus(422)->assertJsonStructure(['errors' => ['negativeMarks']]);
+
+        $courses = $this->putJson("/api/v1/admin/test-rules/courses/class/{$class12}", ['totalQuestions' => 20, 'durationMinutes' => 25, 'marksPerQuestion' => 3, 'negativeMarks' => 0])
+            ->assertOk()->json('data.courses');
+        $this->assertSame(['totalQuestions' => 20, 'durationMinutes' => 25, 'marksPerQuestion' => 3, 'negativeMarks' => 0], collect($courses)->firstWhere('id', (string) $class12)['override']);
+
+        $this->getJson("/api/v1/tests/config?class_id={$class12}")->assertJsonPath('data.durationMinutes', 25)->assertJsonPath('data.negativeMarks', 0);
+        $this->getJson("/api/v1/tests/config?class_id={$class11}")->assertJsonPath('data.durationMinutes', 60);
+
+        $sub = $this->subtopicOf('projectile-motion', 12);
+        $attempt = $this->postJson('/api/v1/attempts', [
+            'category' => 'class', 'class_id' => $class12, 'board_id' => 1,
+            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id, 'subtopic_id' => $sub->id,
+        ])->assertCreated()->json('data');
+        $this->assertCount(20, $attempt['questions']);
+        $this->assertSame(25, $attempt['durationMinutes']);
+
+        // Empty values remove the override.
+        $this->putJson("/api/v1/admin/test-rules/courses/class/{$class12}", [])->assertOk();
+        $this->getJson("/api/v1/tests/config?class_id={$class12}")->assertJsonPath('data.durationMinutes', 60);
+    }
+
+    public function test_mock_settings_are_saved_and_validated(): void
+    {
+        $rules = ['totalQuestions' => 50, 'durationMinutes' => 180, 'marksPerQuestion' => 4, 'negativeMarks' => 1];
+        $this->putJson('/api/v1/admin/test-rules', $rules + ['mockQuestions' => 5])->assertStatus(422)->assertJsonStructure(['errors' => ['mockQuestions']]);
+
+        $this->putJson('/api/v1/admin/test-rules', $rules + ['mockQuestions' => 75, 'mockMinutes' => 150])
+            ->assertOk()
+            ->assertJsonPath('data.durationMinutes', 180)
+            ->assertJsonPath('data.mockMinutes', 150)
+            ->assertJsonMissingPath('data.pyqFromYear');
+
+        $this->getJson('/api/v1/public/catalog')->assertJsonPath('data.rules.mockQuestions', 75)->assertJsonMissingPath('data.rules.pyqToYear');
+    }
+
+    public function test_screen_lock_and_warnings_are_set_globally_and_per_course(): void
+    {
+        (new SampleQuestionSeeder)->run(8);
+        $class12 = SchoolClass::query()->where('level', 12)->value('id');
+        $class11 = SchoolClass::query()->where('level', 11)->value('id');
+        $rules = ['totalQuestions' => 50, 'durationMinutes' => 60, 'marksPerQuestion' => 4, 'negativeMarks' => 1];
+
+        $this->getJson('/api/v1/admin/test-rules')->assertOk()->assertJsonPath('data.screenLock', true)->assertJsonPath('data.maxWarnings', 3);
+        $this->putJson('/api/v1/admin/test-rules', $rules + ['maxWarnings' => 11])->assertStatus(422)->assertJsonStructure(['errors' => ['maxWarnings']]);
+        $this->putJson('/api/v1/admin/test-rules', $rules + ['maxWarnings' => 1])->assertOk()->assertJsonPath('data.maxWarnings', 1);
+
+        // Class 12: no screen lock at all.
+        $this->putJson("/api/v1/admin/test-rules/courses/class/{$class12}", ['screenLock' => false])->assertOk();
+        $this->getJson("/api/v1/tests/config?class_id={$class12}")->assertJsonPath('data.screenLock', false);
+        $this->getJson("/api/v1/tests/config?class_id={$class11}")->assertJsonPath('data.screenLock', true)->assertJsonPath('data.maxWarnings', 1);
+
+        $sub = $this->subtopicOf('projectile-motion', 12);
+        $this->postJson('/api/v1/attempts', [
+            'category' => 'class', 'class_id' => $class12, 'board_id' => 1,
+            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id, 'subtopic_id' => $sub->id,
+        ])->assertCreated()->assertJsonPath('data.integrity.screenLock', false)->assertJsonPath('data.integrity.maxWarnings', 1);
+    }
+
     public function test_students_cannot_manage_the_catalog(): void
     {
         $this->actingAs(User::factory()->create())->postJson('/api/v1/admin/catalog/boards', ['name' => 'X'])->assertForbidden();

@@ -50,7 +50,6 @@ class CatalogSeeder extends Seeder
         ['neet', 'NEET UG', 'NEET', 'NTA', 'Medical entrance – Physics, Chemistry, Biology', ['physics', 'chemistry', 'biology']],
         ['jee-main', 'JEE Main', 'JEE Main', 'NTA', 'Engineering entrance – Physics, Chemistry, Mathematics', ['physics', 'chemistry', 'mathematics']],
         ['jee-adv', 'JEE Advanced', 'JEE Advanced', 'IITs', 'Advanced engineering entrance', ['physics', 'chemistry', 'mathematics']],
-        ['cuet', 'CUET UG', 'CUET', 'NTA', 'Central universities – domain subjects', ['physics', 'chemistry', 'mathematics', 'biology']],
         ['bitsat', 'BITSAT', 'BITSAT', 'BITS Pilani', 'BITS admission test', ['physics', 'chemistry', 'mathematics']],
     ];
 

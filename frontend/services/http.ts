@@ -41,6 +41,8 @@ interface RequestOptions {
   timeout?: number;
   /** Return the whole body ({ data, meta }) instead of just data. */
   raw?: boolean;
+  /** Let the request finish even if the page is hidden or closed right after. */
+  keepalive?: boolean;
 }
 
 async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
@@ -66,6 +68,7 @@ async function request<T>(method: Method, path: string, opts: RequestOptions = {
       headers,
       body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
       signal: controller.signal,
+      keepalive: opts.keepalive,
     });
   } catch (err) {
     throw new ApiError(0, {

@@ -1,14 +1,48 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Check, Clock, Crown, FileText, GraduationCap, Trophy } from "lucide-react";
+import {
+  Atom,
+  Award,
+  BookOpen,
+  Check,
+  Clock,
+  Crown,
+  FileText,
+  GraduationCap,
+  Microscope,
+  PlayCircle,
+  Rocket,
+  Sparkles,
+  Target,
+  Trophy,
+} from "lucide-react";
 import type { Plan, PlanCategory, Subscription } from "@/types/subscription";
 import { inr } from "@/services/subscription.service";
 import { Button, ButtonLink } from "@/components/common/Button";
+import { useAuthModal } from "@/contexts/AuthModalContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/utils/cn";
 
 /** Short label of the stage a class belongs to. */
 const stage = (level: number | null) => (level == null ? "" : level <= 5 ? "Primary" : level <= 8 ? "Middle school" : level <= 10 ? "Secondary" : "Senior secondary");
+
+/** Visual thematic icon for an entrance exam or school class tier. */
+function getPlanIcon(plan: Plan, tab: PlanCategory) {
+  if (tab === "entrance") {
+    const slug = (plan.scopeName || plan.name || "").toLowerCase();
+    if (slug.includes("neet")) return Microscope;
+    if (slug.includes("jee") || slug.includes("iit")) return Atom;
+    if (slug.includes("bitsat")) return Rocket;
+    if (slug.includes("cuet")) return Award;
+    return Trophy;
+  }
+  const lvl = plan.classLevel ?? 1;
+  if (lvl <= 5) return Sparkles;
+  if (lvl <= 8) return BookOpen;
+  if (lvl <= 10) return Target;
+  return GraduationCap;
+}
 
 export function CategoryTabs({ value, onChange, counts }: { value: PlanCategory; onChange: (c: PlanCategory) => void; counts?: Record<PlanCategory, number> }) {
   const tabs: { k: PlanCategory; label: string; icon: typeof Trophy }[] = [
@@ -27,31 +61,60 @@ export function CategoryTabs({ value, onChange, counts }: { value: PlanCategory;
         >
           <t.icon className={cn("h-4 w-4", value === t.k ? "text-accent-300" : "")} />
           {t.label}
-          {counts && <span className={cn("rounded-full px-1.5 text-[11px]", value === t.k ? "bg-white/15" : "bg-navy-50")}>{counts[t.k]}</span>}
+          {/* "Classes 1–12" already says how many, so no count badge there. */}
+          {counts && t.k !== "class" && <span className={cn("rounded-full px-1.5 text-[11px]", value === t.k ? "bg-white/15" : "bg-navy-50")}>{counts[t.k]}</span>}
         </button>
       ))}
     </div>
   );
 }
 
-/** Same price, tests, validity and contents = one card. */
-const offerKey = (p: Plan) => [p.price, p.testCount ?? "u", p.durationDays ?? "", p.features.join("|")].join("#");
+/** The course a plan belongs to (one exam or one class). */
+const courseKey = (p: Plan) => (p.examId ? `e${p.examId}` : p.classId ? `c${p.classId}` : `p${p.id}`);
+
+/** Plans split by course (NEET, Class 8 …), each course's packages cheapest first, classes in order. */
+function byCourse(plans: Plan[]): Plan[][] {
+  const map = new Map<string, Plan[]>();
+  for (const p of plans) {
+    const k = courseKey(p);
+    map.set(k, [...(map.get(k) ?? []), p]);
+  }
+  const groups = [...map.values()].map((g) => [...g].sort((a, b) => a.price - b.price));
+  return groups.sort((a, b) => (a[0].classLevel ?? 0) - (b[0].classLevel ?? 0));
+}
 
 /**
- * Class plans: neighbouring classes with the same offer are shown as one card ("Class 1–5"),
- * with the class picked inside the card. Entrance plans stay one card per exam.
+ * Cards on the plans grid: one per entrance exam, and one per school stage for classes
+ * (Primary, Middle school, Secondary, Senior secondary). The class and the package
+ * (Basic, Intermediate, Advance) are picked inside the card.
  */
-function groupPlans(plans: Plan[], tab: PlanCategory): Plan[][] {
-  if (tab !== "class") return plans.map((p) => [p]);
-  const sorted = [...plans].sort((a, b) => (a.classLevel ?? 99) - (b.classLevel ?? 99));
-  const groups: Plan[][] = [];
-  for (const p of sorted) {
-    const last = groups[groups.length - 1];
-    const prev = last?.[last.length - 1];
-    if (prev && offerKey(prev) === offerKey(p) && (p.classLevel ?? 0) === (prev.classLevel ?? 0) + 1) last.push(p);
-    else groups.push([p]);
+function cardGroups(plans: Plan[], tab: PlanCategory): Plan[][] {
+  if (tab !== "class") return byCourse(plans);
+  const map = new Map<string, Plan[]>();
+  for (const p of [...plans].sort((a, b) => (a.classLevel ?? 99) - (b.classLevel ?? 99))) {
+    const k = stage(p.classLevel) || `p${p.id}`;
+    map.set(k, [...(map.get(k) ?? []), p]);
   }
-  return groups;
+  return [...map.values()];
+}
+
+/** Words every plan name in the group starts with ("NEET Basic", "NEET Advance" → "NEET "). */
+function commonPrefix(names: string[]): string {
+  if (names.length < 2) return "";
+  const words = names.map((n) => n.split(" "));
+  const out: string[] = [];
+  for (let i = 0; i < words[0].length - 1; i++) {
+    const w = words[0][i];
+    if (words.every((x) => x[i] === w && x.length > i + 1)) out.push(w);
+    else break;
+  }
+  return out.length ? `${out.join(" ")} ` : "";
+}
+
+/** The package's own name inside its course card: "NEET Intermediate" → "Intermediate". */
+export function tierLabel(p: Plan, group: Plan[]): string {
+  const prefix = commonPrefix(group.map((x) => x.name));
+  return prefix && p.name.startsWith(prefix) ? p.name.slice(prefix.length) : p.name;
 }
 
 interface Props {
@@ -73,8 +136,10 @@ export function PlanPicker({ plans, active = [], pending = [], onRequest, ctaHre
   const highlighted = plans.find((p) => p.id === highlightId);
   const [tab, setTab] = useState<PlanCategory>(highlighted?.category ?? "entrance");
   const [busy, setBusy] = useState<string | null>(null);
-  const groups = useMemo(() => groupPlans(plans.filter((p) => p.category === tab), tab), [plans, tab]);
-  const counts = { entrance: plans.filter((p) => p.category === "entrance").length, class: plans.filter((p) => p.category === "class").length };
+  const groups = useMemo(() => cardGroups(plans.filter((p) => p.category === tab), tab), [plans, tab]);
+  const courseCount = (c: PlanCategory) => new Set(plans.filter((p) => p.category === c).map(courseKey)).size;
+  // Tab counts: exams, and classes (not the packages inside them).
+  const counts = { entrance: courseCount("entrance"), class: courseCount("class") };
 
   const request = async (p: Plan) => {
     if (!onRequest) return;
@@ -125,94 +190,160 @@ interface CardProps {
   onRequest?: (p: Plan) => Promise<void>;
   ctaHref?: string;
   actionLabel: string;
+  /** Tighter spacing (e.g. beside the course on the dashboard). */
+  compact?: boolean;
 }
 
-function PlanCard({ group, tab, active, pending, highlightId, busy, onRequest, ctaHref, actionLabel }: CardProps) {
-  const ownedOf = (p: Plan) => active.find((s) => s.planId === p.id || (p.examId && s.examId === p.examId) || (p.classId && s.classId === p.classId));
-  // Open on the highlighted class, else one the student already has, else the first.
-  const [pickedId, setPickedId] = useState(() => (group.find((p) => p.id === highlightId) ?? group.find(ownedOf) ?? group[0]).id);
-  const p = group.find((x) => x.id === pickedId) ?? group[0];
-  const many = group.length > 1;
-  const first = group[0];
-  const last = group[group.length - 1];
+/**
+ * The one course (package) card used everywhere: landing pricing, the subscription page and the
+ * student dashboard. A package the student has is marked "Your course" (light border); other
+ * packages of a course they already have can't be requested again.
+ */
+export function PlanCard({ group, tab, active, pending, highlightId, busy, onRequest, actionLabel, compact = false }: CardProps) {
+  const { openAuthModal } = useAuthModal();
+  const { user } = useAuth();
+  const sameCourse = (s: Subscription, p: Plan) => (!!p.examId && s.examId === p.examId) || (!!p.classId && s.classId === p.classId);
+  // The student's own package: by plan id, or by name within the course (a package keeps its name if the plan was re-created).
+  const mineOf = (p: Plan) => active.find((s) => s.planId === p.id || (sameCourse(s, p) && s.planName === p.name));
+  const courseOf = (p: Plan) => active.find((s) => s.planId === p.id || sameCourse(s, p));
+  // Open on the student's own package, else the highlighted one, else a course they have, else the first.
+  const [pickedId, setPickedId] = useState(() => (group.find(mineOf) ?? group.find((p) => p.id === highlightId) ?? group.find(courseOf) ?? group[0]).id);
+  const picked = group.find((x) => x.id === pickedId) ?? group[0];
+  // The card's courses (several classes on a stage card) and the picked course's packages.
+  const courses = byCourse(group);
+  const courseTiers = courses.find((c) => c.some((x) => x.id === picked.id)) ?? [picked];
+  // A course the student already has shows only their package (no other levels to pick).
+  const owned = courseTiers.find(mineOf);
+  const p = owned ?? picked;
+  const tiers = owned ? [owned] : courseTiers;
+  const manyCourses = courses.length > 1;
+  const many = tiers.length > 1;
+  const first = tiers[0];
+  // Switching class keeps the same package level (Intermediate stays Intermediate).
+  const pickCourse = (c: Plan[]) => setPickedId((c[tiers.indexOf(p)] ?? c[0]).id);
+  const levels = group.map((x) => x.classLevel ?? 0);
 
-  const mine = ownedOf(p);
+  const mine = mineOf(p);
+  // Another package of a course the student already has.
+  const enrolled = !mine ? courseOf(p) : undefined;
   const waiting = pending.find((s) => s.planId === p.id);
-  const hot = group.some((x) => x.id === highlightId);
-  const Icon = tab === "entrance" ? Trophy : BookOpen;
-  const title = many ? `Class ${first.classLevel}–${last.classLevel}` : p.name;
-  const stages = Array.from(new Set(group.map((x) => stage(x.classLevel)))).join(" · ");
-  const sub = tab === "class" ? stages : p.scopeName && p.scopeName !== p.name ? p.scopeName : "Entrance exam";
+  const hot = !mine && group.some((x) => x.id === highlightId);
+  const PlanIcon = getPlanIcon(first, tab);
+  // A course card is named after the course; a single package keeps its own name.
+  const courseName = first.scopeName || commonPrefix(tiers.map((x) => x.name)).trim() || first.name;
+  const kind = tab === "class" ? stage(first.classLevel) : "Entrance exam";
+  const cheapest = Math.min(...group.map((x) => x.price));
+  const title = manyCourses ? kind || "Classes" : many ? courseName : p.name;
+  const sub = manyCourses
+    ? `Class ${Math.min(...levels)}–${Math.max(...levels)} · from ${inr(cheapest)}`
+    : many
+      ? `${kind ? `${kind} · ` : ""}${tiers.length} packages from ${inr(first.price)}`
+      : tab === "class"
+        ? kind
+        : p.scopeName && p.scopeName !== p.name
+          ? p.scopeName
+          : "Entrance exam";
+  const startHref = tab === "entrance" ? `/test/start?category=entrance${p.examId ? `&examId=${p.examId}` : ""}` : `/test/start?category=class${p.classId ? `&classId=${p.classId}` : ""}`;
 
   return (
     <div
       data-card
       className={cn(
-        "relative flex flex-col rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(24,32,47,0.04)] transition-colors duration-200",
-        mine ? "border-accent-400" : hot ? "border-navy-900" : "border-navy-100 hover:border-navy-300",
+        "relative flex flex-col rounded-3xl border bg-white shadow-card transition-all duration-200 hover:shadow-card-hover",
+        compact ? "p-4" : "p-5",
+        mine ? "border-accent-300 bg-accent-50/30" : hot ? "border-navy-900" : "border-navy-100 hover:border-navy-300",
       )}
     >
       {(mine || hot) && (
-        <span className={cn("absolute -top-3 left-6 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider", mine ? "bg-accent-400 text-navy-900" : "bg-navy-900 text-white")}>
-          {mine ? "Your plan" : "Recommended"}
+        <span
+          className={cn(
+            "absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider shadow-sm",
+            mine ? "border border-accent-300 bg-white text-accent-800" : "bg-navy-900 text-white",
+          )}
+        >
+          {mine ? "Your course" : "Recommended"}
         </span>
       )}
       <div className="flex items-center gap-3">
-        <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-lg icon-chip px-1.5">
-          {tab === "class" && first.classLevel ? (
-            <span className="font-display text-sm font-bold tabular-nums">{many ? `${first.classLevel}–${last.classLevel}` : first.classLevel}</span>
-          ) : (
-            <Icon className="h-[18px] w-[18px]" />
-          )}
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
+          <PlanIcon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <p className="font-display text-base font-semibold leading-tight text-navy-900">{title}</p>
-          <p className="truncate text-xs text-navy-500">{sub}</p>
+          <p className="font-display text-[17px] font-bold leading-tight text-navy-900">{title}</p>
+          <p className="truncate text-xs text-navy-500 mt-0.5">{sub}</p>
         </div>
       </div>
 
-      <p className="mt-6 font-display text-[30px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">
-        {inr(p.price)}
-        {many && <span className="ml-1.5 text-xs font-medium tracking-normal text-navy-400">per class</span>}
-      </p>
-      <p className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full bg-navy-900 px-2.5 py-1 text-xs font-semibold text-white">
-        <FileText className="h-3.5 w-3.5 text-accent-300" />
-        {p.testCount ? `${p.testCount} tests` : "Unlimited tests"}
-        {p.durationDays ? ` · ${p.durationDays} days` : ""}
-      </p>
+      {many && (
+        <div role="radiogroup" aria-label={`${courseName} packages`} className={cn("grid gap-1 rounded-xl bg-navy-50 p-1", compact ? "mt-3" : "mt-4")} style={{ gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))` }}>
+          {tiers.map((x) => {
+            const on = x.id === p.id;
+            const owned = !!mineOf(x);
+            return (
+              <button
+                key={x.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setPickedId(x.id)}
+                className={cn(
+                  "relative truncate rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition",
+                  on ? "bg-white text-navy-900 shadow-sm ring-1 ring-navy-200" : "text-navy-500 hover:text-navy-900",
+                )}
+              >
+                {tierLabel(x, tiers)}
+                {owned && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-400" aria-label="Your package" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      <ul className="mt-5 space-y-2.5 border-t border-navy-100 pt-5 text-[13px] text-navy-600">
-        {(p.features.length ? p.features : ["Detailed result analysis"]).map((f) => (
-          <li key={f} className="flex items-start gap-2">
-            <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-success-50 text-success-600">
-              <Check className="h-3 w-3" strokeWidth={3} />
+      {/* Price and tests on one line. */}
+      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", compact ? "mt-3" : "mt-4")}>
+        <p className="font-display text-[26px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">{inr(p.price)}</p>
+        <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/80 bg-accent-50/90 px-2.5 py-1 text-xs font-bold text-navy-800">
+          <FileText className="h-3.5 w-3.5 text-accent-600" />
+          {p.testCount ? `${p.testCount}+ tests` : "Unlimited tests"}
+          {p.durationDays ? ` · ${p.durationDays} days` : ""}
+        </p>
+      </div>
+
+      <ul className={cn("space-y-2 border-t border-navy-100 pt-3 text-xs text-navy-700", compact ? "my-3" : "my-4")}>
+        {(p.features.length ? p.features.slice(0, 4) : ["Detailed result analysis"]).map((f) => (
+          <li key={f} className="flex items-center gap-2">
+            <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-success-50 text-success-600">
+              <Check className="h-2.5 w-2.5" strokeWidth={3} />
             </span>
-            {f}
+            <span className="leading-tight text-xs text-navy-700" title={f}>{f}</span>
           </li>
         ))}
       </ul>
 
-      {many && (
-        <div className="mt-5">
+      <div className="flex-1" />
+
+      {/* Several classes on one card (Primary …): pick the class right above the button. */}
+      {manyCourses && (
+        <div className={compact ? "mb-3" : "mb-4"}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">Choose your class</p>
-          <div role="radiogroup" className="mt-2 flex flex-wrap gap-1.5">
-            {group.map((x) => {
-              const on = x.id === p.id;
-              const owned = !!ownedOf(x);
+          <div role="radiogroup" aria-label="Class" className="mt-2 flex flex-wrap gap-1.5">
+            {courses.map((c) => {
+              const on = c.some((x) => x.id === p.id);
+              const owned = c.some((x) => !!courseOf(x));
               return (
                 <button
-                  key={x.id}
+                  key={courseKey(c[0])}
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  aria-label={x.name}
-                  onClick={() => setPickedId(x.id)}
+                  aria-label={c[0].scopeName ?? `Class ${c[0].classLevel}`}
+                  onClick={() => pickCourse(c)}
                   className={cn(
-                    "relative grid h-8 min-w-8 place-items-center rounded-lg px-2 text-sm font-semibold tabular-nums ring-1 ring-inset transition",
+                    "relative grid h-8 min-w-8 place-items-center rounded-lg px-2 text-xs font-semibold tabular-nums ring-1 ring-inset transition",
                     on ? "bg-navy-900 text-white ring-navy-900" : "bg-white text-navy-700 ring-navy-200 hover:ring-navy-400",
                   )}
                 >
-                  {x.classLevel}
+                  {c[0].classLevel ?? c[0].scopeName}
                   {owned && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-accent-400" aria-hidden />}
                 </button>
               );
@@ -221,24 +352,34 @@ function PlanCard({ group, tab, active, pending, highlightId, busy, onRequest, c
         </div>
       )}
 
-      <div className="mt-6 flex-1" />
       {mine ? (
-        <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent-50 text-xs font-semibold text-accent-700">
-          <Crown className="h-3.5 w-3.5" /> {many ? `${p.name}: ` : ""}
-          {mine.testsLeft === null ? "Unlimited tests" : `${mine.testsLeft} tests left`}
+        <ButtonLink href={startHref} variant="accent" className="w-full h-10 font-bold shadow-soft" leftIcon={<PlayCircle className="h-4 w-4" />}>
+          Start Tests {mine.testsLeft !== null ? `(${mine.testsLeft} left)` : ""}
+        </ButtonLink>
+      ) : enrolled ? (
+        <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent-50 text-xs font-semibold text-accent-800">
+          <Check className="h-3.5 w-3.5" /> You already have {enrolled.planName}
         </p>
       ) : waiting ? (
         <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy-50 text-xs font-semibold text-navy-700">
           <Clock className="h-3.5 w-3.5" /> Awaiting approval
         </p>
       ) : onRequest ? (
-        <Button variant={hot ? "primary" : "outline"} className="w-full" loading={busy === p.id} disabled={!!busy} onClick={() => void onRequest(p)}>
-          {many ? `${actionLabel} · ${p.name}` : actionLabel}
+        <Button variant={hot ? "primary" : "outline"} className="w-full h-10 font-bold" loading={busy === p.id} disabled={!!busy} onClick={() => void onRequest(p)}>
+          {manyCourses ? `${actionLabel} · ${p.name}` : many ? `${actionLabel} · ${tierLabel(p, tiers)}` : actionLabel}
         </Button>
-      ) : (
-        <ButtonLink href={ctaHref ?? "/signup"} variant="outline" className="w-full">
-          Get started
+      ) : user ? (
+        <ButtonLink
+          href={`/subscription?plan=${p.id}`}
+          variant="outline"
+          className="w-full h-10 font-bold hover:bg-navy-900 hover:text-white transition"
+        >
+          {manyCourses ? `Get Access · ${p.name}` : many ? `Get Access · ${tierLabel(p, tiers)}` : `Get Access`}
         </ButtonLink>
+      ) : (
+        <Button variant="outline" className="w-full h-10 font-bold hover:bg-navy-900 hover:text-white transition" onClick={() => openAuthModal({ view: "signup" })}>
+          Register now
+        </Button>
       )}
     </div>
   );

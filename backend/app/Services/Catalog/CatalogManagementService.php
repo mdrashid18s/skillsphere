@@ -36,9 +36,9 @@ class CatalogManagementService
         $bySubtopic = $qBy('subtopic_id');
 
         return [
-            'classes' => SchoolClass::query()->with('subjects:id')->orderBy('level')->get()->map(fn (SchoolClass $c) => $this->presentClass($c, (int) ($byClass[$c->id] ?? 0)))->values(),
+            'classes' => SchoolClass::query()->with('subjects:id,class_id')->orderBy('level')->get()->map(fn (SchoolClass $c) => $this->presentClass($c, (int) ($byClass[$c->id] ?? 0)))->values(),
             'boards' => Board::query()->orderBy('name')->get()->map(fn (Board $b) => $this->presentBoard($b))->values(),
-            'exams' => EntranceExam::query()->with('subjects:id')->orderBy('id')->get()->map(fn (EntranceExam $e) => $this->presentExam($e, (int) ($byExam[$e->id] ?? 0)))->values(),
+            'exams' => EntranceExam::query()->with('subjects:id,entrance_exam_id')->orderBy('id')->get()->map(fn (EntranceExam $e) => $this->presentExam($e, (int) ($byExam[$e->id] ?? 0)))->values(),
             // Subjects are owned by one class or one exam; each has its own topics → subtopics.
             'subjects' => Subject::query()->with(['topics.subtopics', 'schoolClass', 'entranceExam'])->orderBy('display_order')->orderBy('id')->get()->map(fn (Subject $s) => [
                 'id' => (string) $s->id,

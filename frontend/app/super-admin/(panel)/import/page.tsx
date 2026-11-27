@@ -89,7 +89,7 @@ export default function AdminImportPage() {
               Required columns: <code className="rounded bg-navy-50 px-1 py-0.5 text-[11px]">{IMPORT_COLUMNS.join(", ")}</code>
             </p>
             <p className="mt-1.5 text-xs text-navy-500">
-              Optional columns: <code className="rounded bg-navy-50 px-1 py-0.5 text-[11px]">source (practice, pyq, ncert, mock), year, question_hi, option_a_hi, option_b_hi, option_c_hi, option_d_hi, explanation_hi</code>
+              Optional columns: <code className="rounded bg-navy-50 px-1 py-0.5 text-[11px]">source (practice, ncert, mock), question_hi, option_a_hi, option_b_hi, option_c_hi, option_d_hi, explanation_hi</code>
             </p>
           </CardBody>
         </Card>
