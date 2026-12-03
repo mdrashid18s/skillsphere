@@ -20,7 +20,7 @@ class SignupRequest extends FormRequest
         $this->merge([
             'name' => preg_replace('/\s+/u', ' ', trim((string) $this->input('name'))),
             'email' => strtolower(trim((string) $this->input('email'))),
-            'mobile' => preg_replace('/^\+91|[\s-]/', '', (string) $this->input('mobile')),
+            'mobile' => SignupRules::cleanMobile($this->input('mobile')) ?? '',
             'previous_email' => $this->filled('previous_email') ? strtolower(trim((string) $this->input('previous_email'))) : null,
         ]);
     }
@@ -34,6 +34,7 @@ class SignupRequest extends FormRequest
             // Only verified accounts block re-registration; unverified ones are replaced.
             'email' => ['required', 'email:rfc', 'max:120', 'regex:'.SignupRules::EMAIL, Rule::unique('users', 'email')->whereNotNull('email_verified_at')],
             'password' => ['required', 'string', 'max:72', Password::min(8)->letters()->numbers()],
+            'auto_password' => ['sometimes', 'boolean'],
             // Set when the student corrected a wrong email: that unverified sign-up is discarded.
             'previous_email' => ['nullable', 'email:rfc', 'max:120'],
             // A friend's invite code (optional); unknown codes are ignored rather than blocking sign-up.

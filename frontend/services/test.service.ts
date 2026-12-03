@@ -23,10 +23,9 @@ export const testService = {
           board_id: sel.boardId,
           exam_id: sel.examId,
           subject_id: sel.subjectId,
-          topic_id: sel.topicId,
-          subtopic_id: sel.subtopicId,
-          mode: sel.mode ?? "topic",
-          set: sel.set ? Number(sel.set) : undefined,
+          // Topic test: the whole topic. Practice test: the whole subject.
+          topic_id: sel.mode === "practice" ? undefined : sel.topicId,
+          mode: sel.mode === "practice" ? "practice" : "topic",
         }),
 
   /** GET /attempts/active – the student's in-progress attempt, if any. */

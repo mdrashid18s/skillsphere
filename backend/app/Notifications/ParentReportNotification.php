@@ -7,21 +7,27 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Weekly (or on-demand) progress email to the parent a student added in Settings. */
+/**
+ * The child's progress report, emailed to the parent with the PDF attached. Sent when the super
+ * admin presses "Send <child>'s report" (Students → a student), at the same time as the WhatsApp message.
+ */
 class ParentReportNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     /**
-     * @param  array{tests: int, avgPercent: float, accuracy: float, skill: ?int, skillChange: ?int, weak: list<string>}  $week
+     * @param  array{tests: int, avgPercent: float, accuracy: float, overall?: ?float, overallChange?: ?float, weak: list<string>}  $week
      */
     public function __construct(
-        private readonly string $studentName,
+        private readonly string $childName,
         private readonly ?string $parentName,
         private readonly array $week,
-        private readonly string $link,
+        private readonly string $pdfPath,
+        private readonly string $pdfName,
+        private readonly string $reportUrl,
     ) {}
 
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
         return ['mail'];
@@ -29,25 +35,28 @@ class ParentReportNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
+        $first = ucfirst((string) strtok($this->childName, ' '));
         $w = $this->week;
-        $first = strtok($this->studentName, ' ');
         $mail = (new MailMessage)
-            ->subject("{$first}'s week on SkillSphere")
-            ->greeting($this->parentName ? "Hello {$this->parentName}," : 'Hello,');
+            ->subject("{$first}'s progress report · SkillSphere")
+            ->greeting('Hello'.($this->parentName ? ' '.ucwords($this->parentName) : '').',')
+            ->line("Here is {$first}'s latest progress report from SkillSphere. The full report is attached as a PDF.");
 
-        if ($w['tests'] === 0) {
-            $mail->line("{$first} did not take a test in the last 7 days. One test a week keeps practice regular.");
+        if ($w['tests'] > 0) {
+            $mail->line("This week {$first} took **{$w['tests']}** ".($w['tests'] === 1 ? 'test' : 'tests').", averaging **{$w['avgPercent']}%** of marks.");
         } else {
-            $mail->line("In the last 7 days {$first} took **{$w['tests']}** ".($w['tests'] === 1 ? 'test' : 'tests').", scoring **{$w['avgPercent']}%** of marks on average with {$w['accuracy']}% accuracy.");
-            if ($w['skill'] !== null) {
-                $mail->line("Skill score: **{$w['skill']}** out of 1000".($w['skillChange'] ? sprintf(' (%+d this week)', $w['skillChange']) : '').'.');
-            }
-            if ($w['weak']) {
-                $mail->line('Topics that need more practice: '.implode(', ', $w['weak']).'.');
-            }
+            $mail->line("{$first} did not take a test this week. One test a week keeps the progress moving.");
+        }
+        if (($w['overall'] ?? null) !== null) {
+            $mail->line("Overall percentage: **{$w['overall']}%** across all tests".(! empty($w['overallChange']) ? sprintf(' (%+.1f points this week)', $w['overallChange']) : '').'.');
+        }
+        if ($w['weak']) {
+            $mail->line('Topics to practise: '.implode(', ', $w['weak']).'.');
         }
 
-        return $mail->action('See the full progress report', $this->link)
-            ->line("You receive this because {$first} added your email for progress reports on SkillSphere. If you don't know this student, you can ignore this email.");
+        return $mail
+            ->action('Open the report', $this->reportUrl)
+            ->line('Only study numbers are shared in this report.')
+            ->attach($this->pdfPath, ['as' => $this->pdfName, 'mime' => 'application/pdf']);
     }
 }

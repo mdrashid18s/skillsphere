@@ -11,12 +11,12 @@ const config: Config = {
     extend: {
       colors: {
         /*
-         * NAVY + GOLD PREMIUM THEME
-         *   #18202F  midnight navy → buttons, headings, text, active states (primary 700+)
-         *   #C9A24D  warm gold     → used sparingly: buttons on dark, eyebrows, highlights (accent 400)
+         * NAVY THEME
+         *   #18202F  midnight navy → headings, text, dark surfaces (primary 700+)
+         *   #1C2541  navy blue     → buttons, highlights, active states (accent 400)
+         *   #3E55C8  royal indigo  → links, highlights, data, focus (royal 600)
          *   primary 50–300         → cool navy tints for light fills, borders, active states
          *   #F7F8FA  cool white    → page background (surface)
-         * Gold is the accent only; large light areas stay white / cool grey so nothing looks muddy.
          */
         primary: {
           50: "#F4F6FA",
@@ -53,15 +53,35 @@ const config: Config = {
           800: "#121826",
           900: "#0d121c",
         },
+        // Theme navy #1C2541 (no gold anywhere): 300 reads on dark backgrounds, 400+ carries white text.
         accent: {
-          50: "#FBF8F1",
-          100: "#F5ECD7",
-          200: "#EBD9AE",
-          300: "#DDBF7A",
-          400: "#C9A24D",
-          500: "#B38B38",
-          600: "#8F6E2B",
-          700: "#6E5421",
+          50: "#F2F4F8",
+          100: "#E3E7F1",
+          200: "#C9D0E2",
+          300: "#AEB8D3",
+          400: "#1C2541",
+          500: "#182039",
+          600: "#141B31",
+          700: "#111829",
+          800: "#0E1422",
+          900: "#0A0F1A",
+        },
+        /*
+         * Royal indigo: the secondary colour. Links, highlights, data (progress, charts), focus rings
+         * and the active sidebar marker, so the dark brand navy is kept for fills and headings.
+         * 600 = 6.3:1 on white (text), 500 = 4.6:1.
+         */
+        royal: {
+          50: "#F3F5FD",
+          100: "#E5E9FA",
+          200: "#CBD3F4",
+          300: "#A6B2EB",
+          400: "#7A8AE0",
+          500: "#5468D4",
+          600: "#3E55C8",
+          700: "#3243A3",
+          800: "#2A3883",
+          900: "#232E66",
         },
         // Text & neutrals on the theme hue. navy-900 = #18202F → every heading and dark text uses the theme colour.
         navy: {
@@ -78,25 +98,38 @@ const config: Config = {
           950: "#0e131c",
         },
         surface: "#F7F8FA",
-        success: { 50: "#ecfdf5", 500: "#10b981", 600: "#059669", 700: "#047857" },
-        warning: { 50: "#fffbeb", 300: "#fcd34d", 500: "#f59e0b", 600: "#d97706", 700: "#b45309" },
-        danger: { 50: "#fef2f2", 300: "#fca5a5", 500: "#ef4444", 600: "#dc2626", 700: "#b91c1c" },
+        /*
+         * Semantic colours. Each has a meaning; nothing else uses them.
+         *   success (emerald) → done, verified, correct, completed tests, plans that are active
+         *   info (blue)       → statistics, analytics, copy/links to data
+         *   iris (violet)     → sharing, invitations, bonus/extra items
+         *   warning (amber)   → attention, unread notifications
+         *   gold              → rewards and achievements only (skill score, crown, trophy)
+         *   danger (red)      → errors, destructive actions
+         * Streaks use Tailwind's default orange. The same values exist as CSS variables in globals.css.
+         */
+        success: { 50: "#ECFDF5", 100: "#D1FAE5", 200: "#A7F3D0", 300: "#6EE7B7", 400: "#34D399", 500: "#10B981", 600: "#059669", 700: "#047857", 800: "#065F46", 900: "#064E3B" },
+        info: { 50: "#F0F6FF", 100: "#DCEAFD", 200: "#BAD5FA", 300: "#8DB8F5", 400: "#5B95EC", 500: "#3A78DD", 600: "#2B62C4", 700: "#244F9E", 800: "#21437F", 900: "#1E3966" },
+        iris: { 50: "#F6F4FE", 100: "#EDE9FC", 200: "#DCD4F8", 300: "#C0B2F1", 400: "#9F89E6", 500: "#8167D8", 600: "#6B4FC8", 700: "#5A40AA", 800: "#4A3689", 900: "#3D2E6E" },
+        gold: { 50: "#FDF9EE", 100: "#FAF0D2", 200: "#F3DEA2", 300: "#E9C46A", 400: "#DDAA3E", 500: "#C9922A", 600: "#A97620", 700: "#865B1C", 800: "#6E4A1C", 900: "#5C3E1B" },
+        warning: { 50: "#FFFBEB", 100: "#FEF3C7", 200: "#FDE68A", 300: "#FCD34D", 500: "#F59E0B", 600: "#D97706", 700: "#B45309", 800: "#92400E" },
+        danger: { 50: "#FEF2F2", 100: "#FEE2E2", 200: "#FECACA", 300: "#FCA5A5", 500: "#EF4444", 600: "#DC2626", 700: "#B91C1C", 800: "#991B1B" },
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-sans)", "ui-sans-serif", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        display: ["var(--font-display)", "var(--font-sans)", "ui-sans-serif", "sans-serif"],        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(24,32,47,0.04), 0 1px 3px rgba(24,32,47,0.06)",
-        soft: "0 4px 24px -6px rgba(24,32,47,0.08)",
+        card: "0 1px 2px rgba(16,24,40,0.04), 0 1px 3px -1px rgba(16,24,40,0.05)",
+        soft: "0 8px 24px -8px rgba(16,24,40,0.12), 0 2px 6px -2px rgba(16,24,40,0.05)",
         lift: "0 12px 40px -12px rgba(24,32,47,0.22)",
         glow: "0 0 0 4px rgba(24,32,47,0.12)",
       },
       spacing: { 4.5: "1.125rem" },
-      borderRadius: { xl: "0.875rem", "2xl": "1.125rem", "3xl": "1.5rem" },
+      // Restrained radii: 8 (controls) · 12 (tiles, buttons) · 16 (cards) · 20 (large panels).
+      borderRadius: { xl: "0.75rem", "2xl": "1rem", "3xl": "1.25rem" },
       backgroundImage: {
-        "brand-gradient": "linear-gradient(135deg, #18202F 0%, #18202F 55%, #C9A24D 120%)",
+        "brand-gradient": "linear-gradient(135deg, #18202F 0%, #18202F 55%, #1C2541 120%)",
         "grid-faint":
           "linear-gradient(to right, rgba(24,32,47,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(24,32,47,0.05) 1px, transparent 1px)",
       },

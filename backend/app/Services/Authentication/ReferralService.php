@@ -9,7 +9,8 @@ use Illuminate\Support\Str;
 
 /**
  * Invite a friend: a student shares their code; when a friend signs up with it and verifies their
- * email, both get `testing.referral_bonus_tests` extra free tests (added to the free-test limit).
+ * email, only the inviter (the code owner) gets `testing.referral_bonus_tests` extra free tests
+ * (added to their free-test limit). The friend who used the code gets no bonus.
  */
 class ReferralService
 {
@@ -38,7 +39,10 @@ class ReferralService
         return $code === '' ? null : User::query()->where('referral_code', $code)->where('role', User::ROLE_STUDENT)->first();
     }
 
-    /** Called once the new student's email is verified: reward both, once. */
+    /**
+     * Called once the new student's email is verified: reward the inviter, once per friend.
+     * The friend is only marked as counted (referral_rewarded_at); their own free-test limit is unchanged.
+     */
     public function reward(User $student): void
     {
         if (! $student->referred_by || $student->referral_rewarded_at) {
@@ -47,9 +51,9 @@ class ReferralService
         $bonus = (int) config('testing.referral_bonus_tests');
 
         DB::transaction(function () use ($student, $bonus) {
-            $student->forceFill(['referral_rewarded_at' => now(), 'bonus_free_tests' => $student->bonus_free_tests + $bonus])->save();
+            $student->forceFill(['referral_rewarded_at' => now()])->save();
             $referrer = User::query()->lockForUpdate()->find($student->referred_by);
-            // The inviter's reward stops after 	esting.referral_max_rewards friends (the friend still gets theirs).
+            // The inviter's reward stops after testing.referral_max_rewards friends.
             $rewarded = User::query()->where('referred_by', $student->referred_by)->whereNotNull('referral_rewarded_at')->count();
             if (! $referrer || $rewarded > (int) config('testing.referral_max_rewards')) {
                 return;
@@ -58,7 +62,7 @@ class ReferralService
             $referrer->notify(new StudentMessage(
                 'info',
                 'Your friend joined',
-                strtok($student->name, ' ')." signed up with your code. You both got {$bonus} extra free tests.",
+                strtok($student->name, ' ')." signed up with your code. You got {$bonus} extra free tests.",
                 '/subscription',
             ));
         });

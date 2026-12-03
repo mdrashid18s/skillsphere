@@ -36,6 +36,8 @@ class AttemptService
         private readonly AdaptiveEngineService $engine,
         private readonly ResultCalculator $calculator,
         private readonly SubscriptionService $subscriptions,
+        private readonly TestRules $rules,
+        private readonly TestLogService $log,
     ) {}
 
     public function active(User $user): ?TestAttempt
@@ -88,6 +90,14 @@ class AttemptService
                 'updated_at' => $now,
             ])->all();
             StudentAnswer::query()->insert($rows);
+
+            $this->log->record($attempt, 'started', [
+                'test' => $test->title,
+                'mode' => $test->mode ?? 'topic',
+                'questions' => count($rows),
+                'durationMinutes' => $test->duration_minutes,
+                'paidWith' => $package ? 'package' : 'free',
+            ]);
 
             AutoSubmitExpiredAttempt::dispatch($attempt->id)
                 ->delay($attempt->expires_at->copy()->addSeconds((int) config('testing.grace_seconds') + 1))
@@ -157,10 +167,10 @@ class AttemptService
      * Ends the attempt and grades it. $leftWindow: the student left the test screen (tab/app switch),
      * which ends the test at once.
      */
-    public function submit(TestAttempt $attempt, bool $auto = false, bool $leftWindow = false): TestResult
+    public function submit(TestAttempt $attempt, bool $auto = false, bool $leftWindow = false, bool $countLeave = true): TestResult
     {
         $justSubmitted = false;
-        $result = DB::transaction(function () use ($attempt, $auto, $leftWindow, &$justSubmitted) {
+        $result = DB::transaction(function () use ($attempt, $auto, $leftWindow, $countLeave, &$justSubmitted) {
             /** @var TestAttempt $locked */
             $locked = TestAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isInProgress()) {
@@ -175,11 +185,23 @@ class AttemptService
                 'status' => ($auto || $pastDeadline || $leftWindow) ? TestAttempt::AUTO_SUBMITTED : TestAttempt::SUBMITTED,
                 'submitted_at' => $pastDeadline ? $locked->expires_at : $now,
                 'submit_reason' => $leftWindow ? TestAttempt::REASON_LEFT_WINDOW : (($auto || $pastDeadline) ? TestAttempt::REASON_TIME_UP : null),
-                'focus_losses' => $leftWindow ? min(65000, (int) $locked->focus_losses + 1) : $locked->focus_losses,
+                // Leaving the screen is one more loss, unless it was already counted (server-side enforcement).
+                'focus_losses' => $leftWindow && $countLeave ? min(65000, (int) $locked->focus_losses + 1) : $locked->focus_losses,
             ])->save();
 
             $graded = $this->calculator->grade($locked);
             self::saveReviewLaterQuestions($locked);
+
+            $answers = $locked->answers()->toBase()->selectRaw('COUNT(*) AS total, SUM(CASE WHEN selected_label IS NULL THEN 0 ELSE 1 END) AS answered, SUM(CASE WHEN marked_for_review THEN 1 ELSE 0 END) AS marked')->reorder()->first();
+            $this->log->record($locked, $locked->status === TestAttempt::AUTO_SUBMITTED ? 'auto_submitted' : 'submitted', [
+                'reason' => $locked->submit_reason ?? 'manual',
+                'answered' => (int) ($answers->answered ?? 0),
+                'unanswered' => (int) ($answers->total ?? 0) - (int) ($answers->answered ?? 0),
+                'marked' => (int) ($answers->marked ?? 0),
+                'warnings' => (int) $locked->focus_losses,
+                'score' => $graded->score,
+                'accuracy' => $graded->accuracy,
+            ]);
 
             return $graded;
         });
@@ -213,24 +235,42 @@ class AttemptService
     }
 
     /** The student's attempt history (AttemptListItem[]), newest first. */
-    public function history(User $user, int $limit = 200): array
+    public function history(User $user, int $limit = 200, ?array $course = null): array
     {
-        return $user->attempts()->with(['test.subject', 'result'])->latest('id')->limit($limit)->get()
+        return $user->attempts()->with(['test.subject', 'result'])
+            ->when($course, function ($q) use ($course) {
+                [$isClass, $courseId] = $course;
+                $q->whereHas('test', function ($tq) use ($isClass, $courseId) {
+                    if ($isClass) {
+                        $tq->where('class_id', $courseId);
+                    } else {
+                        $tq->where('entrance_exam_id', $courseId);
+                    }
+                });
+            })
+            ->latest('id')->limit($limit)->get()
             ->each(fn (TestAttempt $a) => $this->enforceExpiry($a) && $a->refresh()->load('result'))
-            ->map(fn (TestAttempt $a) => [
-                'id' => $a->public_id,
-                'title' => $a->test->title,
-                'subject' => $a->test->subject->name,
-                'category' => $a->test->class_id ? 'class' : 'entrance',
-                'mode' => $a->test->mode ?? 'topic',
-                'status' => $a->status,
-                'score' => $a->result?->score ?? 0,
-                'maxScore' => $a->test->total_questions * $a->test->marks_per_question,
-                'accuracy' => $a->result?->accuracy ?? 0,
-                'submittedAt' => $a->submitted_at?->toIso8601String(),
-                'startedAt' => $a->started_at->toIso8601String(),
-                'durationSeconds' => $a->result?->time_taken_seconds ?? 0,
-            ])->values()->all();
+            ->map(function (TestAttempt $a) {
+                $maxScore = $a->test->total_questions * $a->test->marks_per_question;
+                $score = $a->result?->score ?? 0;
+                $percent = $maxScore > 0 ? round(max(0, $score) / $maxScore * 100, 1) : 0;
+
+                return [
+                    'id' => $a->public_id,
+                    'title' => $a->test->title,
+                    'subject' => $a->test->subject->name,
+                    'category' => $a->test->class_id ? 'class' : 'entrance',
+                    'mode' => $a->test->mode ?? 'topic',
+                    'status' => $a->status,
+                    'score' => $score,
+                    'maxScore' => $maxScore,
+                    'percent' => $percent,
+                    'accuracy' => $a->result?->accuracy ?? 0,
+                    'submittedAt' => $a->submitted_at?->toIso8601String(),
+                    'startedAt' => $a->started_at->toIso8601String(),
+                    'durationSeconds' => $a->result?->time_taken_seconds ?? 0,
+                ];
+            })->values()->all();
     }
 
     /** The id of the sign-in (Sanctum token) making this request, if any. */
@@ -262,6 +302,7 @@ class AttemptService
     {
         if ($attempt->isInProgress()) {
             $attempt->forceFill(['device_token_id' => self::deviceOf($user)])->save();
+            $this->log->record($attempt, 'device_switched');
         }
     }
 
@@ -271,6 +312,15 @@ class AttemptService
         if ($attempt->isInProgress() && ! $attempt->pastAnswerDeadline()) {
             TestAttempt::query()->whereKey($attempt->id)->where('focus_losses', '<', 65000)->increment('focus_losses');
             $this->markSeen($attempt);
+
+            // The server enforces the screen lock too: past the course's warnings, the test ends here
+            // even if the browser didn't submit it.
+            $attempt->refresh()->loadMissing('test');
+            $lock = $this->rules->integrity($attempt->test->class_id, $attempt->test->entrance_exam_id);
+            $this->log->record($attempt, 'warning', ['count' => (int) $attempt->focus_losses, 'max' => (int) $lock['max_warnings']]);
+            if ($lock['screen_lock'] && $attempt->focus_losses > $lock['max_warnings']) {
+                $this->submit($attempt, true, true, countLeave: false);
+            }
         }
 
         return (int) $attempt->fresh()->focus_losses;

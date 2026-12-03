@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ArrowRight, ArrowUpRight, ClipboardCheck, Crown, FileQuestion, Target, Upload, Users } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, ClipboardCheck, Crown, FileQuestion, Plus, Upload, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { PageHeader } from "@/components/dashboard/StudentShell";
+import { ButtonLink } from "@/components/common/Button";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Avatar } from "@/components/common/Avatar";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
@@ -121,14 +122,22 @@ function QuickActions() {
 export default function AdminAnalyticsPage() {
   const { data, loading, error, reload } = useAsync(() => adminService.analytics(), []);
   const { user } = useAuth();
+  const { href } = useSite();
   const seesResults = can(user?.role, "results.view");
+  const canManageQuestions = can(user?.role, "questions.manage");
 
   return (
     <RequirePermission perm="analytics.view">
       <PageHeader
-        eyebrow="SkillSphere HQ"
         title="Dashboard"
-        description="Students, tests and subscriptions over the last 30 days."
+        description="Questions, students, subscribers and all-time tests across the platform."
+        action={
+          canManageQuestions ? (
+            <ButtonLink href={`${href("/questions")}?add=1`} leftIcon={<Plus className="h-4 w-4" />}>
+              Add question
+            </ButtonLink>
+          ) : undefined
+        }
       />
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -141,10 +150,10 @@ export default function AdminAnalyticsPage() {
       ) : (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile index={0} label="Registered students" value={data.totals.students} format={num} icon={<Users />} />
-            <StatTile index={1} label="Active subscribers" value={data.totals.activeSubscribers ?? 0} format={num} icon={<Crown />} />
-            <StatTile index={2} label="Tests taken · 30 days" value={data.totals.attempts} format={num} icon={<Activity />} />
-            <StatTile index={3} label="Average accuracy" value={data.totals.avgAccuracy} format={(v) => `${Math.round(v)}%`} icon={<Target />} />
+            <StatTile index={0} tone="violet" label="Total questions" value={data.totals.questions} format={num} icon={<FileQuestion />} href={canManageQuestions ? href("/questions") : undefined} />
+            <StatTile index={1} tone="indigo" label="Registered students" value={data.totals.students} format={num} icon={<Users />} href={can(user?.role, "students.manage") ? href("/students") : undefined} />
+            <StatTile index={2} tone="gold" label="Active subscribers" value={data.totals.activeSubscribers ?? 0} format={num} icon={<Crown />} href={can(user?.role, "subscriptions.manage") ? `${href("/subscriptions")}?status=active` : undefined} />
+            <StatTile index={3} tone="success" label="Tests taken" value={data.totals.attempts} format={num} icon={<Activity />} href={seesResults ? href("/results") : undefined} />
           </div>
 
           <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", seesResults && "xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
@@ -169,18 +178,83 @@ export default function AdminAnalyticsPage() {
                 )}
               </CardBody>
             </Card>
-            <Card>
-              <CardHeader title="Question bank by difficulty" subtitle="Questions students can be served" />
-              <CardBody>
+            <Card className="flex h-full flex-col">
+              <CardHeader
+                title="Question bank by difficulty"
+                subtitle="Questions students can be served"
+                action={
+                  canManageQuestions ? (
+                    <Link href={href("/questions")} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:text-navy-900">
+                      Manage <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : undefined
+                }
+              />
+              <CardBody className="flex flex-1 flex-col justify-between gap-5">
                 <DonutChart
                   ariaLabel="Questions by difficulty"
-                  center={<span className="font-display text-xl font-bold text-navy-900">{num(data.totals.questions)}</span>}
+                  size={172}
+                  thickness={20}
+                  formatValue={num}
+                  center={
+                    <div>
+                      <div className="font-display text-2xl font-bold tabular-nums text-navy-900">{num(data.totals.questions)}</div>
+                      <div className="text-[11px] font-medium text-navy-400">Questions</div>
+                    </div>
+                  }
                   slices={[
                     { label: "Easy", value: data.difficultyMix.easy, color: "#059669" },
                     { label: "Medium", value: data.difficultyMix.medium, color: "#d97706" },
                     { label: "Hard", value: data.difficultyMix.hard, color: "#dc2626" },
                   ]}
                 />
+
+                {data.questionBreakdown && (
+                  <div className="space-y-4 border-t border-navy-100 pt-4">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      <div className="rounded-xl bg-surface px-3 py-2.5">
+                        <p className="text-[11px] font-medium text-navy-500">Active live</p>
+                        <p className="mt-0.5 flex items-baseline justify-between gap-2 tabular-nums">
+                          <span className="text-base font-bold text-emerald-700">{num(data.questionBreakdown.active)}</span>
+                          <span className="text-[11px] text-navy-400">
+                            {data.totals.questions ? `${Math.round((data.questionBreakdown.active / data.totals.questions) * 100)}%` : "0%"}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-surface px-3 py-2.5">
+                        <p className="text-[11px] font-medium text-navy-500">Class plans</p>
+                        <p className="mt-0.5 text-base font-bold tabular-nums text-navy-900">{num(data.questionBreakdown.classCount)}</p>
+                      </div>
+                      <div className="rounded-xl bg-surface px-3 py-2.5">
+                        <p className="text-[11px] font-medium text-navy-500">Entrance exams</p>
+                        <p className="mt-0.5 text-base font-bold tabular-nums text-navy-900">{num(data.questionBreakdown.entranceCount)}</p>
+                      </div>
+                    </div>
+
+                    {data.questionBreakdown.topSubjects.length > 0 && (
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-navy-400">Top subjects in bank</p>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                          {Object.values(
+                            data.questionBreakdown.topSubjects.reduce<Record<string, { subject: string; count: number }>>((acc, s) => {
+                              const key = s.subject.trim().toLowerCase();
+                              if (!acc[key]) acc[key] = { subject: s.subject.trim(), count: 0 };
+                              acc[key].count += s.count;
+                              return acc;
+                            }, {}),
+                          )
+                            .sort((a, b) => b.count - a.count)
+                            .map((s) => (
+                              <div key={s.subject} className="flex items-center justify-between gap-2 border-b border-navy-100/70 py-1">
+                                <span className="truncate text-navy-700">{s.subject}</span>
+                                <span className="shrink-0 font-semibold tabular-nums text-navy-900">{num(s.count)}</span>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </CardBody>
             </Card>
           </div>

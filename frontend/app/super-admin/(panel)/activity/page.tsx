@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Eye, FileText, Footprints, LogIn, LogOut, MousePointerClick, PlayCircle, Route, Timer, Undo2, Users, Wallet, X } from "lucide-react";
+import { AlertTriangle, Eye, FileText, Footprints, LogIn, LogOut, MousePointerClick, PlayCircle, Route, Timer, Undo2, Users, Wallet, X } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { activityService, type ActivityItem, type ActivityStudent } from "@/services/activity.service";
 import { StudentPicker } from "@/components/admin/StudentPicker";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { SearchInput, selectSm } from "@/components/admin/DataTable";
 import { PageHeader } from "@/components/dashboard/StudentShell";
-import { Card, CardBody, CardHeader } from "@/components/common/Card";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
+import { Avatar } from "@/components/common/Avatar";
+import { Card } from "@/components/common/Card";
 import { Badge } from "@/components/common/Badge";
-import { Button } from "@/components/common/Button";
+import { Modal } from "@/components/common/Modal";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { cn } from "@/utils/cn";
+import { formatRelative } from "@/utils/format";
 
 const seconds = (ms: number | null) => {
   if (ms == null) return "";
@@ -33,7 +36,7 @@ function describe(a: ActivityItem): { icon: typeof Eye; text: string; tone: stri
     case "page.exit":
       return { icon: LogOut, text: `Closed the site on ${a.pageUrl} after ${seconds(a.durationMs)}`, tone: "bg-warning-50 text-warning-700" };
     case "navigation.back":
-      return { icon: Undo2, text: `Went back: ${a.label ?? `${a.referrer} → ${a.pageUrl}`}`, tone: "bg-accent-50 text-accent-700" };
+      return { icon: Undo2, text: `Went back: ${a.label ?? `${a.referrer} → ${a.pageUrl}`}`, tone: "bg-accent-50 text-royal-700" };
     case "navigation.forward":
       return { icon: Route, text: `Went forward: ${a.label ?? a.pageUrl}`, tone: "bg-navy-50 text-navy-600" };
     case "auth.signin":
@@ -59,40 +62,6 @@ function describe(a: ActivityItem): { icon: typeof Eye; text: string; tone: stri
   }
 }
 
-/** "1 time" / "3 times". */
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function Ranked({ title, rows }: { title: string; rows: { page: string | null; value: number; text: string; note?: string }[] }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <Card>
-      <CardHeader title={title} />
-      <CardBody>
-        {rows.length ? (
-          <ul className="space-y-2.5">
-            {rows.map((r) => (
-              <li key={`${r.page}`}>
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-medium text-navy-800">{r.page ?? "—"}</span>
-                  <span className="shrink-0 tabular-nums text-navy-500">
-                    {r.text}
-                    {r.note && <span className="ml-1 text-xs text-navy-400">{r.note}</span>}
-                  </span>
-                </div>
-                <div className="mt-1 h-1.5 rounded-full bg-navy-50">
-                  <div className="h-full rounded-full bg-navy-800" style={{ width: `${(r.value / max) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-navy-500">No data yet.</p>
-        )}
-      </CardBody>
-    </Card>
-  );
-}
-
 /** Where students go, what they do, where they go back or leave. Data from the activity_logs table. */
 export default function ActivityPage() {
   const [days, setDays] = useState(7);
@@ -104,6 +73,7 @@ export default function ActivityPage() {
   const [student, setStudent] = useState<ActivityStudent | null>(null);
   const userId = student?.id;
   const [sessionId, setSessionId] = useState<string | undefined>();
+  const [activeOpen, setActiveOpen] = useState(false);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -130,7 +100,6 @@ export default function ActivityPage() {
   );
   const items = log.data?.data ?? [];
   const total = log.data?.meta.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / 50));
   const who = items[0] && sessionId ? items[0].name ?? items[0].email ?? "Guest" : null;
   const chooseFromLog = (a: ActivityItem) => a.userId && setStudent({ id: a.userId, name: a.name ?? a.email ?? "Student", email: a.email ?? "", mobile: a.phone, events: 0, lastSeen: a.at });
 
@@ -144,12 +113,13 @@ export default function ActivityPage() {
   }
 
   const s = summary.data;
+  const activeUsersPager = usePagination(s?.activeUsers ?? [], 10);
 
   return (
     <RequirePermission perm="students.manage">
       <PageHeader
         title="Student activity"
-        description="Every visit: which pages students open, how long they stay, where they go back or leave, and what they click or do."
+        description="Pages students visit, how long they stay and what they do."
         action={
           <div className="inline-flex rounded-xl border border-navy-100 bg-white p-1">
             {[1, 7, 30].map((d) => (
@@ -161,49 +131,89 @@ export default function ActivityPage() {
         }
       />
 
-      <div className="mb-6">
-        <StudentPicker
-          value={student}
-          onChange={(st) => {
-            setStudent(st);
-            setSessionId(undefined);
-            window.history.replaceState(null, "", st ? `${window.location.pathname}?userId=${st.id}` : window.location.pathname);
-          }}
-        />
-      </div>
-
-      {summary.loading && !s ? (
-        <CardSkeleton lines={3} />
-      ) : summary.error || !s ? (
-        <ErrorState message={summary.error?.message ?? "Couldn't load the summary."} onRetry={summary.reload} />
-      ) : (
-        <div className="space-y-6">
-          <div className={cn("grid gap-4 sm:grid-cols-2", student ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
-            {[
-              { l: "Visits (sessions)", v: s.sessions, i: Footprints },
-              ...(student ? [] : [{ l: "Students active", v: s.students, i: Users }]),
-              { l: "Pages opened", v: s.pageViews, i: Eye },
-              { l: "Errors seen", v: s.errors, i: AlertTriangle },
-            ].map((x) => (
-              <div key={x.l} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">{x.l}</p>
-                  <span className="grid h-9 w-9 place-items-center rounded-xl icon-chip">
-                    <x.i className="h-4 w-4" />
+      <div className={cn("mb-6 flex flex-col gap-4", !student && "lg:flex-row lg:items-center lg:justify-between lg:gap-6")}>
+        <div className={cn("min-w-0", !student && "lg:order-2 lg:max-w-md lg:flex-1")}>
+          <StudentPicker
+            value={student}
+            onChange={(st) => {
+              setStudent(st);
+              setSessionId(undefined);
+              window.history.replaceState(null, "", st ? `${window.location.pathname}?userId=${st.id}` : window.location.pathname);
+            }}
+            meta={
+              student && (
+                <div className="flex items-center gap-2.5 border-l border-navy-200/80 pl-4 pr-1">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-royal-50 text-royal-600 ring-1 ring-royal-200/70">
+                    <Eye className="h-4 w-4" />
                   </span>
+                  <div>
+                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-navy-500">Pages opened</p>
+                    <p className="font-display text-lg font-bold leading-tight tabular-nums text-navy-900">
+                      {s ? s.pageViews.toLocaleString("en-IN") : "…"}
+                      <span className="ml-1.5 text-xs font-medium text-navy-400">
+                        {days === 1 ? "today" : `in last ${days} days`}
+                      </span>
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-2 font-display text-2xl font-bold tabular-nums text-navy-900">{x.v.toLocaleString("en-IN")}</p>
-              </div>
-            ))}
-          </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Ranked title="Most opened pages" rows={s.topPages.map((p) => ({ page: p.page, value: p.views, text: plural(p.views, "view", "views"), note: `· ${plural(p.visitors, "visitor", "visitors")}` }))} />
-            <Ranked title="Average time on page" rows={s.avgTimeOnPage.map((p) => ({ page: p.page, value: p.avgSeconds, text: seconds(p.avgSeconds * 1000), note: `· ${plural(p.leaves, "visit", "visits")}` }))} />
-            <Ranked title={student ? "Pages they went back from" : "Pages students went back from"} rows={s.backFrom.map((p) => ({ page: p.page, value: p.count, text: plural(p.count, "time", "times") }))} />
-            <Ranked title={student ? "Pages where they closed the site" : "Pages where students closed the site"} rows={s.exitPages.map((p) => ({ page: p.page, value: p.count, text: plural(p.count, "time", "times") }))} />
-          </div>
+              )
+            }
+          />
         </div>
-      )}
+
+        {!student &&
+          (summary.loading && !s ? (
+            <div className="h-12 w-full max-w-md animate-pulse rounded-xl bg-navy-100/70 lg:order-1" />
+          ) : summary.error || !s ? (
+            <ErrorState message={summary.error?.message ?? "Couldn't load the summary."} onRetry={summary.reload} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:order-1">
+              <button
+                type="button"
+                onClick={() => setActiveOpen(true)}
+                className="group -ml-2 flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-navy-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
+                title="View active users"
+              >
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-600 ring-1 ring-success-200/70 transition group-hover:ring-success-300">
+                  <Users className="h-4 w-4" />
+                  <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-success-500 ring-2 ring-surface" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500 group-hover:text-navy-700">Active students</p>
+                  <div className="mt-0.5 flex items-baseline gap-2">
+                    <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy-900">
+                      {s.students.toLocaleString("en-IN")}
+                    </span>
+                    <span className="text-xs font-medium text-navy-400">
+                      {days === 1 ? "today" : `in last ${days} days`}
+                    </span>
+                  </div>
+                </div>
+              </button>
+
+              <div className="hidden h-9 w-px bg-navy-200/80 sm:block" aria-hidden />
+
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-royal-50 text-royal-600 ring-1 ring-royal-200/70">
+                  <Eye className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500">Pages opened by students</p>
+                  <div className="mt-0.5 flex items-baseline gap-2">
+                    <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy-900">
+                      {s.pageViews.toLocaleString("en-IN")}
+                    </span>
+                    {s.students > 0 && (
+                      <span className="text-xs font-medium text-navy-400">
+                        ~{Math.round((s.pageViews / s.students) * 10) / 10} per student
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+      </div>
 
       <Card className="mt-8">
         <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -272,7 +282,7 @@ export default function ActivityPage() {
           <div className="divide-y divide-navy-100">
             {groups.map(([d, list]) => (
               <section key={d}>
-                <p className="sticky top-16 z-10 bg-white/95 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-navy-400 backdrop-blur">{d}</p>
+                <p className="border-b border-navy-100 bg-surface/80 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-navy-500">{d}</p>
                 <ol>
                   {list.map((a) => {
                     const x = describe(a);
@@ -308,22 +318,61 @@ export default function ActivityPage() {
           </div>
         )}
 
-        {total > 50 && (
-          <div className="flex items-center justify-between gap-3 border-t border-navy-100 px-4 py-3 text-sm text-navy-500">
-            <span>
-              {total.toLocaleString("en-IN")} events · page {page} / {pages}
-            </span>
-            <span className="flex gap-2">
-              <Button size="sm" variant="outline" disabled={page <= 1 || log.loading} leftIcon={<ArrowLeft className="h-4 w-4" />} onClick={() => setPage((p) => p - 1)}>
-                Newer
-              </Button>
-              <Button size="sm" variant="outline" disabled={page >= pages || log.loading} onClick={() => setPage((p) => p + 1)}>
-                Older
-              </Button>
-            </span>
+        <PaginationBar page={page} pageSize={50} total={total} onPageChange={setPage} loading={log.loading} />
+      </Card>
+
+      <Modal
+        open={activeOpen}
+        onClose={() => setActiveOpen(false)}
+        title={`Active users (${s?.students ?? 0})`}
+        description={days === 1 ? "Signed-in users who opened pages today. Click one to view their journey." : `Signed-in users who opened pages in the last ${days} days. Click one to view their journey.`}
+        size="lg"
+      >
+        {!s?.activeUsers?.length ? (
+          <p className="py-6 text-center text-sm text-navy-500">No active signed-in users in this period.</p>
+        ) : (
+          <div>
+            <ul className="divide-y divide-navy-100">
+              {activeUsersPager.items.map((u) => (
+                <li key={u.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudent(u);
+                      setSessionId(undefined);
+                      setActiveOpen(false);
+                      window.history.replaceState(null, "", `${window.location.pathname}?userId=${u.id}`);
+                    }}
+                    className="flex w-full items-center gap-3.5 rounded-xl px-2 py-3 text-left transition hover:bg-surface"
+                  >
+                    <Avatar name={u.name} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-navy-900">
+                        {u.name} <span className="font-normal text-navy-400">· ID {u.id}</span>
+                      </p>
+                      <p className="truncate text-xs text-navy-500">
+                        {u.email}
+                        {u.mobile ? ` · ${u.mobile}` : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-xs font-semibold tabular-nums text-royal-700">{u.events.toLocaleString("en-IN")} pages</p>
+                      {u.lastSeen && <p className="mt-0.5 text-[11px] text-navy-400">{formatRelative(u.lastSeen)}</p>}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <PaginationBar
+              page={activeUsersPager.page}
+              pageSize={activeUsersPager.pageSize}
+              total={activeUsersPager.total}
+              onPageChange={activeUsersPager.setPage}
+              className="-mx-6 mt-3 px-6 pb-0"
+            />
           </div>
         )}
-      </Card>
+      </Modal>
     </RequirePermission>
   );
 }

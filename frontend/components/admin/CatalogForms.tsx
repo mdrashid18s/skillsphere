@@ -49,7 +49,7 @@ function ActiveToggle({ value, onChange, hint }: { value: boolean; onChange: (v:
 function OwnedSubjectsNote({ what }: { what: "class" | "exam" }) {
   return (
     <p className="rounded-xl bg-surface px-3.5 py-2.5 text-xs text-navy-500">
-      Add this {what}&rsquo;s subjects from the &ldquo;Subjects &amp; topics&rdquo; tab. Each {what} has its own subjects, topics and subtopics.
+      Add this {what}&rsquo;s subjects from the &ldquo;Subjects &amp; topics&rdquo; tab. Each {what} has its own subjects and topics.
     </p>
   );
 }

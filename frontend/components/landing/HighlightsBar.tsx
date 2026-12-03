@@ -1,29 +1,30 @@
 "use client";
 
-import { BookOpenCheck, FileText, GraduationCap, Timer } from "lucide-react";
+import { FileText, GraduationCap, Sparkles, Trophy } from "lucide-react";
 import { useCatalogFacts } from "./useCatalogFacts";
 
-/** Dark navy strip under the hero: the four facts a school or student checks first. */
+/** Dark navy strip under the hero: the four things a student checks first. */
 export function HighlightsBar() {
   const f = useCatalogFacts();
   const ITEMS = [
-    { icon: GraduationCap, value: f.classRange, label: "CBSE · ICSE · State boards" },
-    { icon: BookOpenCheck, value: f.examNames.slice(0, 3).join(" · "), label: "Entrance exam papers" },
-    { icon: Timer, value: "Adaptive analysis", label: "50–60 min · Server-timed" },
-    { icon: FileText, value: "Chapter-wise notes", label: "Topic-wise revision notes" },
+    { icon: GraduationCap, value: f.classRange, label: "CBSE · ICSE · State boards", color: "text-info-300" },
+    // "NEET · JEE · BITSAT": one name per exam family, so the line fits.
+    { icon: Trophy, value: "Entrance exams", label: Array.from(new Set(f.examNames.map((n) => n.split(" ")[0]))).join(" · "), color: "text-iris-300" },
+    { icon: Sparkles, value: "Adaptive tests", label: "Questions adapt to your level", color: "text-success-300" },
+    { icon: FileText, value: "Chapter-wise notes", label: "Quick revision for every topic", color: "text-[#22C1D6]" },
   ];
   return (
     <section aria-label="Highlights" className="relative border-y border-white/5 bg-navy-900">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_120%_at_50%_0%,rgba(201,162,77,0.10),transparent)]" aria-hidden />
-      <ul className="container relative grid grid-cols-2 divide-white/10 py-2 lg:grid-cols-4 lg:divide-x">
+      <ul className="container relative grid grid-cols-1 divide-white/10 py-1 min-[480px]:grid-cols-2 lg:grid-cols-4 lg:divide-x">
         {ITEMS.map((i) => (
-          <li key={i.value} className="flex items-center gap-3.5 px-2 py-5 sm:px-6">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-accent-400/30 bg-accent-400/10 text-accent-300">
-              <i.icon className="h-5 w-5" />
+          <li key={i.value} className="flex items-center gap-3.5 px-2 py-4 sm:px-6">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.07] ring-1 ring-inset ring-white/10">
+              {/* Colour on the icon itself: the dark-card rule in globals.css greys the tile's own colour. */}
+              <i.icon className={`h-5 w-5 ${i.color}`} />
             </span>
             <div className="min-w-0">
-              <p className="font-display text-[15px] font-bold text-white sm:text-base">{i.value}</p>
-              <p className="text-xs text-navy-300 sm:text-[13px]">{i.label}</p>
+              <p className="truncate font-display text-[15px] font-bold text-white">{i.value}</p>
+              <p className="truncate text-[12.5px] text-navy-300">{i.label}</p>
             </div>
           </li>
         ))}

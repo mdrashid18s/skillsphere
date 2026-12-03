@@ -7,6 +7,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { adminReportsService } from "@/services/extras.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { PageHeader } from "@/components/dashboard/StudentShell";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -34,6 +35,7 @@ export default function ReportsPage() {
   const toast = useToast();
   const [status, setStatus] = useState<(typeof TABS)[number]["k"]>("open");
   const { data, loading, error, reload, setData } = useAsync(() => adminReportsService.questionReports(status), [status]);
+  const pager = usePagination(data?.items ?? [], 10);
 
   const update = async (r: QuestionReportItem, next: "open" | "resolved" | "dismissed") => {
     try {
@@ -47,7 +49,7 @@ export default function ReportsPage() {
 
   return (
     <RequirePermission perm="questions.manage">
-      <PageHeader title="Reported questions" description="Students flag questions that look wrong or unclear. Check the question, fix it in the question bank, then mark the report as fixed." />
+      <PageHeader title="Reported questions" description="Questions students flagged as wrong or unclear." />
       <div className="mb-5 inline-flex rounded-xl border border-navy-100 bg-white p-1">
         {TABS.map((t) => (
           <button key={t.k} onClick={() => setStatus(t.k)} className={cn("rounded-lg px-3.5 py-1.5 text-sm font-semibold", status === t.k ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}>
@@ -65,7 +67,7 @@ export default function ReportsPage() {
         <EmptyState icon={<Flag className="h-5 w-5" />} title={status === "open" ? "No open reports" : "Nothing here"} description="Reports from students will appear here." />
       ) : (
         <div className="space-y-3">
-          {data.items.map((r) => (
+          {pager.items.map((r) => (
             <article key={r.id} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
               <div className="flex flex-wrap items-center gap-2 text-xs text-navy-500">
                 <Badge tone={r.reason === "wrong_answer" ? "danger" : "warning"}>{REASON[r.reason]}</Badge>
@@ -99,6 +101,17 @@ export default function ReportsPage() {
               </div>
             </article>
           ))}
+          <div className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
+            <PaginationBar
+              page={pager.page}
+              pageSize={pager.pageSize}
+              total={pager.total}
+              onPageChange={pager.setPage}
+              onPageSizeChange={pager.setPageSize}
+              pageSizeOptions={[10, 25, 50]}
+              className="border-t-0"
+            />
+          </div>
         </div>
       )}
     </RequirePermission>

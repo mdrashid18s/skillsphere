@@ -13,10 +13,13 @@ class AppServiceProvider extends ServiceProvider
     {
         // Named limiters have independent counters (unnamed throttles on one route share a key).
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(10)->by('auth|'.$r->ip()));
+        RateLimiter::for('email-lookup', fn (Request $r) => Limit::perMinute(20)->by('lookup|'.$r->ip()));
+        RateLimiter::for('otp-verify', fn (Request $r) => Limit::perMinute(10)->by('otp-verify|'.strtolower((string) $r->input('email')).'|'.$r->ip()));
         RateLimiter::for('otp-resend', fn (Request $r) => Limit::perMinute(3)->by('otp|'.strtolower((string) $r->input('email')).'|'.$r->ip()));
         RateLimiter::for('attempt-start', fn (Request $r) => Limit::perMinute(10)->by('start|'.$r->user()?->id));
+        RateLimiter::for('export', fn (Request $r) => Limit::perMinute(10)->by('export|'.$r->user()?->id));
         RateLimiter::for('track', fn (Request $r) => Limit::perMinute(120)->by('track|'.$r->ip()));
-        RateLimiter::for('contact', fn (Request $r) => [Limit::perMinute(3)->by('contact|'.$r->ip()), Limit::perDay(20)->by('contact-day|'.$r->ip())]);
+        RateLimiter::for('contact', fn (Request $r) => [Limit::perMinute(5)->by('contact|'.$r->ip()), Limit::perDay(20)->by('contact-day|'.$r->ip())]);
         RateLimiter::for('autosave', fn (Request $r) => Limit::perMinute(240)->by('save|'.$r->user()?->id));
     }
 }

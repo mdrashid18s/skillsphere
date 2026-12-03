@@ -1,7 +1,7 @@
 import type { Difficulty } from "./test";
 
 /**
- * Statistics kept per scope: Class/Exam + Subject + Topic + Subtopic.
+ * Statistics kept per scope: Class/Exam + Subject + Topic.
  * Mirrors the `difficulty_settings` / `performance_analytics` tables.
  */
 export interface DifficultyScopeStats {

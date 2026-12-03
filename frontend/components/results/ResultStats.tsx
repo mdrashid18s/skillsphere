@@ -3,15 +3,16 @@
 import { motion } from "framer-motion";
 import { CheckCircle2, CircleDashed, Clock, Target, XCircle } from "lucide-react";
 import type { TestResult } from "@/types/result";
-import { formatDuration } from "@/utils/format";
+import { formatDuration, formatOneDecimal } from "@/utils/format";
 
 export function ResultStats({ result }: { result: TestResult }) {
+  const pct = result.maxScore > 0 ? (Math.max(0, result.score) / result.maxScore) * 100 : 0;
   const items = [
     { label: "Correct", value: String(result.correct), icon: CheckCircle2, cls: "text-success-600 bg-success-50", sub: `+${result.correct * 4} marks` },
     { label: "Incorrect", value: String(result.incorrect), icon: XCircle, cls: "text-danger-600 bg-danger-50", sub: `−${result.incorrect} marks` },
     { label: "Unattempted", value: String(result.unattempted), icon: CircleDashed, cls: "text-navy-500 bg-navy-50", sub: "0 marks" },
-    { label: "Accuracy", value: `${result.accuracy}%`, icon: Target, cls: "text-primary-700 bg-primary-50", sub: "of attempted" },
-    { label: "Time taken", value: formatDuration(result.timeTakenSeconds), icon: Clock, cls: "text-accent-700 bg-accent-50", sub: `of ${result.durationSeconds / 60} min` },
+    { label: "Percentage", value: `${formatOneDecimal(pct)}%`, icon: Target, cls: "text-primary-700 bg-primary-50", sub: `${result.score} of ${result.maxScore} marks` },
+    { label: "Time taken", value: formatDuration(result.timeTakenSeconds), icon: Clock, cls: "text-royal-700 bg-accent-50", sub: `of ${result.durationSeconds / 60} min` },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

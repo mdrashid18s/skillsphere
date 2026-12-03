@@ -33,6 +33,7 @@ export const couponService = {
   quote: (planId: string, code: string): Promise<CouponQuote> => http.post("/subscription/coupon", { planId: Number(planId), code }),
   list: (): Promise<AdminCoupon[]> => http.get("/admin/coupons"),
   save: (input: CouponInput, id?: string): Promise<AdminCoupon> => (id ? http.put(`/admin/coupons/${id}`, input) : http.post("/admin/coupons", input)),
+  setStatus: (id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> => http.put(`/admin/coupons/${id}/status`, { isActive }),
   remove: (id: string): Promise<AdminCoupon | undefined> => http.delete(`/admin/coupons/${id}`),
 };
 
@@ -40,7 +41,7 @@ export const couponService = {
 
 export interface InAppMessage {
   id: string;
-  kind: "package" | "notes" | "report" | "result" | "info";
+  kind: "package" | "notes" | "report" | "result" | "streak" | "info";
   title: string;
   body: string;
   link: string | null;
@@ -53,25 +54,8 @@ export const notificationService = {
   read: (id?: string): Promise<{ unread: number }> => http.post("/notifications/read", id ? { id } : {}),
 };
 
-/* ------------------------------------------------------------------ refunds and audit log */
-
-export interface AuditEntry {
-  id: string;
-  userId: string | null;
-  userName: string | null;
-  action: string;
-  method: string;
-  path: string;
-  entityType: string | null;
-  entityId: string | null;
-  changes: Record<string, unknown> | null;
-  status: number;
-  ip: string | null;
-  at: string;
-}
+/* ------------------------------------------------------------------ refunds */
 
 export const adminGapsService = {
   refund: (subscriptionId: string, amount?: number, note?: string) => http.post(`/admin/subscriptions/${subscriptionId}/refund`, { amount, note }),
-  auditLogs: (q: { page?: number; q?: string; entityType?: string; userId?: string }) =>
-    http.page<AuditEntry>("/admin/audit-logs", { query: q as Record<string, string | number | undefined> }),
 };

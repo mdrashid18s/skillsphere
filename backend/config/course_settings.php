@@ -42,27 +42,27 @@ return [
     'entrance_plans' => [
         'neet' => [
             'name' => 'NEET',
-            'description' => 'Complete NEET UG test package with practice papers, notes & all subjects',
+            'description' => 'Complete NEET UG test package with practice tests, notes & all subjects',
             'price' => 1499,
             'test_count' => 120,
             'duration_days' => null, // null = lasts until all tests are consumed
             'features' => [
-                'Practice papers & full mocks',
+                'Topic tests & practice tests',
                 'Step-by-step solutions',
-                'Skill score & topic mastery',
+                'Overall percentage & topic mastery',
                 'All-India rank benchmark',
             ],
         ],
         'jee-main' => [
             'name' => 'JEE Main',
-            'description' => 'JEE Main test series with practice papers, PCM notes & chapter tests',
+            'description' => 'JEE Main test series with practice tests, PCM notes & chapter tests',
             'price' => 1499,
             'test_count' => 120,
             'duration_days' => null,
             'features' => [
-                'Practice papers & full mocks',
+                'Topic tests & practice tests',
                 'Step-by-step solutions',
-                'Skill score & topic mastery',
+                'Overall percentage & topic mastery',
                 'Speed & accuracy analysis',
             ],
         ],
@@ -73,21 +73,21 @@ return [
             'test_count' => 150,
             'duration_days' => null,
             'features' => [
-                'Practice papers & mocks',
+                'Topic tests & practice tests',
                 'Multi-correct & numericals',
                 'In-depth question analysis',
-                'Skill score & topic mastery',
+                'Overall percentage & topic mastery',
             ],
         ],
 
         'bitsat' => [
             'name' => 'BITSAT',
-            'description' => 'BITSAT speed & accuracy test package with practice papers and notes',
+            'description' => 'BITSAT speed & accuracy test package with practice tests and notes',
             'price' => 999,
             'test_count' => 100,
             'duration_days' => null,
             'features' => [
-                'Practice papers & mocks',
+                'Topic tests & practice tests',
                 'Speed & accuracy mocks',
                 'Detailed test solutions',
                 'Negative marking practice',
@@ -108,7 +108,7 @@ return [
             'test_count' => 30,
             'duration_days' => null,
             'features' => [
-                'Practice papers & concept practice',
+                'Practice tests & concept practice',
                 'Step-by-step hints & solutions',
                 'Topic mastery progress badges',
                 'Chapter diagnostic tests',
@@ -120,7 +120,7 @@ return [
             'test_count' => 50,
             'duration_days' => null,
             'features' => [
-                'Practice papers & term mock tests',
+                'Topic tests & practice tests',
                 'CBSE, ICSE & State syllabus',
                 'Detailed step-by-step solutions',
                 'Accuracy & score tracking',
@@ -132,7 +132,7 @@ return [
             'test_count' => 75,
             'duration_days' => null,
             'features' => [
-                'Practice papers & mock papers',
+                'Topic tests & practice tests',
                 'All core subjects covered',
                 'Detailed solutions & gap analysis',
                 'Target score & weak area insights',
@@ -144,7 +144,7 @@ return [
             'test_count' => 100,
             'duration_days' => null,
             'features' => [
-                'Practice papers & full syllabus',
+                'Practice tests & full syllabus',
                 'Science & Commerce full syllabus',
                 'Conceptual application tests',
                 'Step-by-step detailed solutions',
@@ -158,8 +158,8 @@ return [
     |--------------------------------------------------------------------------
     | Every class and entrance exam offers exactly these 3 transparent tiers:
     |  - Basic: ₹99 (30 tests)
-    |  - Intermediate: ₹149 (75 tests + practice papers)
-    |  - Advance: ₹249 (150 tests + practice papers + Advanced Adaptive)
+    |  - Intermediate: ₹149 (75 tests + practice tests)
+    |  - Advance: ₹249 (150 tests + practice tests + Advanced Adaptive)
     */
     'course_tiers' => [
         'basic' => [
@@ -168,9 +168,9 @@ return [
             'test_count' => 30,
             'features' => [
                 '30 Practice tests for your syllabus',
-                'Chapter & topic-wise mock tests',
+                'Chapter & topic-wise tests',
                 'Step-by-step detailed solutions',
-                'Skill score & topic mastery progress',
+                'Overall percentage & topic mastery progress',
             ],
         ],
         'intermediate' => [
@@ -179,8 +179,8 @@ return [
             'test_count' => 75,
             'features' => [
                 '75 Practice tests for your syllabus',
-                'Practice papers (Set 1–10) for every subject',
-                'Full syllabus & term mock tests',
+                'Practice tests from any topics you pick',
+                'Topic tests to make every topic strong',
                 'Step-by-step detailed solutions',
                 'Target score & weak area insights',
             ],
@@ -191,9 +191,9 @@ return [
             'test_count' => 150,
             'features' => [
                 '150 Practice tests for your syllabus',
-                'Practice papers (Set 1–10) for every subject',
+                'Practice tests from any topics you pick',
                 'High-difficulty adaptive challenge papers',
-                'Full syllabus mocks with all core subjects',
+                'Practice tests across all core subjects',
                 'Priority detailed solutions & performance gap analysis',
             ],
         ],
@@ -210,14 +210,14 @@ return [
         'Adaptive analysis (50–60 min)',
         'Chapter-wise notes',
         'Detailed solutions & result analysis',
-        'Skill score & topic mastery',
-        'Full syllabus mock tests',
-        'Practice papers (Set 1–10)',
+        'Overall percentage & topic mastery',
+        'Topic tests for every topic',
+        'Practice tests from any topics you pick',
         'Exam pattern negative marking',
         'Step-by-step hints & formulas',
         'All subjects included',
         'Instant performance breakdown',
         'Weak area detection & practice',
-        'National benchmark percentile',
+        'Leaderboard for your class or exam',
     ],
 ];

@@ -2,20 +2,23 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { FileQuestion, Flag, ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
-import { QuestionImageEditor } from "@/components/admin/QuestionImageEditor";
 import { useAsync } from "@/hooks/useAsync";
+import { adminReportsService } from "@/services/extras.service";
+import type { OptionKey } from "@/types/test";
 import { useAuth } from "@/contexts/AuthContext";
 import { adminService } from "@/services/admin.service";
 import { useToast } from "@/contexts/ToastContext";
 import type { AdminQuestion, QuestionPayload } from "@/types/admin";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
-import { QuestionForm } from "@/components/admin/QuestionForm";
+import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
+import { QuestionForm, type QuestionMedia } from "@/components/admin/QuestionForm";
 import { PageHeader } from "@/components/dashboard/StudentShell";
+import { PaginationBar } from "@/components/common/Pagination";
 import { Card } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
-import { Badge, DifficultyBadge } from "@/components/common/Badge";
+import { DifficultyBadge } from "@/components/common/Badge";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { DEMO_MODE } from "@/utils/config";
 
@@ -31,46 +34,60 @@ export default function AdminQuestionsPage() {
   const [subject, setSubject] = useState("all");
   const [difficulty, setDifficulty] = useState("all");
   const [status, setStatus] = useState("all");
+  const [missing, setMissing] = useState<"all" | "hindi" | "explanation">("all");
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(PER_PAGE);
   const [editing, setEditing] = useState<AdminQuestion | "new" | null>(null);
   const [deleting, setDeleting] = useState<AdminQuestion | null>(null);
   const [busy, setBusy] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   // Typing waits 350 ms before searching; any filter change goes back to page 1.
   useEffect(() => {
     const t = setTimeout(() => setSearch(q.trim()), 350);
     return () => clearTimeout(t);
   }, [q]);
-  useEffect(() => setPage(1), [search, subject, difficulty, status]);
+  useEffect(() => setPage(1), [search, subject, difficulty, status, missing, perPage]);
 
   /** One page from the server: search and filters run in the database (indexed), not in the browser. */
   const list = useAsync(async () => {
     if (DEMO_MODE) {
       const all = (await adminService.questions()).filter(
-        (x) => (!search || x.text.toLowerCase().includes(search.toLowerCase())) && (subject === "all" || x.subjectId === subject) && (difficulty === "all" || x.difficulty === difficulty) && (status === "all" || x.status === status),
+        (x) =>
+          (!search || x.text.toLowerCase().includes(search.toLowerCase())) &&
+          (subject === "all" || x.subjectId === subject) &&
+          (difficulty === "all" || x.difficulty === difficulty) &&
+          (status === "all" || x.status === status) &&
+          (missing === "all" || (missing === "hindi" ? !x.textHi : !x.explanation)),
       );
-      return { data: all.slice((page - 1) * PER_PAGE, page * PER_PAGE), meta: { page, perPage: PER_PAGE, total: all.length } };
+      return { data: all.slice((page - 1) * perPage, page * perPage), meta: { page, perPage, total: all.length } };
     }
     return adminService.questionPage({
       page,
-      perPage: PER_PAGE,
+      perPage,
       search,
       subjectId: subject === "all" ? undefined : subject,
       difficulty: difficulty === "all" ? undefined : difficulty,
       status: status === "all" || status === "reported" ? undefined : status,
+      missing: missing === "all" ? undefined : missing,
       reported: status === "reported",
     });
-  }, [page, search, subject, difficulty, status]);
+  }, [page, perPage, search, subject, difficulty, status, missing]);
   const { loading, error, reload } = list;
   const data = list.data?.data ?? null;
   const total = list.data?.meta.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const setData = (fn: (prev: AdminQuestion[] | null) => AdminQuestion[]) =>
     list.setData((prev) => (prev ? { ...prev, data: fn(prev.data) } : { data: fn(null), meta: { page: 1, perPage: PER_PAGE, total: 1 } }));
 
-  // /super-admin/questions?edit=<id> (from "Reported questions") opens that question.
+  // /super-admin/questions?add=1 opens a blank question modal; ?edit=<id> (from "Reported questions") opens that question.
   useEffect(() => {
-    const editId = new URLSearchParams(window.location.search).get("edit");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("add") === "1") {
+      window.history.replaceState(null, "", window.location.pathname);
+      setEditing("new");
+      return;
+    }
+    const editId = params.get("edit");
     if (!editId || DEMO_MODE) return;
     window.history.replaceState(null, "", window.location.pathname);
     adminService
@@ -85,16 +102,36 @@ export default function AdminQuestionsPage() {
     [catalog.data],
   );
   const rows = data ?? [];
-  const save = async (input: QuestionPayload) => {
+  // Save the question, then its images (they need the question's id). If an image fails, the question
+  // stays saved and the form stays open on it, so only the image has to be tried again.
+  const save = async (input: QuestionPayload, media: QuestionMedia) => {
     setBusy(true);
+    const id = editing && editing !== "new" ? editing.id : undefined;
+    let saved: AdminQuestion;
     try {
-      const id = editing && editing !== "new" ? editing.id : undefined;
-      const saved = await adminService.saveQuestion(input, id);
-      setData((prev) => (id ? (prev ?? []).map((x) => (x.id === id ? saved : x)) : [saved, ...(prev ?? [])]));
+      saved = await adminService.saveQuestion(input, id);
+    } catch (e) {
+      toast.error("Couldn’t save the question", e instanceof Error ? e.message : undefined);
+      setBusy(false);
+      return;
+    }
+    const put = (q: AdminQuestion) => setData((prev) => (prev?.some((x) => x.id === q.id) ? prev.map((x) => (x.id === q.id ? q : x)) : [q, ...(prev ?? [])]));
+    put(saved);
+    try {
+      if (!DEMO_MODE) {
+        if (media.question === "remove") saved = await adminReportsService.deleteQuestionImage(saved.id);
+        else if (media.question) saved = await adminReportsService.uploadQuestionImage(saved.id, media.question);
+        for (const [k, m] of Object.entries(media.options) as [OptionKey, File | "remove"][]) {
+          saved = m === "remove" ? await adminReportsService.deleteOptionImage(saved.id, k) : await adminReportsService.uploadOptionImage(saved.id, k, m);
+        }
+        put(saved);
+      }
       toast.success(id ? "Question updated" : "Question added", DEMO_MODE ? "Demo mode: kept in memory for this session only." : undefined);
       setEditing(null);
     } catch (e) {
-      toast.error("Couldn’t save the question", e instanceof Error ? e.message : undefined);
+      put(saved);
+      setEditing(saved);
+      toast.error("Question saved, but an image didn’t upload", `${e instanceof Error ? e.message : ""} Add the image again and save.`.trim());
     } finally {
       setBusy(false);
     }
@@ -115,11 +152,26 @@ export default function AdminQuestionsPage() {
     }
   };
 
+  const toggleQuestionStatus = async (r: AdminQuestion) => {
+    if (togglingId === r.id) return;
+    const next: AdminQuestion["status"] = r.status === "active" ? "retired" : "active";
+    setTogglingId(r.id);
+    try {
+      const res = await adminService.setQuestionStatus(r.id, next);
+      setData((prev) => (prev ?? []).map((x) => (x.id === r.id ? { ...x, status: res.status } : x)));
+      toast.success(res.status === "active" ? "Question marked Active" : "Question marked Inactive");
+    } catch (e) {
+      toast.error("Couldn't update status", e instanceof Error ? e.message : undefined);
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   return (
     <RequirePermission perm="questions.manage">
       <PageHeader
         title="Question bank"
-        description="Every question students can be served. Add, edit or retire questions here."
+        description="Add, edit or retire the questions students are served."
         action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>Add question</Button>}
       />
       <Card>
@@ -148,6 +200,11 @@ export default function AdminQuestionsPage() {
               <option value="retired">Retired</option>
               <option value="reported">Reported by students</option>
             </select>
+            <select value={missing} onChange={(e) => setMissing(e.target.value as typeof missing)} className={selectSm} aria-label="Content check">
+              <option value="all">All content</option>
+              <option value="hindi">Missing Hindi</option>
+              <option value="explanation">Missing explanation</option>
+            </select>
           </div>
         </div>
         {loading && !data ? (
@@ -159,7 +216,7 @@ export default function AdminQuestionsPage() {
         ) : (
           <DataTable
             rows={rows}
-            pageSize={PER_PAGE}
+            hidePagination
             rowKey={(r) => r.id}
             empty={<EmptyState icon={<FileQuestion className="h-5 w-5" />} title="No questions match" description="Adjust the filters or add a new question." />}
             columns={[
@@ -172,16 +229,21 @@ export default function AdminQuestionsPage() {
                     <p className="line-clamp-2 font-medium text-navy-900">{r.text}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-navy-500">
                       <span>
-                        {r.scope} · {r.subject} · {r.subtopic}
+                        {r.scope} · {r.subject} · {r.topic}
                       </span>
                       {r.source && r.source !== "practice" && (
-                        <span className="rounded bg-accent-50 px-1.5 font-semibold uppercase text-accent-700">
+                        <span className="rounded bg-accent-50 px-1.5 font-semibold uppercase text-royal-700">
                           {r.source}
                         </span>
                       )}
                       {r.imageUrl && (
                         <span className="inline-flex items-center gap-0.5 text-navy-600">
                           <ImageIcon className="h-3 w-3" /> image
+                        </span>
+                      )}
+                      {Object.values(r.optionImages ?? {}).some(Boolean) && (
+                        <span className="inline-flex items-center gap-0.5 text-navy-600">
+                          <ImageIcon className="h-3 w-3" /> image options
                         </span>
                       )}
                       {!!r.openReports && (
@@ -197,7 +259,23 @@ export default function AdminQuestionsPage() {
               { key: "a", header: "Attempts", align: "right", cell: (r) => r.stats.attempts.toLocaleString("en-IN") },
               { key: "c", header: "Correct rate", align: "right", cell: (r) => (r.stats.attempts ? `${Math.round(r.stats.correctRate * 100)}%` : "—") },
 
-              { key: "s", header: "Status", cell: (r) => <Badge tone={r.status === "active" ? "success" : r.status === "draft" ? "neutral" : "danger"}>{r.status[0]?.toUpperCase() + r.status.slice(1)}</Badge> },
+              {
+                key: "s",
+                header: "Status",
+                cell: (r) => {
+                  const active = r.status === "active";
+                  const label = active ? "Active" : r.status === "draft" ? "Draft" : "Inactive";
+                  return (
+                    <StatusToggleButton
+                      active={active}
+                      busy={togglingId === r.id}
+                      label={label}
+                      tone={active ? "success" : r.status === "draft" ? "neutral" : "danger"}
+                      onToggle={() => void toggleQuestionStatus(r)}
+                    />
+                  );
+                },
+              },
               {
                 key: "x",
                 header: "",
@@ -216,39 +294,28 @@ export default function AdminQuestionsPage() {
             ]}
           />
         )}
-        {total > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-navy-100 px-4 py-3 text-sm text-navy-500">
-            <span>
-              Showing {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, total)} of {total.toLocaleString("en-IN")}
-              {loading && <span className="ml-2 text-navy-400">· updating…</span>}
-            </span>
-            <span className="flex items-center gap-2">
-              <Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
-                Previous
-              </Button>
-              <span className="tabular-nums">
-                {page} / {pages}
-              </span>
-              <Button size="sm" variant="outline" disabled={page >= pages || loading} onClick={() => setPage((p) => p + 1)}>
-                Next
-              </Button>
-            </span>
-          </div>
-        )}
+        <PaginationBar
+          page={page}
+          pageSize={perPage}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={(n) => setPerPage(n)}
+          pageSizeOptions={[25, 50, 100]}
+          loading={loading}
+        />
       </Card>
 
       <Modal open={!!editing} onClose={() => !busy && setEditing(null)} locked={busy} title={editing === "new" ? "Add question" : "Edit question"} size="lg">
-        {editing && catalog.data && <QuestionForm initial={editing === "new" ? undefined : editing} catalog={catalog.data} onSubmit={save} onCancel={() => setEditing(null)} saving={busy} />}
-        {editing && editing !== "new" && !DEMO_MODE && (
-          <QuestionImageEditor
-            question={editing}
-            onChange={(updated) => {
-              setEditing(updated);
-              setData((prev) => (prev ?? []).map((x) => (x.id === updated.id ? updated : x)));
-            }}
+        {editing && catalog.data && (
+          <QuestionForm
+            key={editing === "new" ? "new" : `${editing.id}-${editing.updatedAt}`}
+            initial={editing === "new" ? undefined : editing}
+            catalog={catalog.data}
+            onSubmit={(input, media) => void save(input, media)}
+            onCancel={() => setEditing(null)}
+            saving={busy}
           />
         )}
-        {editing === "new" && <p className="mt-4 text-xs text-navy-500">Save the question first, then open it again to add a diagram or photo.</p>}
         {editing && !catalog.data && (catalog.error ? <ErrorState message={catalog.error.message} onRetry={catalog.reload} /> : <CardSkeleton lines={6} className="border-0 p-0 shadow-none" />)}
       </Modal>
 

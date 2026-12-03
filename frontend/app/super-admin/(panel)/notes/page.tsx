@@ -7,6 +7,7 @@ import { adminService } from "@/services/admin.service";
 import { adminNotesService, type NoteInput, type NoteItem } from "@/services/extras.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
+import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
 import { Badge } from "@/components/common/Badge";
@@ -196,6 +197,22 @@ export default function AdminNotesPage() {
   const [q, setQ] = useState("");
   const [owner, setOwner] = useState("all");
   const [editing, setEditing] = useState<NoteItem | "new" | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const toggleStatus = async (n: NoteItem) => {
+    if (togglingId === n.id) return;
+    const next = !n.isActive;
+    setTogglingId(n.id);
+    try {
+      const res = await adminNotesService.setStatus(n.id, next);
+      setData((prev) => (prev ?? []).map((x) => (x.id === n.id ? { ...x, isActive: res.isActive } : x)));
+      toast.success(res.isActive ? "Notes marked Active" : "Notes marked Inactive");
+    } catch (e) {
+      toast.error("Couldn't update status", e instanceof Error ? e.message : undefined);
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const owners = useMemo(() => Array.from(new Set((data ?? []).map((n) => n.ownerName ?? ""))).filter(Boolean).sort(), [data]);
   const rows = useMemo(
@@ -219,7 +236,7 @@ export default function AdminNotesPage() {
     <RequirePermission perm="catalog.manage">
       <PageHeader
         title="Notes"
-        description="Chapter-wise notes for each class and exam: write them here or upload a PDF. Students get them with that class's or exam's package; mark some free as samples."
+        description="Chapter-wise notes for each class and exam, written here or uploaded as PDF."
         action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>Add notes</Button>}
       />
       <Card>
@@ -271,7 +288,18 @@ export default function AdminNotesPage() {
                 ),
               },
               { key: "a", header: "Access", cell: (n) => (n.isFree ? <Badge tone="success">Free</Badge> : <Badge tone="accent">Package</Badge>) },
-              { key: "s", header: "Status", cell: (n) => (n.isActive ? <Badge tone="success">Visible</Badge> : <Badge>Hidden</Badge>) },
+              {
+                key: "s",
+                header: "Status",
+                cell: (n) => (
+                  <StatusToggleButton
+                    active={n.isActive}
+                    busy={togglingId === n.id}
+                    ariaLabel={n.isActive ? `Mark ${n.title} Inactive` : `Mark ${n.title} Active`}
+                    onToggle={() => void toggleStatus(n)}
+                  />
+                ),
+              },
               {
                 key: "x",
                 header: "",

@@ -5,7 +5,7 @@ import { BarList } from "@/components/charts/BarList";
 import { STATUS, masteryTone } from "@/components/charts/palette";
 import { SectionHeading } from "./SectionHeading";
 
-const TREND = [512, 538, 531, 566, 590, 604, 633, 651, 668, 702].map((v, i) => ({ label: `Test ${i + 1}`, value: v }));
+const TREND = [51, 54, 53, 57, 59, 60, 63, 65, 67, 70].map((v, i) => ({ label: `Test ${i + 1}`, value: v }));
 const TOPICS = [
   { label: "Projectile Motion", value: 82 },
   { label: "Newton's Laws", value: 74 },
@@ -15,26 +15,26 @@ const TOPICS = [
 
 export function AnalyticsPreview() {
   return (
-    <section className="border-y border-navy-100 bg-white py-20 sm:py-24">
+    <section className="border-y border-navy-100 bg-surface py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Performance analytics" title="Know exactly where you stand" description="Every test feeds a picture of your progress — by subject, by topic, over time — so the next step is always obvious." />
-        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div data-card className="rounded-3xl border border-navy-100 bg-surface p-6">
+        <SectionHeading eyebrow="Your report" title="See your progress after every test" description="Your score over time and your strong and weak topics, so you always know what to study next." />
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div data-card className="rounded-3xl border border-navy-100 bg-white p-6 shadow-card">
             <div className="flex items-baseline justify-between">
-              <p className="font-semibold text-navy-900">Skill score over time</p>
-              <span className="text-sm font-semibold text-success-700">+190 in 10 tests</span>
+              <p className="font-semibold text-navy-900">Your percentage, test by test</p>
+              <span className="text-sm font-semibold text-success-700">+19 points in 10 tests</span>
             </div>
             <div className="mt-4">
-              <LineChart data={TREND} ariaLabel="Example skill score over ten tests" />
+              <LineChart data={TREND} yMin={0} yMax={100} format={(v) => `${Math.round(v)}%`} ariaLabel="Example overall percentage over ten tests" />
             </div>
           </div>
-          <div data-card className="rounded-3xl border border-navy-100 bg-surface p-6">
-            <p className="font-semibold text-navy-900">Topic mastery</p>
+          <div data-card className="rounded-3xl border border-navy-100 bg-white p-6 shadow-card">
+            <p className="font-semibold text-navy-900">Strong and weak topics</p>
             <BarList
               className="mt-6"
               items={TOPICS.map((t) => {
                 const tone = masteryTone(t.value);
-                return { ...t, color: STATUS[tone], tag: tone === "good" ? "Strong" : tone === "warning" ? "Building" : "Focus" };
+                return { ...t, color: STATUS[tone], tag: tone === "good" ? "Strong" : tone === "warning" ? "Improving" : "Needs work" };
               })}
             />
           </div>

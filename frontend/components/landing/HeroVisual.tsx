@@ -5,7 +5,7 @@ import { cn } from "@/utils/cn";
 const OPTIONS = ["40 m", "80 m", "160 m", "20 m"];
 const PICKED = 0;
 
-/** Static product mockup: exam card + skill indicators (no animation). Purely illustrative. */
+/** Static product mockup: exam card + progress indicators (no animation). Purely illustrative. */
 export function HeroVisual() {
   return (
     <div className="relative mx-auto w-full max-w-[560px]" aria-hidden>
@@ -48,10 +48,10 @@ export function HeroVisual() {
         </div>
       </div>
 
-      {/* skill score */}
+      {/* overall percentage */}
       <div className="absolute -right-3 -top-8 sm:-right-10">
         <div className="rounded-2xl border border-navy-100 bg-white p-3 shadow-soft">
-          <ScoreRing value={742} max={1000} size={92} stroke={8} scoreColored label="Skill score" animated={false} />
+          <ScoreRing value={74} max={100} size={92} stroke={8} scoreColored label="Overall %" animated={false} />
         </div>
       </div>
 

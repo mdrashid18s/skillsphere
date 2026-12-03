@@ -41,7 +41,7 @@ class PasswordController extends Controller
 
         $wait = $request->boolean('resend') ? $this->otp->resend($user, OtpService::RESET) : $this->otp->issue($user, OtpService::RESET);
 
-        return $this->ok(array_filter(['email' => $email, 'resendAvailableIn' => $wait, 'demoOtp' => $this->otp->codeForScreen()], fn ($v) => $v !== null));
+        return $this->ok(['email' => $email, 'resendAvailableIn' => $wait]);
     }
 
     /** POST /auth/password/reset { email, code, password } → sets the new password, signs out everywhere, returns a fresh session. */
@@ -58,7 +58,7 @@ class PasswordController extends Controller
         }
 
         $this->otp->verify($user, $data['code'], OtpService::RESET);
-        $user->forceFill(['password' => $data['password']])->save();
+        $user->forceFill(['password' => $data['password'], 'password_auto_generated' => false])->save();
         $user->tokens()->delete();
 
         ['token' => $token, 'user' => $user] = $this->registration->signin($user->email, $data['password']);
@@ -66,20 +66,29 @@ class PasswordController extends Controller
         return $this->ok((new SessionResource($user, $token))->resolve($request));
     }
 
-    /** PUT /auth/password { currentPassword, password } → other devices are signed out, this one stays signed in. */
+    /** PUT /auth/password { currentPassword?, password } → other devices are signed out, this one stays signed in. */
     public function change(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'currentPassword' => ['required', 'string'],
-            'password' => ['required', 'string', 'max:72', 'different:currentPassword', Password::min(8)->letters()->numbers()],
-        ], ['password.different' => 'The new password must be different from the current one.']);
-
         $user = $request->user();
-        if (! Hash::check($data['currentPassword'], $user->password)) {
+        $needsCurrent = ! $user->password_auto_generated;
+
+        $rules = [
+            'password' => ['required', 'string', 'max:72', Password::min(8)->letters()->numbers()],
+        ];
+        if ($needsCurrent) {
+            $rules['currentPassword'] = ['required', 'string'];
+            $rules['password'][] = 'different:currentPassword';
+        } else {
+            $rules['currentPassword'] = ['nullable', 'string'];
+        }
+
+        $data = $request->validate($rules, ['password.different' => 'The new password must be different from the current one.']);
+
+        if ($needsCurrent && ! Hash::check($data['currentPassword'], $user->password)) {
             throw new ApiException(422, 'Your current password is incorrect.', 'validation_failed', ['currentPassword' => ['Your current password is incorrect.']]);
         }
 
-        $user->forceFill(['password' => $data['password']])->save();
+        $user->forceFill(['password' => $data['password'], 'password_auto_generated' => false])->save();
         $current = $user->currentAccessToken();
         $user->tokens()->when($current instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($current->getKey()))->delete();
 

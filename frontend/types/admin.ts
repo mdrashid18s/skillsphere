@@ -11,10 +11,8 @@ export interface AdminQuestion {
   examId?: string | null;
   subjectId?: string;
   topicId?: string;
-  subtopicId?: string;
   subject: string;
   topic: string;
-  subtopic: string;
   difficulty: Difficulty;
   text: string;
   /** Diagram / photo (uploaded separately). */
@@ -22,6 +20,8 @@ export interface AdminQuestion {
   /** Open reports from students. */
   openReports?: number;
   options: Record<OptionKey, string>;
+  /** Image of each answer option (null when it has none). */
+  optionImages?: Partial<Record<OptionKey, string | null>>;
   correctOption: OptionKey;
   explanation: string;
   marks: number;
@@ -36,11 +36,11 @@ export interface AdminQuestion {
   updatedAt: string;
 }
 
-export type AdminQuestionInput = Omit<AdminQuestion, "id" | "stats" | "updatedAt" | "imageUrl" | "openReports">;
+export type AdminQuestionInput = Omit<AdminQuestion, "id" | "stats" | "updatedAt" | "imageUrl" | "openReports" | "optionImages">;
 
 /* ------------------------------------------------------------ catalog management */
 
-export type CatalogType = "classes" | "boards" | "exams" | "subjects" | "topics" | "subtopics";
+export type CatalogType = "classes" | "boards" | "exams" | "subjects" | "topics";
 
 export interface AdminClass {
   id: string;
@@ -69,15 +69,7 @@ export interface AdminExam {
   questionCount: number;
 }
 
-export interface AdminSubtopic {
-  id: string;
-  name: string;
-  description?: string | null;
-  isActive?: boolean;
-  sortOrder: number;
-  questionCount: number;
-}
-
+/** A topic: questions and tests are per topic (there are no subtopics). */
 export interface AdminTopic {
   id: string;
   name: string;
@@ -85,12 +77,11 @@ export interface AdminTopic {
   isActive?: boolean;
   sortOrder: number;
   questionCount: number;
-  subtopics: AdminSubtopic[];
 }
 
 export type SubjectIcon = "atom" | "flask" | "sigma" | "dna" | "microscope" | "book";
 
-/** A subject belongs to ONE class or ONE entrance exam and owns its topics → subtopics. */
+/** A subject belongs to ONE class or ONE entrance exam and owns its topics. */
 export interface AdminSubject {
   id: string;
   name: string;
@@ -123,7 +114,6 @@ export interface CatalogPayloads {
   /** category + classId/examId only when creating: the owner can't change later. */
   subjects: { name: string; icon: SubjectIcon; description?: string | null; isActive?: boolean; category?: "class" | "entrance"; classId?: string | null; examId?: string | null };
   topics: { name: string; subjectId?: string };
-  subtopics: { name: string; topicId?: string };
 }
 
 /** Payload for POST/PUT /admin/questions (real API uses ids). */
@@ -133,10 +123,11 @@ export interface QuestionPayload {
   examId: string | null;
   subjectId: string;
   topicId: string;
-  subtopicId: string;
   difficulty: "easy" | "medium" | "hard";
   text: string;
   options: Record<"A" | "B" | "C" | "D", string>;
+  /** The options are images: their text is optional (the images are uploaded right after saving). */
+  optionImages?: boolean;
   correctOption: "A" | "B" | "C" | "D";
   explanation: string;
   marks: number;
@@ -157,12 +148,16 @@ export interface AdminStudent {
   verified: boolean;
   testsTaken: number;
   skillScore: number;
+  /** Average marks % over the student's tests (null before the first test). */
+  overallPercent?: number | null;
   lastActiveAt: string;
   status: "active" | "suspended";
   /** Tests started so far (each start uses a free test). */
   testsStarted?: number;
   /** Track the free tests cover (track of the first test); null before any test. */
   freeTrack?: "class" | "entrance" | null;
+  currentClass?: number | null;
+  targetExam?: string | null;
   freeTestsLeft?: number;
   /** Active exam/class plans. */
   plans?: { planName: string; testsLeft: number | null; endsAt: string | null }[];
@@ -175,12 +170,20 @@ export interface PlatformAnalytics {
   attemptsByDay: { date: string; attempts: number }[];
   subjectAccuracy: { subject: string; accuracy: number }[];
   difficultyMix: Record<Difficulty, number>;
+  questionBreakdown?: {
+    active: number;
+    inactive: number;
+    bilingual: number;
+    classCount: number;
+    entranceCount: number;
+    topSubjects: { subject: string; count: number }[];
+  };
 }
 
 export interface CatalogNode {
   id: string;
   name: string;
-  type: "class" | "exam" | "board" | "subject" | "topic" | "subtopic";
+  type: "class" | "exam" | "board" | "subject" | "topic";
   children?: CatalogNode[];
   questionCount?: number;
 }
@@ -192,7 +195,11 @@ export interface AdminResultRow {
   title: string;
   score: number;
   maxScore: number;
+  correct?: number;
+  incorrect?: number;
+  unattempted?: number;
   accuracy: number;
+  timeTakenSeconds?: number;
   status: "submitted" | "auto_submitted";
   /** Times the student left the test window. */
   focusLosses?: number;
@@ -200,6 +207,31 @@ export interface AdminResultRow {
   lateAnswers?: number;
   submitReason?: "time_up" | "left_window" | null;
   submittedAt: string;
+}
+
+export interface AdminCourseRank {
+  category: "class" | "entrance";
+  courseName: string | null;
+  position: number;
+  of: number;
+  avgPct?: number;
+}
+
+export interface AdminResultStudent {
+  userId: string;
+  name: string;
+  email: string;
+  mobile: string | null;
+  plans: string[];
+  courses: string[];
+  testsCount?: number;
+  rank?: { position: number; of: number; courseName?: string | null; avgPct?: number } | null;
+  courseRanks?: AdminCourseRank[];
+}
+
+export interface AdminStudentResults {
+  student: AdminResultStudent;
+  results: AdminResultRow[];
 }
 
 export interface QuestionReportItem {

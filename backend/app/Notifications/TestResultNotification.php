@@ -31,7 +31,7 @@ class TestResultNotification extends Notification implements ShouldQueue
             ->subject("Your result: {$attempt->test->title}")
             ->greeting('Hi '.strtok($notifiable->name, ' ').',')
             ->line("You scored **{$r->score} / {$r->max_score}** ({$percent}%) in {$attempt->test->title}.")
-            ->line("Correct: {$r->correct} · Wrong: {$r->incorrect} · Skipped: {$r->unattempted} · Accuracy: {$r->accuracy}%")
+            ->line("Correct: {$r->correct} · Wrong: {$r->incorrect} · Skipped: {$r->unattempted}")
             ->line("Skill score: **{$r->overall_skill_score}**".($r->skill_score_delta ? sprintf(' (%+d)', $r->skill_score_delta) : ''));
 
         $improve = collect($r->improvements ?? [])->take(3)->implode(', ');

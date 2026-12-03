@@ -20,15 +20,6 @@ class OtpService
 
     public const RESET = 'reset';
 
-    /** The last code issued by this instance (only exposed when testing.otp.show_on_screen is on). */
-    private ?string $lastCode = null;
-
-    /** The code to show on screen while email is not set up, otherwise null. */
-    public function codeForScreen(): ?string
-    {
-        return config('testing.otp.show_on_screen') ? $this->lastCode : null;
-    }
-
     /** Create (or replace) the pending code for a user and email it. Returns seconds until resend. */
     public function issue(User $user, string $purpose = self::VERIFY): int
     {
@@ -46,16 +37,13 @@ class OtpService
             'resend_available_at' => now()->addSeconds($cfg['resend_cooldown_seconds']),
         ]);
 
-        $this->lastCode = $code;
         try {
             // Sent at once, not queued: a code must arrive even if the queue worker is not running.
+            // The code only ever goes by email: it is never returned to the app.
             $user->notifyNow(new EmailOtpNotification($code, $cfg['ttl_minutes'], $purpose));
         } catch (Throwable $e) {
             Log::error('OTP email failed', ['user' => $user->id, 'error' => $e->getMessage()]);
-            // While codes are shown on screen the student can still continue; otherwise say so clearly.
-            if (! config('testing.otp.show_on_screen')) {
-                throw new ApiException(503, "We couldn't send the email right now. Please try again in a minute.", 'mail_failed');
-            }
+            throw new ApiException(503, "We couldn't send the email right now. Please try again in a minute.", 'mail_failed');
         }
 
         return $cfg['resend_cooldown_seconds'];

@@ -10,21 +10,31 @@ use App\Models\Subject;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Services\Testing\TestRules;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Public (no sign-in) catalog for the marketing pages:
  *   /tests/class, /tests/entrance           → every class / exam with its plan
- *   /tests/class/{slug}, /tests/entrance/{slug} → subjects → topics → subtopics and the free mock tests
+ *   /tests/class/{slug}, /tests/entrance/{slug} → subjects → topics and the free topic tests
  * Only active items are shown. Read straight from the database, so edits show immediately.
  */
 class PublicCatalogController extends Controller
 {
+    public const CACHE_VERSION_KEY = 'public:catalog:v';
+
     public function __construct(private readonly SubscriptionService $subscriptions, private readonly TestRules $rules) {}
+
+    public static function flushCache(): void
+    {
+        Cache::increment(self::CACHE_VERSION_KEY);
+    }
 
     /** GET /public/catalog */
     public function index(): JsonResponse
     {
-        return $this->ok((function () {
+        $v = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+
+        return $this->ok(Cache::remember("public:catalog:v{$v}:index", 120, function () {
             $questions = fn (string $col) => Question::query()->where('status', 'active')->whereNotNull($col)->groupBy($col)->selectRaw("{$col} AS k, COUNT(*) AS n")->pluck('n', 'k');
             $byClass = $questions('class_id');
             $byExam = $questions('entrance_exam_id');
@@ -57,23 +67,26 @@ class PublicCatalogController extends Controller
                         'planTests' => $plans->firstWhere('entrance_exam_id', $e->id)?->test_count,
                     ])->values()->all(),
             ];
-        })());
+        }));
     }
 
     /** GET /public/catalog/{category}/{slug} — category: class | entrance */
     public function show(string $category, string $slug): JsonResponse
     {
-        return $this->ok((function () use ($category, $slug) {
+        $v = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
+
+        return $this->ok(Cache::remember("public:catalog:v{$v}:{$category}:{$slug}", 120, function () use ($category, $slug) {
             $isClass = $category === 'class';
             $owner = $isClass
                 ? SchoolClass::query()->where('slug', $slug)->where('is_active', true)->firstOrFail()
                 : EntranceExam::query()->where('slug', $slug)->where('is_active', true)->firstOrFail();
 
             $subjects = $owner->subjects()->where('is_active', true)
-                ->with(['topics' => fn ($q) => $q->where('is_active', true), 'topics.subtopics' => fn ($q) => $q->where('is_active', true)])
+                ->with(['topics' => fn ($q) => $q->where('is_active', true)])
                 ->get();
+            // Active questions per topic (tests are per topic).
             $counts = Question::query()->where('status', 'active')->whereIn('subject_id', $subjects->pluck('id'))
-                ->groupBy('subtopic_id')->selectRaw('subtopic_id AS k, COUNT(*) AS n')->pluck('n', 'k');
+                ->groupBy('topic_id')->selectRaw('topic_id AS k, COUNT(*) AS n')->pluck('n', 'k');
             $plan = Plan::query()->where('is_active', true)->where($isClass ? 'class_id' : 'entrance_exam_id', $owner->id)->first();
             $rules = $this->rules->toApi($isClass ? $owner->id : null, $isClass ? null : $owner->id);
 
@@ -93,11 +106,11 @@ class PublicCatalogController extends Controller
                     'name' => $s->name,
                     'icon' => $s->icon,
                     'description' => $s->description,
-                    'questionCount' => $s->topics->flatMap->subtopics->sum(fn ($st) => (int) ($counts[$st->id] ?? 0)),
+                    'questionCount' => $s->topics->sum(fn ($t) => (int) ($counts[$t->id] ?? 0)),
                     'topics' => $s->topics->map(fn ($t) => [
                         'id' => (string) $t->id,
                         'name' => $t->name,
-                        'subtopics' => $t->subtopics->map(fn ($st) => ['id' => (string) $st->id, 'name' => $st->name, 'questionCount' => (int) ($counts[$st->id] ?? 0)])->values()->all(),
+                        'questionCount' => (int) ($counts[$t->id] ?? 0),
                     ])->values()->all(),
                 ])->values()->all(),
                 'freeTests' => $this->freeTests($subjects, $counts, $this->subscriptions->freeTestLimit()),
@@ -105,22 +118,21 @@ class PublicCatalogController extends Controller
                 'rules' => $rules,
                 'plan' => $plan ? ['id' => (string) $plan->id, 'name' => $plan->name, 'price' => $plan->price, 'testCount' => $plan->test_count, 'features' => $plan->promisedFeatures(), 'durationDays' => $plan->duration_days] : null,
             ];
-        })());
+        }));
     }
 
     /**
-     * Suggested free mock tests: subtopics that have questions, taken from the subjects in turn
+     * Suggested free topic tests: topics that have questions, taken from the subjects in turn
      * (Physics, Chemistry, Biology, Physics, …) so the free tests cover the whole syllabus.
      *
      * @return list<array<string, string|int>>
      */
     private function freeTests($subjects, $counts, int $limit): array
     {
-        $queues = $subjects->map(fn (Subject $s) => $s->topics->flatMap(fn ($t) => $t->subtopics->filter(fn ($st) => ($counts[$st->id] ?? 0) > 0)->map(fn ($st) => [
+        $queues = $subjects->map(fn (Subject $s) => $s->topics->filter(fn ($t) => ($counts[$t->id] ?? 0) > 0)->map(fn ($t) => [
             'subjectId' => (string) $s->id, 'subject' => $s->name, 'icon' => $s->icon,
             'topicId' => (string) $t->id, 'topic' => $t->name,
-            'subtopicId' => (string) $st->id, 'subtopic' => $st->name,
-        ]))->values()->all())->filter()->values()->all();
+        ])->values()->all())->filter()->values()->all();
 
         $out = [];
         for ($round = 0; count($out) < $limit; $round++) {

@@ -17,9 +17,9 @@ const makeTiers = (idPrefix: string, category: "class" | "entrance", name: strin
     testCount: 30,
     features: [
       "30 Practice tests for your syllabus",
-      "Chapter & topic-wise mock tests",
+      "Chapter & topic-wise tests",
       "Step-by-step detailed solutions",
-      "Skill score & topic mastery",
+      "Overall percentage & topic mastery",
     ],
     durationDays: null,
     isActive: true,
@@ -32,13 +32,13 @@ const makeTiers = (idPrefix: string, category: "class" | "entrance", name: strin
     examId: category === "entrance" ? idPrefix : null,
     scopeName: scope,
     name: `${name} Intermediate`,
-    description: `${name} Intermediate package (75 tests + practice papers)`,
+    description: `${name} Intermediate package (75 tests + practice tests)`,
     price: 149,
     testCount: 75,
     features: [
       "75 Practice tests for your syllabus",
-      "Practice papers (Set 1–10) for every subject",
-      "Full syllabus & term mock tests",
+      "Practice tests from any topics you pick",
+      "Topic tests to make every topic strong",
       "Step-by-step detailed solutions",
       "Target score & weak area insights",
     ],
@@ -53,14 +53,14 @@ const makeTiers = (idPrefix: string, category: "class" | "entrance", name: strin
     examId: category === "entrance" ? idPrefix : null,
     scopeName: scope,
     name: `${name} Advance`,
-    description: `${name} Advance package (150 tests + practice papers + Adaptive papers)`,
+    description: `${name} Advance package (150 tests + practice tests + adaptive tests)`,
     price: 249,
     testCount: 150,
     features: [
       "150 Practice tests for your syllabus",
-      "Practice papers (Set 1–10) for every subject",
+      "Practice tests from any topics you pick",
       "High-difficulty adaptive challenge papers",
-      "Full syllabus mocks with all core subjects",
+      "Practice tests across all core subjects",
       "Priority detailed solutions & performance gap analysis",
     ],
     durationDays: null,
@@ -125,7 +125,7 @@ export const adminSubscriptionService = {
     DEMO_MODE
       ? Promise.resolve({
           freeTestLimit: 5,
-          featurePresets: ["Adaptive analysis (50–60 min)", "Chapter-wise notes", "Detailed solutions & result analysis", "Skill score & topic mastery"],
+          featurePresets: ["Adaptive analysis (50–60 min)", "Chapter-wise notes", "Detailed solutions & result analysis", "Overall percentage & topic mastery"],
           testRules: { totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 },
           defaultConfig: { freeTestLimit: 5, testRules: {} },
         })
@@ -134,6 +134,7 @@ export const adminSubscriptionService = {
   batchUpdate: (plans: Array<{ id: string; price: number; testCount?: number | null; features?: string[]; isActive?: boolean; durationDays?: number | null }>): Promise<Plan[]> =>
     http.post("/admin/plans/batch-update", { plans }),
   savePlan: (input: PlanInput, id?: string): Promise<Plan[]> => (id ? http.put(`/admin/plans/${id}`, input) : http.post("/admin/plans", input)),
+  setPlanStatus: (id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> => http.put(`/admin/plans/${id}/status`, { isActive }),
   deletePlan: (id: string): Promise<Plan[]> => http.delete(`/admin/plans/${id}`),
   setFreeTests: (limit: number): Promise<{ freeTestLimit: number }> => http.put("/admin/free-tests", { limit }),
 

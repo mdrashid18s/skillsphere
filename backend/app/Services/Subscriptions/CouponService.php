@@ -35,7 +35,8 @@ class CouponService
             $fail('This coupon has expired.');
         }
         if ($coupon->plan_id && $coupon->plan_id !== $plan->id) {
-            $fail("This coupon is not for the {$plan->name} package.");
+            $for = Plan::query()->whereKey($coupon->plan_id)->value('name');
+            $fail($for ? "This coupon works only on the {$for} package, not {$plan->name}." : "This coupon is not for the {$plan->name} package.");
         }
         if ($coupon->max_uses !== null && $coupon->used_count >= $coupon->max_uses) {
             $fail('This coupon has been used up.');

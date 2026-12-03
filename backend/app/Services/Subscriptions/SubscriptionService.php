@@ -162,7 +162,11 @@ class SubscriptionService
             'entranceFreeUsed' => $totalUsed,
             'entranceFreeRemaining' => $totalRemaining,
             'active' => $this->current($user)->map(fn (Subscription $s) => $s->toApi())->values()->all(),
-            'pending' => Subscription::query()->where('user_id', $user->id)->where('status', Subscription::PENDING)->latest('id')->get()->map(fn (Subscription $s) => $s->toApi())->values()->all(),
+            // Awaiting approval: manual requests, and online payments that got stuck (a payment exists but
+            // isn't confirmed yet). An online order still in checkout, or abandoned, isn't listed.
+            'pending' => Subscription::query()->where('user_id', $user->id)->where('status', Subscription::PENDING)
+                ->where(fn ($q) => $q->whereNull('payment_order_id')->orWhereNotNull('payment_id'))
+                ->latest('id')->get()->map(fn (Subscription $s) => $s->toApi())->values()->all(),
         ];
     }
 
@@ -302,19 +306,22 @@ class SubscriptionService
     }
 
     /**
-     * The student's profile follows the course they bought, so the dashboard, test page and papers
-     * all use that course: a class package sets the class, an exam package sets the target exam.
+     * The course chosen in My Profile decides what the portal shows, so a package bought for another
+     * class or exam doesn't change it. Only when the profile has no class (for a class package) or no
+     * exam (for an exam package) yet does the bought course fill it in.
      */
     public function syncProfileCourse(Subscription $subscription): void
     {
+        $column = $subscription->class_id ? 'current_class' : 'target_exam';
         $value = $subscription->class_id
-            ? ['current_class' => SchoolClass::query()->whereKey($subscription->class_id)->value('level')]
-            : ['target_exam' => EntranceExam::query()->whereKey($subscription->entrance_exam_id)->value('short_name')];
-        if (reset($value) === null) {
+            ? SchoolClass::query()->whereKey($subscription->class_id)->value('level')
+            : EntranceExam::query()->whereKey($subscription->entrance_exam_id)->value('short_name');
+        $profile = Profile::query()->firstOrNew(['user_id' => $subscription->user_id]);
+        if ($value === null || filled($profile->{$column})) {
             return;
         }
 
-        Profile::query()->updateOrCreate(['user_id' => $subscription->user_id], $value);
+        $profile->forceFill([$column => $value])->save();
     }
 
     /** Packages start now; ends_at only when the package has a validity (duration_days). */

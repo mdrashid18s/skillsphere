@@ -2,33 +2,81 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import { SITE_URL } from "@/utils/seo";
+import { JsonLd } from "@/components/common/JsonLd";
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_IMAGE,
+  DEFAULT_KEYWORDS,
+  DEFAULT_TITLE,
+  INDEX_ROBOTS,
+  organizationJsonLd,
+  SITE_NAME,
+  SITE_URL,
+  webSiteJsonLd,
+} from "@/utils/seo";
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const display = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-display", display: "swap", weight: ["500", "600", "700", "800"] });
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  openGraph: { type: "website", siteName: "SkillSphere", locale: "en_IN" },
-  keywords: ["online test", "mock test", "NEET mock test", "JEE mock test", "BITSAT mock test", "class wise test", "adaptive test", "CBSE practice test"],
-  title: { default: "SkillSphere — Adaptive testing for students", template: "%s · SkillSphere" },
-  description: "An intelligent testing platform that adapts to your learning level and helps you improve every day. Class 1–12 and NEET, JEE, BITSAT practice.",
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME, url: `${SITE_URL}/` }],
+  creator: "Areez Software",
+  publisher: SITE_NAME,
+  category: "Education",
+  keywords: DEFAULT_KEYWORDS,
+  title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
+  description: DEFAULT_DESCRIPTION,
+  robots: INDEX_ROBOTS,
+  formatDetection: { email: false, address: false, telephone: false },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_IN",
+    url: `${SITE_URL}/`,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [{ url: DEFAULT_IMAGE, width: 1200, height: 630, alt: DEFAULT_TITLE }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [DEFAULT_IMAGE],
+  },
   icons: {
     icon: "/icon.png",
     shortcut: "/favicon.ico",
     apple: "/icon.png",
   },
+  manifest: "/manifest.webmanifest",
+  ...(googleVerification || bingVerification
+    ? {
+        verification: {
+          ...(googleVerification ? { google: googleVerification } : {}),
+          ...(bingVerification ? { other: { "msvalidate.01": bingVerification } } : {}),
+        },
+      }
+    : {}),
 };
 
 export const viewport: Viewport = {
   themeColor: "#18202F",
   width: "device-width",
   initialScale: 1,
+  maximumScale: 5,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`} data-scroll-behavior="smooth">
+    <html lang="en-IN" className={`${sans.variable} ${display.variable}`} data-scroll-behavior="smooth">
+      <head>
+        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={webSiteJsonLd()} />
+      </head>
       <body>
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-soft">
           Skip to content

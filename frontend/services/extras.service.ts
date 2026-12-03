@@ -1,5 +1,5 @@
 import type { AuthSession } from "@/types/auth";
-import type { AccessSummary, CheckoutOrder } from "@/types/subscription";
+import type { AccessSummary, CartQuote, CheckoutOrder, Receipt } from "@/types/subscription";
 import type { AdminQuestion, QuestionReportItem, RevenueReport } from "@/types/admin";
 import type { OptionKey, Difficulty } from "@/types/test";
 import { ApiError } from "@/types/api";
@@ -21,7 +21,8 @@ export const passwordService = {
   /** Sends a 6-digit reset code (same answer whether or not the email has an account). */
   forgot: (email: string, resend = false): Promise<CodeSent> => (DEMO_MODE ? demoOnly() : http.post("/auth/password/forgot", { email, resend })),
   reset: (email: string, code: string, password: string): Promise<AuthSession> => (DEMO_MODE ? demoOnly() : http.post("/auth/password/reset", { email, code, password })),
-  change: (currentPassword: string, password: string): Promise<void> => (DEMO_MODE ? demoOnly() : http.put("/auth/password", { currentPassword, password })),
+  change: (currentPassword: string | undefined, password: string): Promise<void> =>
+    DEMO_MODE ? demoOnly() : http.put("/auth/password", currentPassword ? { currentPassword, password } : { password }),
 };
 
 /* ------------------------------------------------------------------ payment */
@@ -29,7 +30,17 @@ export const passwordService = {
 export const paymentService = {
   /** A coupon that makes the package free returns { free: true } (already active, nothing to pay). */
   checkout: (planId: string, coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionId: string }> => http.post("/subscription/checkout", { planId: Number(planId), coupon: coupon || undefined }),
+  /** One payment for every package in the cart. */
+  checkoutCart: (planIds: string[], coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionIds: string[] }> =>
+    http.post("/subscription/checkout", { planIds: planIds.map(Number), coupon: coupon || undefined }),
+  /** The cart priced, with the coupon on the package it helps most. */
+  quoteCart: (planIds: string[], coupon?: string): Promise<CartQuote> => http.post("/subscription/cart", { planIds: planIds.map(Number), coupon: coupon || undefined }),
   verify: (p: { orderId: string; paymentId: string; signature: string }): Promise<AccessSummary> => http.post("/subscription/checkout/verify", p),
+  /** Checkout closed or the payment failed: closes the order's pending requests. */
+  cancel: (orderId: string, reason?: string): Promise<AccessSummary> => http.post("/subscription/checkout/cancel", { orderId, reason: reason?.slice(0, 200) }),
+  /** The student's receipts (newest first) and one full receipt. */
+  receipts: (): Promise<Receipt[]> => (DEMO_MODE ? Promise.resolve([]) : http.get("/subscription/receipts")),
+  receipt: (id: string): Promise<Receipt> => http.get(`/subscription/receipts/${encodeURIComponent(id)}`),
 };
 
 /* ------------------------------------------------------------------ notes */
@@ -140,6 +151,7 @@ const toForm = (n: NoteInput) => {
 export const adminNotesService = {
   list: (q?: { category?: string; ownerId?: string; q?: string }): Promise<NoteItem[]> => http.get("/admin/notes", { query: q }),
   save: (input: NoteInput, id?: string): Promise<NoteItem> => http.post(id ? `/admin/notes/${id}` : "/admin/notes", toForm(input), { timeout: 120_000 }),
+  setStatus: (id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> => http.put(`/admin/notes/${id}/status`, { isActive }),
   remove: (id: string): Promise<void> => http.delete(`/admin/notes/${id}`),
   openFile: (n: Pick<NoteItem, "id" | "fileName">) => openPdf(`/notes/${n.id}/file`, n.fileName),
 };
@@ -151,14 +163,13 @@ export interface MistakeItem {
   text: string;
   textHi?: string | null;
   imageUrl?: string | null;
-  options: { key: OptionKey; text: string; textHi?: string | null }[];
+  options: { key: OptionKey; text: string; textHi?: string | null; imageUrl?: string | null }[];
   selected: OptionKey;
   correctOption: OptionKey;
   explanation: string;
   explanationHi?: string | null;
   subject?: string;
   topic?: string;
-  subtopic?: string;
   difficulty: Difficulty;
   answeredAt?: string;
 }
@@ -213,6 +224,13 @@ export const adminReportsService = {
     return http.post(`/admin/questions/${questionId}/image`, f, { timeout: 60_000 });
   },
   deleteQuestionImage: (questionId: string): Promise<AdminQuestion> => http.delete(`/admin/questions/${questionId}/image`),
+  /** An image as answer option A–D. */
+  uploadOptionImage: (questionId: string, label: "A" | "B" | "C" | "D", file: File): Promise<AdminQuestion> => {
+    const f = new FormData();
+    f.set("image", file);
+    return http.post(`/admin/questions/${questionId}/options/${label}/image`, f, { timeout: 60_000 });
+  },
+  deleteOptionImage: (questionId: string, label: "A" | "B" | "C" | "D"): Promise<AdminQuestion> => http.delete(`/admin/questions/${questionId}/options/${label}/image`),
   /** Downloads the students CSV with the auth header. */
   async exportStudents(): Promise<void> {
     const res = await fetch(API_BASE_URL + "/admin/students/export", { headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` } });

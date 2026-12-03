@@ -178,7 +178,7 @@ export const demoCatalog = {
   },
   async topics(subjectId: string): Promise<Topic[]> {
     await latency(250);
-    return (findSubject(subjectId)?.topics ?? []).map((t) => ({ id: t.id, name: t.name, subjectId, subtopicCount: t.subtopics.length }));
+    return (findSubject(subjectId)?.topics ?? []).map((t) => ({ id: t.id, name: t.name, subjectId, questionCount: t.subtopics.length * 10 }));
   },
   async subtopics(subjectId: string, topicId: string): Promise<Subtopic[]> {
     await latency(250);
@@ -439,14 +439,17 @@ function subjectSkillsFor(attempts: ServerAttempt[]): SubjectSkill[] {
   });
 }
 
+/** Same rule as the API: consecutive test days, and Sunday is a rest day that never breaks the streak. */
 function streak(attempts: ServerAttempt[]): number {
   const days = new Set(attempts.map((a) => (a.submittedAt ?? "").slice(0, 10)));
+  const key = (d: Date) => d.toISOString().slice(0, 10);
   let n = 0;
   const d = new Date();
-  if (!days.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
-  while (days.has(d.toISOString().slice(0, 10))) {
-    n++;
-    d.setDate(d.getDate() - 1);
+  if (!days.has(key(d))) d.setUTCDate(d.getUTCDate() - 1);
+  for (;;) {
+    if (days.has(key(d))) n++;
+    else if (d.getUTCDay() !== 0) break;
+    d.setUTCDate(d.getUTCDate() - 1);
   }
   return n;
 }
@@ -505,7 +508,7 @@ export const demoInsights = {
       skillScoreDelta: history.length > 1 ? (u.skillScore ?? 0) - prev : 0,
       testsCompleted: done.length,
       averageAccuracy: done.length ? Math.round(done.reduce((s, a) => s + (a.result?.accuracy ?? 0), 0) / done.length) : 0,
-      weeklyGoal: { completed: done.filter((a) => new Date(a.submittedAt ?? 0).getTime() > weekAgo).length, target: 3 },
+      weeklyGoal: { completed: done.filter((a) => new Date(a.submittedAt ?? 0).getTime() > weekAgo).length, target: 6 },
       learningProgress: totalSub ? Math.round((mastery.length / totalSub) * 100) : 0,
       streakDays: streak(done),
       recentResults: recent.filter((r) => r.status !== "in_progress").slice(0, 5),
@@ -568,10 +571,8 @@ function adminQuestions(): AdminQuestion[] {
             examId: isClass ? null : exam,
             subjectId: s.id,
             topicId: t.id,
-            subtopicId: `${t.id}:${st.id}`,
             subject: s.name,
             topic: t.name,
-            subtopic: st.name,
             difficulty: q.difficulty,
             text: q.text,
             options: { A: q.options[0], B: q.options[1], C: q.options[2], D: q.options[3] },
@@ -689,10 +690,9 @@ export const demoAdmin = {
     const cat = demoAdminCatalog();
     const subject = cat.subjects.find((s) => s.id === p.subjectId);
     const topic = subject?.topics.find((t) => t.id === p.topicId);
-    const subtopic = topic?.subtopics.find((st) => st.id === p.subtopicId);
     const scope = p.category === "class" ? cat.classes.find((c) => c.id === p.classId)?.name : cat.exams.find((e) => e.id === p.examId)?.shortName;
-    if (!subject || !topic || !subtopic || !scope) throw new ApiError(422, { message: "Validation failed", code: "validation_failed", errors: { subtopicId: ["Subtopic, topic and subject do not match."] } });
-    const input: AdminQuestionInput = { ...p, scope, subject: subject.name, topic: topic.name, subtopic: subtopic.name };
+    if (!subject || !topic || !scope) throw new ApiError(422, { message: "Validation failed", code: "validation_failed", errors: { topicId: ["This topic does not belong to the selected subject."] } });
+    const input: AdminQuestionInput = { ...p, scope, subject: subject.name, topic: topic.name };
     return upsertAdminQuestion(input, id);
   },
 
@@ -736,7 +736,7 @@ export const demoAdmin = {
     await latency(200);
     requireAdmin();
     // Demo mode keeps one global rule set; per-course overrides need the real backend.
-    return { mockQuestions: 90, mockMinutes: 120, screenLock: true, maxWarnings: 3, ...demoRules, courses: [] };
+    return { mockQuestions: 90, mockMinutes: 120, practiceQuestions: 30, practiceMinutes: 40, screenLock: true, maxWarnings: 3, ...demoRules, courses: [] };
   },
 
   async updateTestRules(r: TestSummaryConfig): Promise<AdminTestRules> {
@@ -761,7 +761,7 @@ export const demoAdmin = {
             id: `${prefix}-${t.id}`,
             name: t.name,
             type: "topic",
-            children: t.subtopics.map((st) => ({ id: `${prefix}-${st.id}`, name: st.name, type: "subtopic", questionCount: generatePool(st.id, 40, 1).length })),
+            questionCount: t.subtopics.reduce((n, st) => n + generatePool(st.id, 40, 1).length, 0),
           })),
         };
       });

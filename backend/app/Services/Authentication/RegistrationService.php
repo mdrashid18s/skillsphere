@@ -17,7 +17,7 @@ class RegistrationService
     /**
      * Students sign up directly on the platform.
      *
-     * @return array{email: string, resendAvailableIn: int, demoOtp?: string}
+     * @return array{email: string, resendAvailableIn: int}
      */
     public function register(array $data): array
     {
@@ -61,10 +61,11 @@ class RegistrationService
                 ]);
             }
 
-            // email_verified_at is not mass-assignable, so it is set explicitly.
-            if ($isPreVerified) {
-                $user->forceFill(['email_verified_at' => now()])->save();
-            }
+            // email_verified_at & password_auto_generated are not mass-assignable, so set explicitly.
+            $user->forceFill(array_filter([
+                'email_verified_at' => $isPreVerified ? now() : null,
+                'password_auto_generated' => $isPreVerified && ! empty($data['auto_password']),
+            ], fn ($v) => $v !== null))->save();
 
             return $user;
         });
@@ -85,7 +86,7 @@ class RegistrationService
 
         $wait = $this->otp->issue($user);
 
-        return array_filter(['email' => $email, 'resendAvailableIn' => $wait, 'demoOtp' => $this->otp->codeForScreen()], fn ($v) => $v !== null);
+        return ['email' => $email, 'resendAvailableIn' => $wait];
     }
 
     /** Verify OTP, mark email verified, create the profile and issue a Sanctum token. */

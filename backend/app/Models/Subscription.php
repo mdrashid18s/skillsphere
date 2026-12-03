@@ -96,6 +96,8 @@ class Subscription extends Model
             'endsAt' => $this->ends_at?->toIso8601String(),
             'note' => $this->note,
             'paidOnline' => $this->paid_at !== null,
+            // Pending only: "payment" = an online payment is stuck waiting for confirmation; "approval" = a manual request.
+            'awaiting' => $this->status === self::PENDING ? ($this->payment_order_id ? 'payment' : 'approval') : null,
             'listPrice' => $this->list_price,
             'couponCode' => $this->coupon_code,
             'refundedAt' => $this->refunded_at?->toIso8601String(),

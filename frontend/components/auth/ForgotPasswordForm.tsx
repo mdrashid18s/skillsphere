@@ -10,7 +10,8 @@ import { useToast } from "@/contexts/ToastContext";
 import { passwordService } from "@/services/extras.service";
 import { resendOtp } from "@/services/auth.service";
 import { ApiError } from "@/types/api";
-import { writeJSON } from "@/utils/storage";
+import { useAuthModal } from "@/contexts/AuthModalContext";
+import { DEMO_MODE } from "@/utils/config";
 import { cleanEmail, emailError, passwordError } from "@/utils/validation";
 import { greetingName } from "@/utils/format";
 import { homeFor } from "./RedirectIfSignedIn";
@@ -21,6 +22,7 @@ export function ForgotPasswordForm() {
   const params = useSearchParams();
   const toast = useToast();
   const { acceptSession } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const [step, setStep] = useState<"email" | "reset">("email");
   const [email, setEmail] = useState(() => cleanEmail(params.get("email") ?? ""));
   const [code, setCode] = useState("");
@@ -32,15 +34,14 @@ export function ForgotPasswordForm() {
   const [loading, setLoading] = useState(false);
   const [unverified, setUnverified] = useState(false);
 
-  /** Unverified account: send a new sign-up code and go to the verification page. */
+  /** Unverified account: send a new sign-up code and open the verification step of the pop-up. */
   const verifyNow = async () => {
     try {
-      const r = await resendOtp(email);
-      writeJSON("ss_pending_verification", { email: r.email, resendAvailableIn: r.resendAvailableIn, demoOtp: r.demoOtp, at: Date.now() }, "session");
+      await resendOtp(email);
     } catch {
       /* a code may still be valid */
     }
-    router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+    openAuthModal({ view: "verify", email });
   };
 
   useEffect(() => {
@@ -131,7 +132,7 @@ export function ForgotPasswordForm() {
               Change
             </button>
           </div>
-          {demoOtp && (
+          {DEMO_MODE && demoOtp && (
             <button type="button" onClick={() => setCode(demoOtp)} className="w-full rounded-xl border border-dashed border-accent-400 bg-accent-50 px-3.5 py-2.5 text-left text-sm text-navy-700">
               Email is not set up yet. Your code: <span className="font-mono font-bold tracking-widest text-navy-900">{demoOtp}</span> <span className="text-xs text-navy-500">(tap to fill)</span>
             </button>
@@ -170,7 +171,7 @@ export function ForgotPasswordForm() {
         )}
       </div>
 
-      <button type="button" onClick={() => router.push("/signin")} className="mx-auto flex items-center gap-1.5 text-sm font-medium text-navy-500 hover:text-navy-900">
+      <button type="button" onClick={() => openAuthModal({ view: "signin", email })} className="mx-auto flex items-center gap-1.5 text-sm font-medium text-navy-500 hover:text-navy-900">
         <ArrowLeft className="h-4 w-4" /> Back to sign in
       </button>
     </form>

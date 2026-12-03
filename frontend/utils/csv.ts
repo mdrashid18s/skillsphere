@@ -32,12 +32,13 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-export const IMPORT_COLUMNS = ["category", "scope", "subject", "topic", "subtopic", "difficulty", "question", "option_a", "option_b", "option_c", "option_d", "correct_option", "explanation", "marks"] as const;
+/** Questions go to a topic (there are no subtopics). A "subtopic" column in older sheets is ignored. */
+export const IMPORT_COLUMNS = ["category", "scope", "subject", "topic", "difficulty", "question", "option_a", "option_b", "option_c", "option_d", "correct_option", "explanation", "marks"] as const;
 
 export const SAMPLE_CSV =
   IMPORT_COLUMNS.join(",") +
-  "\nentrance,JEE Main,Physics,Kinematics,Projectile Motion,medium,\"A ball is projected at 45° with 20 m/s. Range? (g = 10 m/s²)\",40 m,20 m,80 m,10 m,A,\"R = u² sin2θ / g = 400/10 = 40 m\",4" +
-  "\nclass,Class 10,Mathematics,Algebra,Linear Equations,easy,Solve 2x + 3 = 11,4,3,5,7,A,2x = 8 so x = 4,4\n";
+  "\nentrance,JEE Main,Physics,Kinematics,medium,\"A ball is projected at 45° with 20 m/s. Range? (g = 10 m/s²)\",40 m,20 m,80 m,10 m,A,\"R = u² sin2θ / g = 400/10 = 40 m\",4" +
+  "\nclass,Class 10,Mathematics,Algebra,easy,Solve 2x + 3 = 11,4,3,5,7,A,2x = 8 so x = 4,4\n";
 
 /** Validate rows client-side for preview. The server re-validates everything on import. */
 export function toImportRows(table: string[][]): { rows: BulkImportRow[]; headerError: string | null } {
@@ -58,7 +59,7 @@ export function toImportRows(table: string[][]): { rows: BulkImportRow[]; header
     if (category !== "class" && category !== "entrance") errors.push("category must be class or entrance");
     if (!["easy", "medium", "hard"].includes(difficulty)) errors.push("difficulty must be easy, medium or hard");
     if (!["A", "B", "C", "D"].includes(correct)) errors.push("correct_option must be A–D");
-    (["scope", "subject", "topic", "subtopic", "question", "option_a", "option_b", "option_c", "option_d"] as const).forEach((c) => !get(c) && errors.push(`${c} is required`));
+    (["scope", "subject", "topic", "question", "option_a", "option_b", "option_c", "option_d"] as const).forEach((c) => !get(c) && errors.push(`${c} is required`));
     const opts = [get("option_a"), get("option_b"), get("option_c"), get("option_d")];
     if (new Set(opts.map((o) => o.toLowerCase())).size < 4 && opts.every(Boolean)) errors.push("options must be distinct");
     if (!Number.isFinite(marks) || marks <= 0) errors.push("marks must be a positive number");
@@ -68,7 +69,6 @@ export function toImportRows(table: string[][]): { rows: BulkImportRow[]; header
       scope: get("scope"),
       subject: get("subject"),
       topic: get("topic"),
-      subtopic: get("subtopic"),
       difficulty: difficulty as Difficulty,
       text: get("question"),
       options: { A: opts[0] ?? "", B: opts[1] ?? "", C: opts[2] ?? "", D: opts[3] ?? "" },

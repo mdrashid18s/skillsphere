@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Password fields have our own show/hide eye: hide the browser's built-in one (Edge / old IE),
+ * so there is never a second eye, and its clear (×) button too. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /* ------------------------------------------------------------------ text size (A− / A / A+)
  * Set by PreferencesProvider as <html data-font-size="small|medium|large">.
  * rem-based sizes follow the root font size; fixed px sizes use the same scale below. */
@@ -31,8 +38,26 @@ html .text-\[52px\] { font-size: calc(52px * var(--fs-scale)); }
 html .text-\[54px\] { font-size: calc(54px * var(--fs-scale)); }
 
 @layer base {
+  /* Design tokens (the same values as tailwind.config.ts). Use these in CSS; use the Tailwind names in markup. */
   :root {
     color-scheme: light;
+    --c-primary: #1C2541;        /* brand navy: main buttons, solid brand fills */
+    --c-primary-hover: #28335A;
+    --c-accent: #3E55C8;         /* royal indigo: links, highlights, courses, focus */
+    --c-success: #059669;        /* emerald */
+    --c-info: #2B62C4;           /* blue */
+    --c-violet: #6B4FC8;         /* iris */
+    --c-warning: #D97706;        /* amber */
+    --c-gold: #A97620;           /* rewards */
+    --c-streak: #EA580C;         /* orange */
+    --c-danger: #DC2626;
+    --c-slate: #465165;
+    --c-bg: #F7F8FA;
+    --c-surface: #FFFFFF;
+    --c-border: #E8EBF1;
+    --c-text: #18202F;
+    --c-text-2: #465165;
+    --c-text-muted: #5B6679;
   }
   html {
     -webkit-tap-highlight-color: transparent;
@@ -41,9 +66,13 @@ html .text-\[54px\] { font-size: calc(54px * var(--fs-scale)); }
   body {
     @apply bg-surface font-sans text-navy-900 antialiased;
     font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
   }
   h1, h2, h3, h4 {
     @apply font-display tracking-tight;
+  }
+  :focus-visible {
+    outline-offset: 2px;
   }
   ::selection {
     @apply bg-primary-100 text-primary-900;
@@ -54,13 +83,13 @@ html .text-\[54px\] { font-size: calc(54px * var(--fs-scale)); }
     accent-color: theme("colors.navy.900");
   }
   :focus-visible {
-    outline-color: theme("colors.primary.500");
+    outline-color: theme("colors.royal.500");
   }
 }
 
 @layer utilities {
   .text-gradient {
-    @apply bg-gradient-to-r from-accent-500 to-accent-600 bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-royal-600 to-royal-800 bg-clip-text text-transparent;
   }
   .bg-dots {
     background-image: radial-gradient(rgba(24, 32, 47, 0.08) 1px, transparent 1px);
@@ -69,6 +98,14 @@ html .text-\[54px\] { font-size: calc(54px * var(--fs-scale)); }
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: theme("colors.navy.200") transparent;
+  }
+  /* Scrolls with the wheel / touch but shows no scrollbar (the sidebar's icon rail, where a bar would squeeze the icons). */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -90,69 +127,82 @@ html .text-\[54px\] { font-size: calc(54px * var(--fs-scale)); }
 }
 
 /* ------------------------------------------------------------------ card hover
-   Every card (shadow-card, or data-card for cards with their own shadow) gets a soft lift on hover:
-   deeper shadow and a warm gold edge; cards laid out in a grid, and clickable cards, also rise a little.
+   Every card (shadow-card, or data-card for cards with their own shadow) gets a quiet lift on hover:
+   a softer, deeper shadow and a slightly stronger edge; cards in a grid, and clickable cards, rise 2px.
    Opt out with .no-hover. Only on devices that can hover, and without movement for reduced motion. */
 @media (hover: hover) {
   .shadow-card:not(.no-hover),
   [data-card]:not(.no-hover) {
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
   }
   .shadow-card:not(.no-hover):hover,
   [data-card]:not(.no-hover):hover {
-    box-shadow: 0 18px 38px -18px rgba(24, 32, 47, 0.28), 0 3px 8px -2px rgba(24, 32, 47, 0.06);
-    border-color: rgba(201, 162, 77, 0.55);
+    box-shadow: 0 12px 28px -14px rgba(16, 24, 40, 0.18), 0 2px 6px -2px rgba(16, 24, 40, 0.05);
+    border-color: rgba(28, 37, 65, 0.16);
   }
   .grid > .shadow-card:not(.no-hover):hover,
   .grid > [data-card]:not(.no-hover):hover,
   a.shadow-card:not(.no-hover):hover,
   a[data-card]:not(.no-hover):hover,
   button.shadow-card:not(.no-hover):hover {
-    transform: translateY(-4px);
+    transform: translateY(-2px);
   }
+}
+
+/* ------------------------------------------------------------------ tones
+   A tone gives an element (and everything inside it) a meaning-based colour set:
+     --tone-fg (icon/text) · --tone-solid (fill on hover, bars) · --tone-bg (pale tile) · --tone-ring (hairline)
+     --tone-wash (very pale card tint).
+   Put `tone-success`, `tone-info`… on a card, a row or a tile; icon chips and `.tint` inside follow it.
+   Without a tone, tiles use the indigo tone. */
+.tone-indigo  { --tone-fg: #3243A3; --tone-solid: #3E55C8; --tone-bg: #F3F5FD; --tone-ring: #E0E5F8; --tone-wash: #F7F8FE; }
+.tone-success { --tone-fg: #047857; --tone-solid: #059669; --tone-bg: #ECFDF5; --tone-ring: #CDF3E1; --tone-wash: #F3FCF8; }
+.tone-info    { --tone-fg: #244F9E; --tone-solid: #2B62C4; --tone-bg: #F0F6FF; --tone-ring: #D7E6FB; --tone-wash: #F6F9FF; }
+.tone-violet  { --tone-fg: #5A40AA; --tone-solid: #6B4FC8; --tone-bg: #F6F4FE; --tone-ring: #E6E0FA; --tone-wash: #FAF8FF; }
+.tone-warning { --tone-fg: #B45309; --tone-solid: #D97706; --tone-bg: #FFFBEB; --tone-ring: #FBEBC0; --tone-wash: #FFFDF5; }
+.tone-gold    { --tone-fg: #865B1C; --tone-solid: #A97620; --tone-bg: #FDF9EE; --tone-ring: #F3E5BD; --tone-wash: #FEFCF6; }
+.tone-orange  { --tone-fg: #C2410C; --tone-solid: #EA580C; --tone-bg: #FFF7ED; --tone-ring: #FEE3C8; --tone-wash: #FFFBF6; }
+.tone-danger  { --tone-fg: #B91C1C; --tone-solid: #DC2626; --tone-bg: #FEF2F2; --tone-ring: #FBDADA; --tone-wash: #FFF8F8; }
+.tone-slate   { --tone-fg: #353F52; --tone-solid: #465165; --tone-bg: #F5F6F9; --tone-ring: #E3E7EE; --tone-wash: #FAFBFC; }
+.tone-navy    { --tone-fg: #1C2541; --tone-solid: #1C2541; --tone-bg: #F2F4F8; --tone-ring: #E3E7F1; --tone-wash: #F8F9FB; }
+
+/* A card with a very pale wash of its tone at the top and a tone-coloured hairline. */
+.tint {
+  background-image: linear-gradient(180deg, var(--tone-wash, #F7F8FE) 0%, #FFFFFF 72%);
+  border-color: var(--tone-ring, #E0E5F8) !important;
+}
+/* A flat pale tone box (stat boxes, code boxes). */
+.tint-flat {
+  background-color: var(--tone-bg, #F3F5FD);
+  border-color: var(--tone-ring, #E0E5F8);
 }
 
 /* ------------------------------------------------------------------ card icon chips
    The small square icon at the top of a card (a rounded box holding one icon):
-   at rest a soft cream tile with a gold outline icon; when the card is hovered it fills with
-   a gold gradient and the icon turns deep brown. Same look on every card of the site. */
-:is(.shadow-card, [data-card]):not(.no-hover) :is(span, div).place-items-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):has(> svg) {
-  background: linear-gradient(180deg, #fffbf3 0%, #f7eedb 100%) !important;
-  color: #a2803d !important;
-  box-shadow: inset 0 0 0 1px rgba(201, 162, 77, 0.28), 0 6px 14px -10px rgba(154, 123, 63, 0.45) !important;
-  transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@media (hover: hover) {
-  :is(.shadow-card, [data-card]):not(.no-hover):hover :is(span, div).place-items-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):has(> svg) {
-    background: linear-gradient(145deg, #ecd08a 0%, #c9a24d 52%, #a9843a 100%) !important;
-    color: #4a3613 !important;
-    box-shadow: 0 10px 22px -10px rgba(169, 132, 58, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
-    transform: scale(1.04);
-  }
-}
-/* The same tile anywhere on the site (lists, steps, empty states, dialogs): add `icon-chip`.
-   It fills with gold when its row, link, button, group or card is hovered. */
+   at rest a pale tile in the card's tone with the tone's icon colour; when the card is hovered it fills
+   with the tone colour and the icon turns white. Flat fills, no gradients. Same behaviour on every card. */
+:is(.shadow-card, [data-card]):not(.no-hover) :is(span, div).place-items-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):has(> svg),
 .icon-chip {
-  background: linear-gradient(180deg, #fffbf3 0%, #f7eedb 100%) !important;
-  color: #a2803d !important;
-  box-shadow: inset 0 0 0 1px rgba(201, 162, 77, 0.28), 0 6px 14px -10px rgba(154, 123, 63, 0.45) !important;
-  transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--tone-bg, #F3F5FD) !important;
+  color: var(--tone-fg, #3243A3) !important;
+  box-shadow: inset 0 0 0 1px var(--tone-ring, #E0E5F8) !important;
+  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
 }
 @media (hover: hover) {
+  :is(.shadow-card, [data-card]):not(.no-hover):hover :is(span, div).place-items-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):has(> svg),
   :is(li, a, button, label, .group, .shadow-card, [data-card]):hover .icon-chip,
   .icon-chip:hover {
-    background: linear-gradient(145deg, #ecd08a 0%, #c9a24d 52%, #a9843a 100%) !important;
-    color: #4a3613 !important;
-    box-shadow: 0 10px 22px -10px rgba(169, 132, 58, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
-    transform: scale(1.04);
+    background: var(--tone-solid, #3E55C8) !important;
+    color: #ffffff !important;
+    box-shadow: inset 0 0 0 1px var(--tone-solid, #3E55C8) !important;
   }
 }
-/* On dark cards the tile stays readable: a translucent gold tile instead of cream. */
+/* On dark cards the tile stays readable: a translucent blue tile. */
 :is(.bg-navy-900, .bg-navy-950, .on-dark) .icon-chip:not(:hover),
 :is(.bg-navy-900, .bg-navy-950) :is(span, div).place-items-center:is(.rounded-lg, .rounded-xl, .rounded-2xl):has(> svg) {
-  background: rgba(201, 162, 77, 0.16) !important;
-  color: #e3c27a !important;
-  box-shadow: inset 0 0 0 1px rgba(201, 162, 77, 0.3) !important;
+  background: rgba(174,184,211, 0.16) !important;
+  color: #C9D0E2 !important;
+  box-shadow: inset 0 0 0 1px rgba(174,184,211, 0.3) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

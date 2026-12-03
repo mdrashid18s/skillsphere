@@ -10,7 +10,7 @@ use App\Models\Subject;
 /**
  * Test rules, all controlled by the super admin:
  *  - global rules (question count, duration, marking) in platform_settings('test_rules'),
- *  - full mock test settings in platform_settings('test_modes'),
+ *  - practice test settings (and the old full mock test's) in platform_settings('test_modes'),
  *  - screen lock (full screen + tab check) and warnings in platform_settings('test_integrity'),
  *  - per-course overrides (a class or an entrance exam) in platform_settings('course_test_rules').
  * Defaults come from config/testing.php. Each attempt's `tests` row snapshots the rules in force
@@ -35,6 +35,8 @@ class TestRules
         'negative_marks' => 'negativeMarks',
         'mock_questions' => 'mockQuestions',
         'mock_minutes' => 'mockMinutes',
+        'practice_questions' => 'practiceQuestions',
+        'practice_minutes' => 'practiceMinutes',
         'screen_lock' => 'screenLock',
         'max_warnings' => 'maxWarnings',
     ];
@@ -68,14 +70,14 @@ class TestRules
     }
 
     /**
-     * Full mock test settings, with the course override applied when one is given.
+     * Practice test (and the old full mock test) settings, with the course override applied when one is given.
      *
-     * @return array{mock_questions: int, mock_minutes: int}
+     * @return array{mock_questions: int, mock_minutes: int, practice_questions: int, practice_minutes: int}
      */
     public function modes(?int $classId = null, ?int $examId = null): array
     {
         $global = $this->globalModes();
-        $override = array_intersect_key($this->courseOverride($classId, $examId), ['mock_questions' => 0, 'mock_minutes' => 0]);
+        $override = array_intersect_key($this->courseOverride($classId, $examId), $global);
 
         return array_map('intval', array_merge($global, $override));
     }
@@ -104,6 +106,8 @@ class TestRules
             'negativeMarks' => $r['negative_marks'],
             'mockQuestions' => $m['mock_questions'],
             'mockMinutes' => $m['mock_minutes'],
+            'practiceQuestions' => $m['practice_questions'],
+            'practiceMinutes' => $m['practice_minutes'],
             'screenLock' => $i['screen_lock'],
             'maxWarnings' => $i['max_warnings'],
         ];
@@ -131,6 +135,8 @@ class TestRules
             'negativeMarks' => $g['negative_marks'],
             'mockQuestions' => $m['mock_questions'],
             'mockMinutes' => $m['mock_minutes'],
+            'practiceQuestions' => $m['practice_questions'],
+            'practiceMinutes' => $m['practice_minutes'],
             'screenLock' => (bool) $i['screen_lock'],
             'maxWarnings' => (int) $i['max_warnings'],
             'courses' => [
@@ -150,7 +156,7 @@ class TestRules
             'negative_marks' => (int) $camel['negativeMarks'],
         ], $userId);
 
-        $modeFields = ['mockQuestions' => 'mock_questions', 'mockMinutes' => 'mock_minutes'];
+        $modeFields = ['mockQuestions' => 'mock_questions', 'mockMinutes' => 'mock_minutes', 'practiceQuestions' => 'practice_questions', 'practiceMinutes' => 'practice_minutes'];
         $sent = array_intersect_key($camel, $modeFields);
         if ($sent) {
             $modes = $this->globalModes();
@@ -208,12 +214,14 @@ class TestRules
         return array_map('intval', array_merge($defaults, array_intersect_key((array) PlatformSetting::get(self::KEY, []), $defaults)));
     }
 
-    /** @return array{mock_questions: int, mock_minutes: int} */
+    /** @return array{mock_questions: int, mock_minutes: int, practice_questions: int, practice_minutes: int} */
     private function globalModes(): array
     {
         $defaults = [
             'mock_questions' => (int) config('testing.mock_questions', 90),
             'mock_minutes' => (int) config('testing.mock_minutes', 120),
+            'practice_questions' => (int) config('testing.practice_questions', 30),
+            'practice_minutes' => (int) config('testing.practice_minutes', 40),
         ];
 
         return array_map('intval', array_merge($defaults, array_intersect_key((array) PlatformSetting::get(self::MODES_KEY, []), $defaults)));

@@ -63,6 +63,15 @@ class NoteController extends Controller
         return $this->ok($note->fresh(['subject', 'topic', 'schoolClass', 'entranceExam'])->toApi(true, withBody: true));
     }
 
+    /** PUT /admin/notes/{note}/status { isActive: bool } */
+    public function updateStatus(Request $request, Note $note): JsonResponse
+    {
+        $isActive = $request->validate(['isActive' => ['required', 'boolean']])['isActive'];
+        $note->forceFill(['is_active' => $isActive])->save();
+
+        return $this->ok(['id' => (string) $note->id, 'isActive' => (bool) $note->is_active]);
+    }
+
     /** DELETE /admin/notes/{note} */
     public function destroy(Note $note): JsonResponse
     {

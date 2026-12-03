@@ -19,6 +19,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // The Skill Score page moved into Performance (its "Skill score" tab); old links and bookmarks land there.
+  async redirects() {
+    return [
+      { source: "/skill-score", destination: "/dashboard/performance?view=skill", permanent: true },
+      // Mistakes Revision was folded into Performance → Detailed report (every wrong answer with its solution).
+      { source: "/mistakes", destination: "/dashboard/performance?view=detailed", permanent: true },
+      { source: "/sitemap", destination: "/site-map", permanent: true },
+      { source: "/privacy-policy", destination: "/privacy", permanent: true },
+      { source: "/terms-of-use", destination: "/terms", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

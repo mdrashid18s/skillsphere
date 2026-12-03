@@ -1,25 +1,21 @@
 "use client";
 
 import { track } from "@/utils/tracker";
-import { Suspense, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, CreditCard, GraduationCap, Send, TicketPercent, Trophy } from "lucide-react";
+import { BadgeCheck, CreditCard, Send, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
 import { useAsync } from "@/hooks/useAsync";
-import { subscriptionService, inr } from "@/services/subscription.service";
-import { useConfirm } from "@/contexts/ConfirmContext";
-import { usePrefs } from "@/contexts/PreferencesContext";
+import { subscriptionService } from "@/services/subscription.service";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { AccessStatus } from "@/components/subscription/AccessStatus";
-import { ReferralCard } from "@/components/profile/ReferralCard";
 import { PlanPicker } from "@/components/subscription/PlanPicker";
 import { CardSkeleton, ErrorState, FullPageLoader } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
-import { paymentService } from "@/services/extras.service";
-import { couponService } from "@/services/gaps.service";
 import type { Plan } from "@/types/subscription";
-import { payWithRazorpay } from "@/utils/razorpay";
+import { cn } from "@/utils/cn";
 
 const STEPS = [
   { icon: Send, title: "Choose your exam or class", body: "Pick the plan for the exam or class you are preparing for." },
@@ -28,7 +24,7 @@ const STEPS = [
 ];
 
 const ONLINE_STEPS = [
-  { icon: Send, title: "Choose your exam or class", body: "Pick the package for the exam or class you are preparing for." },
+  { icon: ShoppingCart, title: "Add to cart", body: "Pick the package for the exam or class you are preparing for and apply a coupon in the cart." },
   { icon: CreditCard, title: "Pay online", body: "UPI, card, net banking or wallet: secure checkout by Razorpay." },
   { icon: BadgeCheck, title: "Start at once", body: "The package tests and notes unlock as soon as the payment goes through." },
 ];
@@ -38,15 +34,24 @@ function Plans() {
   const currentClass = profile?.currentClass ?? null;
   const targetExam = profile?.targetExam ?? null;
   const toast = useToast();
-  const confirm = useConfirm();
-  const { t, locale } = usePrefs();
+  const cart = useCart();
+  const router = useRouter();
   const params = useSearchParams();
-  const { data, loading, error, reload, setData } = useAsync(() => subscriptionService.summary(), []);
-  const [coupon, setCoupon] = useState("");
+  const { data, loading, error, reload } = useAsync(() => subscriptionService.summary(), []);
+  const hasCourse = !!(currentClass || targetExam);
+  // ?all=1 (e.g. "Browse packages" in the cart): every class and exam, so any package can be bought.
+  // Buying doesn't change what the portal shows: that follows the course chosen in My Profile.
+  const showAll = !hasCourse || params.get("all") === "1";
+  const setShowAll = (all: boolean) => {
+    const url = new URL(window.location.href);
+    if (all) url.searchParams.set("all", "1");
+    else url.searchParams.delete("all");
+    router.replace(`${url.pathname}${url.search}#packages`, { scroll: false });
+  };
 
   const relevantPlans = useMemo(() => {
     if (!data?.plans) return [];
-    if (!currentClass && !targetExam) return data.plans;
+    if (showAll) return data.plans;
 
     const classRegex = currentClass ? new RegExp(`\\bClass ${currentClass}\\b`, "i") : null;
     const targetNorm = targetExam ? targetExam.toLowerCase().trim() : null;
@@ -73,25 +78,20 @@ function Plans() {
     });
 
     return filtered.length > 0 ? filtered : data.plans;
-  }, [data?.plans, currentClass, targetExam]);
+  }, [data?.plans, currentClass, targetExam, showAll]);
 
-  /** With a coupon typed in: check it for this package and return the price after it (null = stop). */
-  const priceWithCoupon = async (p: Plan): Promise<{ price: number; code?: string } | null> => {
-    const code = coupon.trim();
-    if (!code) return { price: p.price };
-    try {
-      const q = await couponService.quote(p.id, code);
-      toast.success(`Coupon ${q.code} applied`, `${inr(q.discount)} off: ${p.name} now ${inr(q.finalPrice)}.`);
-      return { price: q.finalPrice, code: q.code };
-    } catch (e) {
-      toast.error("Coupon not applied", e instanceof Error ? e.message : undefined);
-      return null;
-    }
+  /** Choosing a package puts it in the cart (replacing another package of the same course) and opens the cart. */
+  const addToCart = async (p: Plan) => {
+    const replaced = cart.add(p);
+    const old = replaced ? data?.plans.find((x) => x.id === replaced) : null;
+    toast.success(old ? `${p.name} replaced ${old.name}` : `${p.name} added to cart`, "Apply a coupon and pay from your cart.");
+    track({ category: "payment", action: "add_to_cart", status: "success", label: p.name, data: { planId: p.id, amount: p.price } });
+    router.push("/cart");
   };
 
   return (
     <>
-      <PageHeader eyebrow="Plans" title="My plans" description="Free tests to start, then pick a package of tests and notes for the exam or class you are preparing for." />
+      <PageHeader title="My plans" description="Your active packages and the plans for your class or exam." />
       {loading && !data ? (
         <div className="grid gap-4 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -103,21 +103,48 @@ function Plans() {
       ) : (
         <div className="space-y-10">
           <AccessStatus summary={data} />
-          <ReferralCard />
-          <section>
+          <section id="packages" className="scroll-mt-24">
             <div className="mb-4 text-center">
+              {hasCourse && (
+                <div role="tablist" aria-label="Which packages" className="mb-4 inline-flex rounded-xl bg-navy-100/70 p-1">
+                  {[
+                    { all: false, label: "My course" },
+                    { all: true, label: "All packages" },
+                  ].map((t) => (
+                    <button
+                      key={t.label}
+                      role="tab"
+                      aria-selected={showAll === t.all}
+                      onClick={() => setShowAll(t.all)}
+                      className={cn(
+                        "inline-flex h-9 items-center rounded-lg px-4 text-[13.5px] font-semibold transition-colors",
+                        showAll === t.all ? "bg-accent-400 text-white shadow-[0_1px_2px_rgba(16,24,40,0.14)]" : "text-navy-500 hover:bg-white/70 hover:text-navy-900",
+                      )}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <h2 className="font-display text-xl font-bold text-navy-950">
-                {currentClass || targetExam ? `Test Packages for Your Enrolled Course` : `Test packages`}
+                {hasCourse && !showAll ? `Test Packages for Your Enrolled Course` : hasCourse ? "All test packages" : `Test packages`}
               </h2>
               <p className="mt-1 text-sm text-navy-500 max-w-xl mx-auto">
-                {currentClass || targetExam ? (
+                {hasCourse && showAll ? (
+                  <>
+                    Every class and entrance exam. You can buy any of them; your dashboard and tests show the course selected in{" "}
+                    <Link href="/profile#courses" className="font-bold text-royal-700 hover:underline">
+                      My Profile →
+                    </Link>
+                  </>
+                ) : hasCourse ? (
                   <>
                     Showing 3 tiers (Basic ₹99 · Intermediate ₹149 · Advance ₹249) for{" "}
                     <span className="font-semibold text-navy-800">
                       {[currentClass ? `Class ${currentClass}` : null, targetExam].filter(Boolean).join(" & ")}
                     </span>
                     . Need another course? Manage in{" "}
-                    <Link href="/profile#courses" className="font-bold text-accent-700 hover:underline">
+                    <Link href="/profile#courses" className="font-bold text-royal-700 hover:underline">
                       My Profile →
                     </Link>
                   </>
@@ -126,61 +153,7 @@ function Plans() {
                 )}
               </p>
             </div>
-            <div className="mx-auto mb-6 flex max-w-md items-center gap-2 rounded-2xl border border-dashed border-accent-300 bg-accent-50/60 p-2 pl-3">
-              <TicketPercent className="h-4 w-4 shrink-0 text-accent-600" />
-              <input
-                value={coupon}
-                onChange={(e) => setCoupon(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 40))}
-                placeholder="Have a coupon code? Type it here"
-                aria-label="Coupon code"
-                className="min-w-0 flex-1 bg-transparent text-sm font-semibold tracking-wider text-navy-900 outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-navy-400"
-              />
-              {coupon && <span className="shrink-0 text-xs text-navy-500">applied when you choose a package</span>}
-            </div>
-            <PlanPicker
-              plans={relevantPlans}
-              active={data.active}
-              pending={data.pending}
-              highlightId={params.get("plan")}
-              actionLabel={data.onlinePayment ? "Buy now" : "Choose plan"}
-              onRequest={async (p) => {
-                const offer = await priceWithCoupon(p);
-                if (!offer) return;
-                if (data.onlinePayment) {
-                  try {
-                    const order = await paymentService.checkout(p.id, offer.code);
-                    if ("free" in order) {
-                      setData(await subscriptionService.summary());
-                      toast.success(`${p.name} package activated`, "Free with your coupon. Your tests are unlocked.");
-                      return;
-                    }
-                    const paid = await payWithRazorpay(order);
-                    if (!paid) return;
-                    setData(await paymentService.verify(paid));
-                    track({ category: "payment", action: "paid", status: "success", label: p.name, data: { planId: p.id, amount: p.price } });
-                    toast.success(`${p.name} package activated`, "Payment received. Your tests and notes are unlocked.");
-                  } catch (e) {
-                    track({ category: "payment", action: "failed", status: "error", label: p.name, error: e instanceof Error ? e.message : undefined });
-                    toast.error("Payment not completed", e instanceof Error ? e.message : undefined);
-                    reload();
-                  }
-                  return;
-                }
-                const ok = await confirm({
-                  title: t("confirm.requestPlan.title", { plan: p.name }),
-                  message: t("confirm.requestPlan.body", { price: offer.code ? `${inr(offer.price)} (coupon ${offer.code})` : inr(p.price), tests: p.testCount ? (locale === "hi" ? `${p.testCount} टेस्ट + नोट्स` : `${p.testCount} tests + notes`) : locale === "hi" ? "असीमित टेस्ट" : "unlimited tests" }),
-                  confirmLabel: t("confirm.requestPlan.ok"),
-                });
-                if (!ok) return;
-                try {
-                  setData(await subscriptionService.request(p.id, offer.code));
-                  track({ category: "payment", action: "request", status: "success", label: p.name, data: { planId: p.id, amount: p.price } });
-                  toast.success(`${p.name} plan requested`, "Tests unlock as soon as the admin approves it.");
-                } catch (e) {
-                  toast.error("Couldn't send the request", e instanceof Error ? e.message : undefined);
-                }
-              }}
-            />
+            <PlanPicker plans={relevantPlans} active={data.active} pending={data.pending} highlightId={params.get("plan")} actionLabel="Add to cart" onRequest={addToCart} />
           </section>
           <section className="rounded-2xl border border-navy-100 bg-white p-6 shadow-card">
             <h2 className="font-display text-[15px] font-semibold text-navy-900">How it works</h2>

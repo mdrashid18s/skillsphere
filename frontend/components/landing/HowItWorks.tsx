@@ -3,33 +3,45 @@
 import { useFillFacts } from "@/components/landing/useCatalogFacts";
 import { motion } from "framer-motion";
 import { BarChart3, ListChecks, PencilLine, UserPlus } from "lucide-react";
+import { cn } from "@/utils/cn";
 import { SectionHeading } from "./SectionHeading";
 
 const STEPS = [
-  { icon: UserPlus, title: "Create your account", body: "Sign up with your email and verify it with a one-time code." },
-  { icon: ListChecks, title: "Choose your test", body: "Class or entrance exam, then subject, topic and subtopic." },
-  { icon: PencilLine, title: "Take it, distraction-free", body: "{q} MCQs, {m} minutes. Answers save as you go — even if you refresh." },
-  { icon: BarChart3, title: "See what to do next", body: "Topic-wise results, explanations and a skill score that tracks growth." },
+  { icon: UserPlus, tone: "tone-info", title: "Sign up free", body: "Create your account with your email. Your first {free} tests are free." },
+  { icon: ListChecks, tone: "tone-violet", title: "Pick a test", body: "Choose your class or exam, then the subject and chapter you want to practise." },
+  { icon: PencilLine, tone: "tone-warning", title: "Take the test", body: "{q} questions in {m} minutes, just like the real exam. Your answers save as you go." },
+  { icon: BarChart3, tone: "tone-success", title: "See your report", body: "Your score, the right answer with its solution, and the topics to work on next." },
 ];
 
 export function HowItWorks() {
   const fill = useFillFacts();
   return (
-    <section id="how-it-works" className="scroll-mt-20 border-y border-navy-100 bg-white py-20 sm:py-24">
+    <section id="how-it-works" className="scroll-mt-20 border-y border-navy-100 bg-surface py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="How it works" title="From sign-up to insight in four steps" />
-        <ol className="relative mt-14 grid gap-10 md:grid-cols-4 md:gap-6">
-          <div className="absolute left-0 right-0 top-6 hidden h-px bg-gradient-to-r from-transparent via-navy-200 to-transparent md:block" aria-hidden />
+        <SectionHeading eyebrow="How it works" title="Start practising in four easy steps" />
+        <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
-            <motion.li key={s.title} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className="relative flex gap-4 md:block">
-              <div className="relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-2xl icon-chip shadow-[0_10px_22px_-10px_rgba(24,32,47,0.6)]">
-                <s.icon className="h-5 w-5" />
-                <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-accent-400 text-[10px] font-bold text-navy-900 ring-2 ring-white">{i + 1}</span>
+            <motion.li
+              key={s.title}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.08 }}
+              className={cn("tint relative rounded-2xl border bg-white p-5 shadow-card", s.tone)}
+            >
+              <div className="flex items-center justify-between">
+                <span className="icon-chip grid h-11 w-11 place-items-center rounded-xl">
+                  <s.icon className="h-5 w-5" />
+                </span>
+                <span className="font-display text-[28px] font-bold leading-none tabular-nums opacity-25" style={{ color: "var(--tone-fg)" }} aria-hidden>
+                  0{i + 1}
+                </span>
               </div>
-              <div className="md:mt-5">
-                <h3 className="font-semibold text-navy-900">{s.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-navy-500">{fill(s.body)}</p>
-              </div>
+              <h3 className="mt-4 font-display text-[16px] font-semibold text-navy-900">
+                <span className="sr-only">Step {i + 1}: </span>
+                {s.title}
+              </h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-navy-500">{fill(s.body)}</p>
             </motion.li>
           ))}
         </ol>

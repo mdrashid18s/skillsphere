@@ -2,16 +2,17 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, Award, BarChart3, BookmarkCheck, BookOpenText, ClipboardList, Crown, LayoutDashboard, LogOut, PlayCircle, RotateCcw, Settings, ShieldCheck, Timer, Trophy, UserRound } from "lucide-react";
+import { ArrowRight, Award, BarChart3, BookmarkCheck, BookOpenText, ClipboardList, Crown, Flame, LayoutDashboard, LogOut, PlayCircle, Settings, ShieldCheck, Timer, Trophy, UserRound } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { ButtonLink } from "@/components/common/Button";
-import { AccountMenu, PortalFrame, SidebarBrand, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
+import { AccountMenu, PortalFrame, SidebarBrand, SidebarExpandedOnly, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
 import { usePrefs } from "@/contexts/PreferencesContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { PlanSidebarCard } from "@/components/subscription/PlanSidebarCard";
 import { NotificationBell } from "@/components/common/NotificationBell";
+import { CartButton } from "@/components/subscription/CartButton";
 import { testService } from "@/services/test.service";
 import type { TestAttempt } from "@/types/test";
 import type { MessageKey } from "@/utils/i18n";
@@ -21,19 +22,18 @@ const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; ico
     label: "nav.group.learning",
     items: [
       { path: "/dashboard", label: "nav.overview", icon: LayoutDashboard, exact: true },
+      { path: "/dashboard/performance", label: "nav.performance", icon: BarChart3 },
       { path: "/test/start", label: "nav.startTest", icon: PlayCircle },
       { path: "/dashboard/tests", label: "nav.myTests", icon: ClipboardList },
       { path: "/notes", label: "nav.notes", icon: BookOpenText },
-      { path: "/mistakes", label: "nav.mistakes", icon: RotateCcw },
       { path: "/bookmarks", label: "nav.bookmarks", icon: BookmarkCheck },
     ],
   },
   {
     label: "nav.group.progress",
     items: [
-      { path: "/dashboard/performance", label: "nav.performance", icon: BarChart3 },
-      { path: "/skill-score", label: "nav.skillScore", icon: Award },
       { path: "/leaderboard", label: "nav.leaderboard", icon: Trophy },
+      { path: "/streak", label: "nav.streak", icon: Flame },
     ],
   },
   {
@@ -62,13 +62,15 @@ function ActiveTestBanner() {
   }, [pathname]);
   if (!active) return null;
   return (
-    <div className="border-b border-accent-200 bg-accent-50">
-      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <span className="flex items-center gap-2 text-navy-800">
-          <span className="grid h-7 w-7 place-items-center rounded-lg icon-chip">
+    <div className="border-b border-royal-100 bg-royal-50">
+      <div className="flex w-full flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <span className="flex min-w-0 items-center gap-2.5 text-navy-700">
+          <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-royal-700 ring-1 ring-inset ring-royal-100">
             <Timer className="h-4 w-4" />
           </span>
-          Test in progress: <span className="font-semibold">{active.title}</span>
+          <span className="truncate">
+            Test in progress: <span className="font-semibold text-navy-900">{active.title}</span>
+          </span>
         </span>
         <ButtonLink href={href(`/test/${active.id}`)} size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
           Resume test
@@ -95,9 +97,10 @@ export function StudentShell({ children }: { children: ReactNode }) {
 
   // Choosing a class or entrance exam is mandatory: students without one go back to onboarding.
   const needsOnboarding = status === "authenticated" && user?.role === "student" && !!profile && !profile.currentClass && !profile.targetExam;
+  const onOnboarding = pathname === href("/onboarding") || pathname.startsWith(`${href("/onboarding")}/`);
   useEffect(() => {
-    if (needsOnboarding) router.replace(href("/onboarding"));
-  }, [needsOnboarding, router, href]);
+    if (needsOnboarding && !onOnboarding) router.replace(href("/onboarding"));
+  }, [needsOnboarding, onOnboarding, router, href]);
 
   const groups: NavGroup[] = GROUPS.map((g) => ({
     label: t(g.label),
@@ -127,30 +130,33 @@ export function StudentShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <>
-      <SidebarBrand href={href("/dashboard")} subtitle={t("section.student")} />
+      <SidebarBrand href={href("/dashboard")} />
       <div className="flex min-h-0 flex-1 flex-col">
         <SidebarNav groups={groups} label="Student" onNavigate={() => setDrawer(false)} />
       </div>
-      <PlanSidebarCard />
+      <SidebarExpandedOnly>
+        <PlanSidebarCard />
+      </SidebarExpandedOnly>
     </>
   );
 
-  if (needsOnboarding) return null;
+  if (needsOnboarding && !onOnboarding) return null;
 
   return (
-    <RequireAuth>
+    // The student panel is for students only; an admin who opens it is sent to the admin panel.
+    <RequireAuth roles={["student"]} fallback="/super-admin">
       <PortalFrame
         drawer={drawer}
         setDrawer={setDrawer}
         sidebar={sidebar}
         header={
           <TopBar
-            section={t("section.student")}
             page={page}
             onMenu={() => setDrawer(true)}
             right={
               user && (
                 <>
+                  <CartButton />
                   <NotificationBell />
                   <AccountMenu name={user.name} email={user.email} role={t("role.student")} entries={entries} />
                 </>
@@ -160,22 +166,40 @@ export function StudentShell({ children }: { children: ReactNode }) {
         }
       >
         <ActiveTestBanner />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {children}
+        <main id="main" className="flex min-h-[calc(100vh-4rem)] flex-col justify-between w-full px-4 pb-8 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+          <div>{children}</div>
+          <footer className="mt-12 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-navy-100 pt-6 text-center text-xs text-navy-500">
+            <span>© {new Date().getFullYear()} SkillSphere. All rights reserved.</span>
+            <span className="hidden text-navy-300 sm:inline" aria-hidden>·</span>
+            <span>
+              Designed & Developed by{" "}
+              <a
+                href="http://areezsoftware.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#1C2541] hover:text-[#28335A] visited:text-[#1C2541] active:text-[#1C2541] focus:text-[#1C2541] no-underline hover:no-underline visited:no-underline active:no-underline transition-colors"
+                style={{ color: "#1C2541", textDecoration: "none" }}
+              >
+                Areez Software
+              </a>
+            </span>
+          </footer>
         </main>
       </PortalFrame>
     </RequireAuth>
   );
 }
 
-/** Page title block used by every portal page (student, school admin, super admin). */
-export function PageHeader({ title, description, action, eyebrow }: { title: string; description?: ReactNode; action?: ReactNode; eyebrow?: string }) {
+/**
+ * Page title block used by every portal page (student and super admin):
+ * one heading for the page and, under it, one line saying what the page holds.
+ */
+export function PageHeader({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-accent-600">{eyebrow}</p>}
         <h1 className="text-[22px] font-bold tracking-tight text-navy-900 sm:text-[26px]">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-[15px] text-navy-500">{description}</p>}
+        {description && <p className="mt-1 text-[14.5px] text-navy-500 sm:truncate">{description}</p>}
       </div>
       {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
     </div>

@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import { cn } from "@/utils/cn";
 
-type Tone = "neutral" | "primary" | "violet" | "accent" | "success" | "warning" | "danger";
+type Tone = "neutral" | "primary" | "violet" | "accent" | "info" | "gold" | "success" | "warning" | "danger";
 
+/** Badges follow the semantic colours (see tailwind.config.ts). */
 const tones: Record<Tone, string> = {
   neutral: "bg-navy-50 text-navy-600 ring-navy-100",
   primary: "bg-primary-50 text-primary-700 ring-primary-100",
-  violet: "bg-violet-50 text-violet-700 ring-violet-100",
-  accent: "bg-accent-50 text-accent-700 ring-accent-100",
-  success: "bg-success-50 text-success-700 ring-success-500/15",
+  violet: "bg-iris-50 text-iris-700 ring-iris-100",
+  accent: "bg-royal-50 text-royal-700 ring-royal-100",
+  info: "bg-info-50 text-info-700 ring-info-100",
+  gold: "bg-gold-50 text-gold-700 ring-gold-200/70",
+  success: "bg-success-50 text-success-700 ring-success-500/20",
   warning: "bg-warning-50 text-warning-700 ring-warning-500/20",
   danger: "bg-danger-50 text-danger-700 ring-danger-500/15",
 };

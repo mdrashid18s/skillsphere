@@ -14,7 +14,10 @@ use App\Services\Authentication\ReferralService;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SampleQuestionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** Full mock test, exam-pattern and practice papers, bookmarks, parent report, referrals and Hindi-medium questions. */
@@ -57,20 +60,54 @@ class ReviewFeaturesTest extends TestCase
         ]);
     }
 
-    public function test_full_mock_test_covers_the_whole_subject(): void
+    public function test_practice_test_covers_the_whole_subject_with_the_admin_length(): void
     {
-        $attempt = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->base() + ['mode' => 'mock'])
+        config(['testing.practice_questions' => 10, 'testing.practice_minutes' => 20]);
+        $subjectId = $this->subtopic->topic->subject_id;
+
+        // Picked subtopics from an old link are ignored: a practice test is always the whole subject.
+        $attempt = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->base() + ['mode' => 'practice', 'subtopic_ids' => [$this->subtopic->id]])
             ->assertCreated()
-            ->assertJsonPath('data.totalQuestions', 30)
-            ->assertJsonPath('data.durationMinutes', 45)
-            ->assertJsonPath('data.selection.mode', 'mock')
-            ->assertJsonPath('data.labels.mode', 'Full mock test')
+            ->assertJsonPath('data.totalQuestions', 10)
+            ->assertJsonPath('data.durationMinutes', 20)
+            ->assertJsonPath('data.selection.mode', 'practice')
+            ->assertJsonPath('data.labels.mode', 'Practice test')
+            ->assertJsonPath('data.labels.topic', 'Full subject')
             ->json('data');
 
-        $this->assertStringEndsWith('Full mock test', $attempt['title']);
+        $this->assertStringEndsWith('Practice test · Full subject', $attempt['title']);
+        $this->assertArrayNotHasKey('subtopicIds', $attempt['selection']);
+        // Questions come from more than one topic of the subject, and only from this subject.
+        $picked = Question::query()->whereIn('id', collect($attempt['questions'])->pluck('id'))->get(['topic_id', 'subject_id']);
+        $this->assertGreaterThan(1, $picked->pluck('topic_id')->unique()->count());
+        $this->assertSame([$subjectId], $picked->pluck('subject_id')->unique()->values()->all());
+    }
+
+    public function test_topic_test_always_covers_the_whole_topic(): void
+    {
+        // A subtopic from an old link is ignored.
+        $attempt = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->base() + ['mode' => 'topic', 'topic_id' => $this->subtopic->topic_id, 'subtopic_id' => $this->subtopic->id])
+            ->assertCreated()
+            ->assertJsonPath('data.labels.mode', 'Topic test')
+            ->assertJsonPath('data.labels.topic', $this->subtopic->topic->name)
+            ->assertJsonPath('data.selection.topicId', (string) $this->subtopic->topic_id)
+            ->json('data');
+
+        $this->assertArrayNotHasKey('subtopic', $attempt['labels']);
         $this->assertArrayNotHasKey('subtopicId', $attempt['selection']);
-        // Spread over topics rather than one subtopic.
-        $this->assertGreaterThan(1, collect($attempt['questions'])->pluck('topic')->unique()->count());
+        $this->assertStringEndsWith($this->subtopic->topic->name, $attempt['title']);
+        $this->assertStringNotContainsString('subtopic', strtolower($attempt['title']));
+    }
+
+    public function test_only_topic_and_practice_tests_can_be_started(): void
+    {
+        foreach (['mock', 'pattern', 'paper'] as $mode) {
+            $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->base() + ['mode' => $mode])->assertStatus(422)->assertJsonValidationErrors('mode');
+        }
+        $this->getJson('/api/v1/tests/modes?subject_id='.$this->subtopic->topic->subject_id)->assertOk()
+            ->assertJsonPath('data.practice.available', true)
+            ->assertJsonMissingPath('data.mock')
+            ->assertJsonMissingPath('data.papers');
     }
 
     public function test_previous_year_papers_are_no_longer_offered(): void
@@ -79,46 +116,6 @@ class ReviewFeaturesTest extends TestCase
             ->assertOk()->assertJsonMissingPath('data.pyq');
         $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pyq'])->assertStatus(422)->assertJsonValidationErrors('mode');
         $this->getJson('/api/v1/public/catalog')->assertOk()->assertJsonMissingPath('data.classes.0.pyqCount')->assertJsonMissingPath('data.rules.pyqFromYear');
-    }
-
-    public function test_exam_pattern_paper_uses_only_exam_pattern_questions_and_needs_no_package(): void
-    {
-        $subjectId = $this->subtopic->topic->subject_id;
-        $this->actingAs($this->student)->getJson("/api/v1/tests/modes?subject_id={$subjectId}")->assertOk()->assertJsonPath('data.pattern.available', false);
-
-        $ids = Question::query()->where('subject_id', $subjectId)->limit(10)->pluck('id');
-        Question::query()->whereIn('id', $ids)->update(['source' => 'mock']);
-
-        $this->getJson("/api/v1/tests/modes?subject_id={$subjectId}")->assertJsonPath('data.pattern.available', true)->assertJsonPath('data.pattern.questions', 10);
-
-        // A free test is enough (unlike practice papers).
-        $attempt = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pattern'])
-            ->assertCreated()->assertJsonPath('data.totalQuestions', 10)->assertJsonPath('data.labels.mode', 'Exam-pattern paper')->json('data');
-        $this->assertEqualsCanonicalizing($ids->map(fn ($id) => (string) $id)->all(), collect($attempt['questions'])->pluck('id')->all());
-        $this->assertStringEndsWith('Exam-pattern paper', $attempt['title']);
-    }
-
-    public function test_practice_papers_are_fixed_per_set_and_need_a_package(): void
-    {
-        $subjectId = $this->subtopic->topic->subject_id;
-        $this->actingAs($this->student)->getJson("/api/v1/tests/modes?subject_id={$subjectId}")
-            ->assertOk()->assertJsonPath('data.papers.available', true)->assertJsonPath('data.papers.sets', 10);
-
-        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper'])->assertStatus(422)->assertJsonValidationErrors('set');
-        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 3])->assertStatus(402)->assertJsonPath('code', 'papers_require_subscription');
-        $this->givePackage();
-
-        $first = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 3])
-            ->assertCreated()->assertJsonPath('data.labels.mode', 'Practice paper · Set 3')->assertJsonPath('data.selection.set', '3')->json('data');
-        $this->postJson("/api/v1/attempts/{$first['id']}/submit")->assertOk();
-
-        // The same set gives the same paper again; another set gives a different one.
-        $again = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 3])->assertCreated()->json('data');
-        $this->assertEqualsCanonicalizing(collect($first['questions'])->pluck('id')->all(), collect($again['questions'])->pluck('id')->all());
-        $this->postJson("/api/v1/attempts/{$again['id']}/submit")->assertOk();
-
-        $other = $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'paper', 'set' => 4])->assertCreated()->json('data');
-        $this->assertNotEqualsCanonicalizing(collect($first['questions'])->pluck('id')->all(), collect($other['questions'])->pluck('id')->all());
     }
 
     public function test_bookmarks_hide_the_answer_until_the_test_is_submitted(): void
@@ -145,28 +142,82 @@ class ReviewFeaturesTest extends TestCase
         $this->getJson('/api/v1/bookmarks/ids')->assertJsonPath('data', []);
     }
 
-    public function test_parent_gets_a_report_email_and_a_private_link(): void
+    public function test_student_adds_their_parents_whatsapp_number_in_the_profile(): void
     {
-        Notification::fake();
-        $this->actingAs($this->student)->putJson('/api/v1/parent-report', ['parentEmail' => $this->student->email, 'weekly' => true])->assertStatus(422);
-        $link = $this->putJson('/api/v1/parent-report', ['parentName' => 'Mrs Sharma', 'parentEmail' => 'Parent@Example.com', 'weekly' => true])
-            ->assertOk()->assertJsonPath('data.parentEmail', 'parent@example.com')->assertJsonPath('data.weekly', true)->json('data.link');
+        $this->actingAs($this->student)->patchJson('/api/v1/profile', ['parentMobile' => $this->student->mobile])->assertStatus(422)->assertJsonValidationErrorFor('parentMobile');
+        $this->patchJson('/api/v1/profile', ['parentMobile' => '12345'])->assertStatus(422);
 
-        $this->postJson('/api/v1/parent-report/send')->assertOk();
-        Notification::assertSentOnDemand(ParentReportNotification::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'parent@example.com');
+        $this->patchJson('/api/v1/profile', ['parentName' => 'Sunita  Sharma', 'parentMobile' => '+91 98765-43210'])->assertOk()
+            ->assertJsonPath('data.profile.parentName', 'Sunita Sharma')
+            ->assertJsonPath('data.profile.parentMobile', '9876543210');
 
-        $token = basename($link);
-        $this->getJson("/api/v1/public/parent-report/{$token}")->assertOk()
-            ->assertJsonPath('data.student.firstName', strtok($this->student->name, ' '))
-            ->assertJsonMissingPath('data.student.email');
-
-        $this->postJson('/api/v1/parent-report/link')->assertOk();
-        $this->getJson("/api/v1/public/parent-report/{$token}")->assertNotFound();
-
-        $this->artisan('report:parents')->expectsOutputToContain('Parent report sent for 1 students')->assertSuccessful();
+        // Students have no parent report pages or links any more.
+        $this->getJson('/api/v1/parent-report')->assertNotFound();
+        $this->getJson('/api/v1/admin/students/'.$this->student->id.'/parent-report')->assertForbidden();
     }
 
-    public function test_referral_gives_both_students_extra_free_tests_after_verification(): void
+    public function test_admin_sees_the_parent_and_a_report_for_each_of_their_children(): void
+    {
+        $this->student->profile()->updateOrCreate([], ['parent_name' => 'Sunita Sharma', 'parent_mobile' => '9876543210']);
+        $sibling = User::factory()->create(['name' => 'Aanya Sharma']);
+        $sibling->profile()->updateOrCreate([], ['parent_mobile' => '9876543210']);
+        User::factory()->create()->profile()->updateOrCreate([], ['parent_mobile' => '9000000000']);
+        $admin = User::factory()->superAdmin()->create();
+
+        $this->actingAs($admin)->getJson("/api/v1/admin/students/{$this->student->id}/parent-report")->assertOk()
+            ->assertJsonPath('data.parent.name', 'Sunita Sharma')
+            ->assertJsonPath('data.parent.mobile', '9876543210')
+            ->assertJsonCount(2, 'data.children')
+            ->assertJsonPath('data.children.0.id', (string) $this->student->id)
+            ->assertJsonPath('data.children.1.name', 'Aanya Sharma')
+            ->assertJsonPath('data.children.1.report.student.firstName', 'Aanya');
+
+        // The admin corrects the number: the sibling is no longer linked.
+        $this->putJson("/api/v1/admin/students/{$this->student->id}/parent", ['parentName' => 'Sunita Sharma', 'parentMobile' => '9123456780'])->assertOk()
+            ->assertJsonPath('data.parent.mobile', '9123456780')
+            ->assertJsonCount(1, 'data.children');
+        $this->putJson("/api/v1/admin/students/{$this->student->id}/parent", ['parentMobile' => $this->student->mobile])->assertStatus(422);
+    }
+
+    public function test_admin_sends_the_report_the_parent_gets_a_preview_link_and_an_email_with_the_pdf(): void
+    {
+        Storage::fake('local');
+        Notification::fake();
+        $this->student->profile()->updateOrCreate([], ['parent_name' => 'Sunita Sharma', 'parent_mobile' => '9876543210', 'parent_email' => 'sunita@example.com']);
+        $pdf = UploadedFile::fake()->create('report.pdf', 120, 'application/pdf');
+        $preview = UploadedFile::fake()->image('preview.jpg', 1200, 630);
+        $send = fn (array $files) => $this->post("/api/v1/admin/students/{$this->student->id}/parent-report/pdf", $files, ['Accept' => 'application/json']);
+
+        $this->actingAs($this->student);
+        $send(['pdf' => $pdf])->assertForbidden();
+
+        $this->actingAs(User::factory()->superAdmin()->create());
+        $send(['pdf' => UploadedFile::fake()->create('notes.txt', 5, 'text/plain')])->assertUnprocessable()->assertJsonValidationErrors(['pdf']);
+        $res = $send(['pdf' => $pdf, 'preview' => $preview])->assertCreated()->assertJsonPath('data.emailedTo', 'sunita@example.com');
+
+        // The same PDF goes to the parent's email, attached.
+        Notification::assertSentOnDemand(ParentReportNotification::class, function ($n, $channels, $notifiable) {
+            $mail = $n->toMail($notifiable);
+
+            return $notifiable->routes['mail'] === 'sunita@example.com' && count($mail->attachments) === 1 && str_contains($mail->subject, 'progress report');
+        });
+
+        // The WhatsApp link opens a page whose preview picture is the report; its button opens the PDF.
+        $this->app['auth']->forgetGuards();
+        $page = $res->json('data.url');
+        $this->assertStringContainsString('/report/', $page);
+        $this->get($page)->assertOk()->assertSee('property="og:image"', false)->assertSee('/preview.jpg', false)->assertSee('progress report');
+        $this->get($page.'/preview.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get($res->json('data.pdfUrl'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        // A made-up id finds nothing; after 7 days the link stops working.
+        $this->get('/report/'.Str::uuid())->assertStatus(410);
+        $this->travel(8)->days();
+        $this->get($page)->assertStatus(410)->assertSee('expired');
+        $this->get($res->json('data.pdfUrl'))->assertStatus(410);
+    }
+
+    public function test_referral_gives_only_the_inviter_extra_free_tests_after_verification(): void
     {
         $code = $this->actingAs($this->student)->getJson('/api/v1/referrals')->assertOk()->json('data.code');
         $this->assertSame(5, $this->getJson('/api/v1/subscription')->json('data.freeTestLimit'));
@@ -175,7 +226,9 @@ class ReviewFeaturesTest extends TestCase
         app(ReferralService::class)->reward($friend);
         app(ReferralService::class)->reward($friend->fresh()); // only once
 
-        $this->assertSame(2, $friend->fresh()->bonus_free_tests);
+        // The friend who used the code gets no bonus; the referral is still counted once.
+        $this->assertSame(0, (int) $friend->fresh()->bonus_free_tests);
+        $this->assertNotNull($friend->fresh()->referral_rewarded_at);
         $this->actingAs($this->student->fresh())->getJson('/api/v1/subscription')->assertJsonPath('data.freeTestLimit', 7)->assertJsonPath('data.freeRemaining', 7);
         $this->getJson('/api/v1/referrals')->assertJsonPath('data.joined', 1)->assertJsonPath('data.rewarded', 1)->assertJsonPath('data.bonusTests', 2);
     }

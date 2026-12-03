@@ -7,7 +7,7 @@ import type { ReviewedQuestion } from "@/types/result";
 import { DifficultyBadge, Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
-import { QuestionImage, RichText } from "@/components/common/RichText";
+import { OptionImage, QuestionImage, RichText } from "@/components/common/RichText";
 import { useToast } from "@/contexts/ToastContext";
 import { BookmarkButton } from "@/components/test/BookmarkButton";
 import { useQuestionLang } from "@/components/test/QuestionLang";
@@ -103,7 +103,7 @@ export function ReviewQuestion({ q }: { q: ReviewedQuestion }) {
         {status === "wrong" && <Badge tone="danger" icon={<XCircle className="h-3 w-3" />}>Incorrect · −1</Badge>}
         {status === "skipped" && <Badge>Not attempted</Badge>}
         <DifficultyBadge difficulty={q.difficulty} />
-        <span className="text-navy-400">{q.subtopic}</span>
+        <span className="text-navy-400">{q.topic}</span>
         <span className="ml-auto inline-flex items-center gap-2">
           {q.timeSpent > 0 && (
             <span className="inline-flex items-center gap-1 text-xs text-navy-400">
@@ -128,14 +128,17 @@ export function ReviewQuestion({ q }: { q: ReviewedQuestion }) {
             <li
               key={o.key}
               className={cn(
-                "flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm",
+                "rounded-xl border px-3.5 py-2.5 text-sm",
                 isCorrect ? "border-success-500/40 bg-success-50 text-success-700" : isChosen ? "border-danger-500/40 bg-danger-50 text-danger-700" : "border-navy-100 text-navy-700",
               )}
             >
-              <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold", isCorrect ? "bg-success-600 text-white" : isChosen ? "bg-danger-600 text-white" : "bg-navy-50 text-navy-500")}>{o.key}</span>
-              <RichText text={pick(o.text, o.textHi)} className="min-w-0 flex-1" />
-              {isCorrect && <span className="text-xs font-semibold">Correct answer</span>}
-              {isChosen && !isCorrect && <span className="text-xs font-semibold">Your answer</span>}
+              <span className="flex items-center gap-3">
+                <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold", isCorrect ? "bg-success-600 text-white" : isChosen ? "bg-danger-600 text-white" : "bg-navy-50 text-navy-500")}>{o.key}</span>
+                <RichText text={pick(o.text, o.textHi)} className="min-w-0 flex-1" />
+                {isCorrect && <span className="ml-auto text-xs font-semibold">Correct answer</span>}
+                {isChosen && !isCorrect && <span className="ml-auto text-xs font-semibold">Your answer</span>}
+              </span>
+              <OptionImage src={o.imageUrl} label={o.key} />
             </li>
           );
         })}

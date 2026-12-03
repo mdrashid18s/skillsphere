@@ -15,10 +15,10 @@ export interface AttemptQuestion {
   textHi?: string | null;
   /** Diagram / photo shown with the question. */
   imageUrl?: string | null;
-  options: { key: OptionKey; text: string; textHi?: string | null }[];
+  /** imageUrl: the option is (or includes) an image. */
+  options: { key: OptionKey; text: string; textHi?: string | null; imageUrl?: string | null }[];
   marks: number;
   topic: string;
-  subtopic: string;
   difficulty: Difficulty;
 }
 
@@ -83,9 +83,12 @@ export interface TestSummaryConfig {
   durationMinutes: number;
   marksPerQuestion: number;
   negativeMarks: number;
-  /** Full mock test (set by the super admin). */
+  /** Old full mock test (no longer offered). */
   mockQuestions?: number;
   mockMinutes?: number;
+  /** Practice test length (set by the super admin). */
+  practiceQuestions?: number;
+  practiceMinutes?: number;
   /** Screen lock: full screen + tab check during the test. */
   screenLock?: boolean;
   /** Warnings before leaving the test screen submits the test (0 = at once). */
@@ -100,6 +103,8 @@ export type CourseRuleOverride = Partial<{
   negativeMarks: number;
   mockQuestions: number;
   mockMinutes: number;
+  practiceQuestions: number;
+  practiceMinutes: number;
   screenLock: boolean;
   maxWarnings: number;
 }>;
@@ -115,6 +120,8 @@ export interface CourseTestRules {
 export interface AdminTestRules extends TestSummaryConfig {
   mockQuestions: number;
   mockMinutes: number;
+  practiceQuestions: number;
+  practiceMinutes: number;
   screenLock: boolean;
   maxWarnings: number;
   courses: CourseTestRules[];
@@ -125,10 +132,11 @@ export interface AttemptListItem {
   title: string;
   subject: string;
   category: "class" | "entrance";
-  mode?: "topic" | "mock" | "pattern" | "paper";
+  mode?: "topic" | "practice" | "mock" | "pattern" | "paper";
   status: AttemptStatus;
   score: number;
   maxScore: number;
+  percent?: number;
   accuracy: number;
   submittedAt: string | null;
   startedAt: string;

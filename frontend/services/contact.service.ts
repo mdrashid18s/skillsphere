@@ -28,6 +28,16 @@ export interface ContactForm {
   message: string;
   /** Honeypot: always empty for real people. */
   website?: string;
+  /** Security check: the picture's token and the code the person typed. */
+  captchaToken?: string;
+  captcha?: string;
+}
+
+/** A security-check picture (SVG data URL). Each token can be checked once. */
+export interface CaptchaChallenge {
+  token: string;
+  image: string;
+  expiresIn: number;
 }
 
 export interface ContactMessageItem {
@@ -46,6 +56,7 @@ export interface ContactMessageItem {
 export const contactService = {
   details: (): Promise<ContactDetails> => http.get("/public/contact"),
   send: (form: ContactForm): Promise<{ id: string }> => http.post("/public/contact", form),
+  captcha: (): Promise<CaptchaChallenge> => http.get("/public/captcha"),
 };
 
 export const adminContactService = {

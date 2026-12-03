@@ -26,10 +26,16 @@ export interface TopicMastery {
 export interface SkillHistoryPoint {
   testNumber?: number;
   date: string; // ISO date
+  /** Dashboard: the overall percentage after this test (0–100). */
   score: number;
+  /** This test's own marks %. */
+  testPercent?: number;
+  /** Change in points from the previous test. */
   delta?: number;
   accuracy?: number;
   subject?: string;
+  /** The other students' average in the same class or exam at that time (null if none). */
+  classAverage?: number | null;
 }
 
 export interface SkillScoreOverview {

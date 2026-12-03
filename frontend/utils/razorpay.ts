@@ -8,7 +8,8 @@ interface RazorpaySuccess {
 
 interface RazorpayInstance {
   open(): void;
-  on(event: "payment.failed", cb: (r: { error: { description?: string } }) => void): void;
+  close(): void;
+  on(event: "payment.failed", cb: (r: { error: { description?: string; metadata?: { payment_id?: string } } }) => void): void;
 }
 
 declare global {
@@ -36,9 +37,19 @@ function loadCheckout(): Promise<void> {
   return loading;
 }
 
+/** A failed payment, with Razorpay's reason and payment id (for support). */
+export class PaymentFailedError extends Error {
+  constructor(
+    message: string,
+    public readonly paymentId?: string,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Opens Razorpay Checkout for an order. Resolves with the signed result after a successful payment,
- * null if the student closed the window; rejects if the payment failed.
+ * null if the student closed the window; rejects with PaymentFailedError if the payment failed.
  */
 export async function payWithRazorpay(order: CheckoutOrder): Promise<{ orderId: string; paymentId: string; signature: string } | null> {
   await loadCheckout();
@@ -51,11 +62,23 @@ export async function payWithRazorpay(order: CheckoutOrder): Promise<{ orderId: 
       name: order.name,
       description: order.description,
       prefill: { name: order.prefill.name, email: order.prefill.email, contact: order.prefill.contact ?? undefined },
-      theme: { color: "#18202f" },
+      theme: { color: "#1C2541" },
       handler: (r: RazorpaySuccess) => resolve({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }),
       modal: { ondismiss: () => resolve(null) },
     });
-    rzp.on("payment.failed", (r) => reject(new Error(r.error?.description ?? "Payment failed.")));
+    // Razorpay lets the student retry inside its window after a failure; the first failure ends this
+    // checkout so the site can show its own result screen.
+    let settled = false;
+    rzp.on("payment.failed", (r) => {
+      if (settled) return;
+      settled = true;
+      try {
+        rzp.close();
+      } catch {
+        /* already closed */
+      }
+      reject(new PaymentFailedError(r.error?.description ?? "Payment failed.", r.error?.metadata?.payment_id));
+    });
     rzp.open();
   });
 }

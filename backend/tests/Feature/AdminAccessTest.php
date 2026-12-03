@@ -44,10 +44,8 @@ class AdminAccessTest extends TestCase
         $this->deleteJson("/api/v1/admin/questions/{$created['id']}")->assertNoContent();
     }
 
-    public function test_skill_weights_must_sum_to_one(): void
+    public function test_the_skill_score_settings_page_is_gone(): void
     {
-        $admin = User::factory()->superAdmin()->create();
-        $this->actingAs($admin)->putJson('/api/v1/admin/skill-config', ['accuracy' => 0.5, 'difficulty' => 0.5, 'consistency' => 0.5, 'speed' => 0])->assertStatus(422);
-        $this->putJson('/api/v1/admin/skill-config', ['accuracy' => 0.4, 'difficulty' => 0.4, 'consistency' => 0.1, 'speed' => 0.1])->assertOk()->assertJsonPath('data.accuracy', 0.4);
+        $this->actingAs(User::factory()->superAdmin()->create())->getJson('/api/v1/admin/skill-config')->assertNotFound();
     }
 }

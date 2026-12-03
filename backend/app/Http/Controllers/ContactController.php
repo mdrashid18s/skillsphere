@@ -7,6 +7,7 @@ use App\Models\ContactMessage;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Notifications\ContactMessageReceived;
+use App\Services\Security\CaptchaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
@@ -34,6 +35,14 @@ class ContactController extends Controller
     public function show(): JsonResponse
     {
         return $this->ok(self::details());
+    }
+
+    /** GET /public/captcha — a new security-check picture for the message form. */
+    public function captcha(CaptchaService $captcha): JsonResponse
+    {
+        $issued = $captcha->issue();
+
+        return $this->ok(['token' => $issued['token'], 'image' => $issued['image'], 'expiresIn' => CaptchaService::TTL_MINUTES * 60]);
     }
 
     /** POST /public/contact — saves the message and emails the super admins. */

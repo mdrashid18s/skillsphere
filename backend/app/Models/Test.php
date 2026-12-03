@@ -21,12 +21,25 @@ class Test extends Model
     /** Practice papers offered per subject. */
     public const PAPER_SETS = 10;
 
-    public const MODES = [self::MODE_TOPIC, self::MODE_MOCK, self::MODE_PATTERN, self::MODE_PAPER];
+    /** Practice test: the whole subject (tests.scope holds the internal group ids of its topics). */
+    public const MODE_PRACTICE = 'practice';
+
+    /** Every mode a stored test can have (mock, pattern and paper are kept for tests already taken). */
+    public const MODES = [self::MODE_TOPIC, self::MODE_PRACTICE, self::MODE_MOCK, self::MODE_PATTERN, self::MODE_PAPER];
+
+    /** The two kinds of test a student can start: a topic test and a practice test. */
+    public const STARTABLE = [self::MODE_TOPIC, self::MODE_PRACTICE];
 
     protected $fillable = [
         'category_id', 'class_id', 'board_id', 'entrance_exam_id', 'subject_id', 'topic_id', 'subtopic_id',
-        'mode', 'paper_set', 'title', 'total_questions', 'duration_minutes', 'marks_per_question', 'negative_marks',
+        'mode', 'paper_set', 'scope', 'scope_key', 'title', 'total_questions', 'duration_minutes', 'marks_per_question', 'negative_marks',
     ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['scope' => 'array'];
+    }
 
     public function category(): BelongsTo
     {

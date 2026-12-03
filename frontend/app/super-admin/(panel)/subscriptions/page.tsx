@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -9,7 +9,6 @@ import {
   Crown,
   FileText,
   GraduationCap,
-  IndianRupee,
   Layers,
   ListChecks,
   Pencil,
@@ -28,8 +27,9 @@ import { catalogService } from "@/services/catalog.service";
 import type { AdminSubscription, Plan, PlanInput, PlanMeta, SubscriptionStatus } from "@/types/subscription";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
+import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { PageHeader } from "@/components/dashboard/StudentShell";
-import { StatTile } from "@/components/dashboard/StatTile";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Badge } from "@/components/common/Badge";
 import { Avatar } from "@/components/common/Avatar";
@@ -64,6 +64,14 @@ export default function SubscriptionsPage() {
 
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | SubscriptionStatus>("all");
+
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("status");
+    if (status && status in STATUS_BADGE) {
+      setActiveTab("subscribers");
+      setFilter(status as SubscriptionStatus);
+    }
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [planDialog, setPlanDialog] = useState<{ plan?: Plan } | null>(null);
   const [resetting, setResetting] = useState(false);
@@ -155,9 +163,8 @@ export default function SubscriptionsPage() {
   return (
     <RequirePermission perm="subscriptions.manage">
       <PageHeader
-        eyebrow="Super Admin"
         title="Courses, Pricing & Subscriptions"
-        description="Centralized management of student subscriptions, course pricing, test counts, feature perks, and platform quotas."
+        description="Student subscriptions, package pricing and test counts."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -178,23 +185,11 @@ export default function SubscriptionsPage() {
       />
 
       {loading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <CardSkeleton key={i} lines={1} />
-          ))}
-        </div>
+        <CardSkeleton lines={4} />
       ) : error || !data ? (
         <ErrorState message={error?.message ?? "Couldn't load subscriptions."} onRetry={reload} />
       ) : (
         <div className="space-y-6">
-          {/* Top Quick Stats */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatTile index={0} label="Pending requests" value={data.stats.pending} icon={<Clock />} />
-            <StatTile index={1} label="Active subscribers" value={data.stats.active} icon={<Crown />} />
-            <StatTile index={2} label="Approved revenue" value={data.stats.revenue} format={(v) => inr(Math.round(v))} icon={<IndianRupee />} />
-            <StatTile index={3} label="Free mock tests quota" value={data.freeTestLimit} icon={<Sparkles />} />
-          </div>
-
           {/* Navigation Tabs */}
           <div className="flex border-b border-navy-200">
             <nav className="-mb-px flex space-x-6">
@@ -208,7 +203,7 @@ export default function SubscriptionsPage() {
                 <Crown className="h-4 w-4" />
                 Subscribers & Requests
                 {pending.length > 0 && (
-                  <span className="rounded-full bg-accent-500/15 px-2 py-0.5 text-xs font-bold text-accent-700">{pending.length}</span>
+                  <span className="rounded-full bg-accent-500/15 px-2 py-0.5 text-xs font-bold text-royal-700">{pending.length}</span>
                 )}
               </button>
               <button
@@ -317,7 +312,7 @@ export default function SubscriptionsPage() {
                       cell: (r) => (
                         <span>
                           {r.planName} · {inr(r.amount)}
-                          {r.couponCode && <span className="ml-1 text-xs text-accent-700">({r.couponCode})</span>}
+                          {r.couponCode && <span className="ml-1 text-xs text-royal-700">({r.couponCode})</span>}
                           {r.refundAmount != null && <span className="block text-xs text-danger-600">Refunded {inr(r.refundAmount)}</span>}
                         </span>
                       ),
@@ -330,7 +325,11 @@ export default function SubscriptionsPage() {
                     {
                       key: "status",
                       header: "Status",
-                      cell: (r) => <Badge tone={STATUS_BADGE[r.status].tone}>{STATUS_BADGE[r.status].label}</Badge>,
+                      cell: (r) => {
+                        // A status the page doesn't know (e.g. edited by hand in the database) shows as-is instead of crashing.
+                        const b = STATUS_BADGE[r.status] ?? { tone: "neutral" as const, label: String(r.status).replace(/_/g, " ") };
+                        return <Badge tone={b.tone}>{b.label}</Badge>;
+                      },
                     },
                     {
                       key: "x",
@@ -362,6 +361,11 @@ export default function SubscriptionsPage() {
             <CoursePlansManager
               plans={plans.data ?? []}
               presets={meta.data?.featurePresets ?? []}
+              onTogglePlan={async (plan) => {
+                const res = await adminSubscriptionService.setPlanStatus(plan.id, !plan.isActive);
+                plans.setData((prev) => (prev ?? []).map((x) => (x.id === plan.id ? { ...x, isActive: res.isActive } : x)));
+                toast.success(res.isActive ? `${plan.name} marked Active` : `${plan.name} marked Inactive`);
+              }}
               onEditPlan={(plan) => setPlanDialog({ plan })}
               onDeletePlan={async (plan) => {
                 if (!(await confirm({ title: `Delete the ${plan.name} plan?`, message: "Students can no longer choose it. Existing subscriptions are kept.", confirmLabel: "Delete plan", tone: "danger" }))) return;
@@ -402,7 +406,7 @@ export default function SubscriptionsPage() {
                       </div>
                       <div className="rounded-xl border border-navy-100 bg-surface p-4">
                         <div className="flex items-center gap-2 text-xs font-semibold text-navy-500 uppercase tracking-wider">
-                          <Clock className="h-4 w-4 text-accent-600" />
+                          <Clock className="h-4 w-4 text-royal-600" />
                           Duration Limit
                         </div>
                         <p className="mt-1 font-display text-2xl font-bold text-navy-900">{formatMinutes(meta.data.testRules.durationMinutes)}</p>
@@ -439,7 +443,12 @@ export default function SubscriptionsPage() {
       )}
 
       {/* Plan Dialog */}
-      <Modal open={!!planDialog} onClose={() => setPlanDialog(null)} title={planDialog?.plan ? `Edit ${planDialog.plan.name} Plan` : "Add Course Plan"}>
+      <Modal
+        open={!!planDialog}
+        onClose={() => setPlanDialog(null)}
+        title={planDialog?.plan ? `Edit ${planDialog.plan.name} Plan` : "Add Course Plan"}
+        size="lg"
+      >
         {planDialog && (
           <PlanForm
             initial={planDialog.plan}
@@ -461,16 +470,21 @@ export default function SubscriptionsPage() {
 function CoursePlansManager({
   plans,
   presets,
+  onTogglePlan,
   onEditPlan,
   onDeletePlan,
 }: {
   plans: Plan[];
   presets: string[];
+  onTogglePlan: (p: Plan) => Promise<void>;
   onEditPlan: (p: Plan) => void;
   onDeletePlan: (p: Plan) => void;
 }) {
+  const toast = useToast();
   const [category, setCategory] = useState<"entrance" | "class">("entrance");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const filtered = useMemo(() => plans.filter((p) => p.category === category), [plans, category]);
+  const pager = usePagination(filtered, 12);
 
   return (
     <div className="space-y-6">
@@ -478,7 +492,7 @@ function CoursePlansManager({
       <div className="flex items-center justify-between">
         <div className="inline-flex rounded-2xl border border-navy-200 bg-white p-1 shadow-sm">
           <button
-            onClick={() => setCategory("entrance")}
+            onClick={() => { setCategory("entrance"); pager.setPage(1); }}
             className={cn(
               "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all",
               category === "entrance" ? "bg-navy-900 text-white shadow-sm" : "text-navy-600 hover:text-navy-900"
@@ -488,7 +502,7 @@ function CoursePlansManager({
             Entrance Exams ({plans.filter((p) => p.category === "entrance").length})
           </button>
           <button
-            onClick={() => setCategory("class")}
+            onClick={() => { setCategory("class"); pager.setPage(1); }}
             className={cn(
               "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all",
               category === "class" ? "bg-navy-900 text-white shadow-sm" : "text-navy-600 hover:text-navy-900"
@@ -505,7 +519,7 @@ function CoursePlansManager({
 
       {/* Grid of Course Plans */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((p) => (
+        {pager.items.map((p) => (
           <Card key={p.id} className={cn("group flex flex-col justify-between border-navy-200 transition-all hover:border-navy-300 hover:shadow-card", !p.isActive && "opacity-75 bg-navy-50/50")}>
             <CardBody className="space-y-4">
               <div className="flex items-start justify-between gap-3">
@@ -519,7 +533,18 @@ function CoursePlansManager({
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  {!p.isActive && <Badge tone="neutral">Hidden</Badge>}
+                  <StatusToggleButton
+                    active={p.isActive}
+                    busy={togglingId === p.id}
+                    ariaLabel={p.isActive ? `Mark ${p.name} Inactive` : `Mark ${p.name} Active`}
+                    onToggle={() => {
+                      if (togglingId === p.id) return;
+                      setTogglingId(p.id);
+                      void onTogglePlan(p)
+                        .catch((e) => toast.error("Couldn't update status", e instanceof Error ? e.message : undefined))
+                        .finally(() => setTogglingId(null));
+                    }}
+                  />
                   <button
                     onClick={() => onEditPlan(p)}
                     className="grid h-8 w-8 place-items-center rounded-lg text-navy-400 hover:bg-navy-100 hover:text-navy-900"
@@ -541,7 +566,7 @@ function CoursePlansManager({
               <div className="rounded-xl bg-surface p-3 border border-navy-100">
                 <div className="flex items-baseline justify-between">
                   <span className="font-display text-[26px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">{inr(p.price)}</span>
-                  <span className="text-xs font-bold text-accent-700 bg-accent-100/60 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-bold text-royal-700 bg-accent-100/60 px-2 py-0.5 rounded-full">
                     {p.testCount ? `${p.testCount} Tests Included` : "Unlimited Tests"}
                   </span>
                 </div>
@@ -572,6 +597,19 @@ function CoursePlansManager({
           </Card>
         ))}
       </div>
+      {filtered.length > 0 && (
+        <div className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
+          <PaginationBar
+            page={pager.page}
+            pageSize={pager.pageSize}
+            total={pager.total}
+            onPageChange={pager.setPage}
+            onPageSizeChange={pager.setPageSize}
+            pageSizeOptions={[12, 24, 48]}
+            className="border-t-0"
+          />
+        </div>
+      )}
       {!filtered.length && (
         <p className="rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">
           No {category === "entrance" ? "entrance exam" : "class"} plans configured yet.
@@ -662,7 +700,7 @@ function PlanForm({
       "Adaptive analysis (50–60 min)",
       "Chapter-wise notes",
       "Detailed solutions & result analysis",
-      "Skill score & topic mastery",
+      "Overall percentage & topic mastery",
     ],
     durationDays: initial?.durationDays ?? null,
     isActive: initial?.isActive ?? true,
@@ -688,9 +726,9 @@ function PlanForm({
     "Adaptive analysis (50–60 min)",
     "Chapter-wise notes",
     "Detailed solutions & result analysis",
-    "Skill score & topic mastery",
-    "Full syllabus mock tests",
-    "Practice papers (Set 1–10)",
+    "Overall percentage & topic mastery",
+    "Topic tests for every topic",
+    "Practice tests from any topics you pick",
     "Exam pattern negative marking",
     "Step-by-step hints & formulas",
     "All subjects included",
@@ -698,7 +736,7 @@ function PlanForm({
 
   return (
     <form
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!v.name.trim()) return setErr("Give the plan a name.");
@@ -725,7 +763,7 @@ function PlanForm({
         }
       }}
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-navy-800">Plan Category</span>
           <select value={v.category} onChange={(e) => set("category", e.target.value as PlanInput["category"])} className="h-11 w-full rounded-xl border border-navy-200 bg-white px-3 text-sm text-navy-900">
@@ -771,17 +809,19 @@ function PlanForm({
         </label>
       </div>
 
-      <Field label="Display Name" placeholder="e.g. NEET UG or Class 10" value={v.name} onChange={(e) => set("name", e.target.value)} data-autofocus />
-      <Field label="Description" placeholder="e.g. Complete NEET UG test package with notes" value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Display Name" placeholder="e.g. NEET UG or Class 10" value={v.name} onChange={(e) => set("name", e.target.value)} data-autofocus />
+        <Field label="Description" placeholder="e.g. Complete NEET UG test package with notes" value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} />
+      </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="Price (₹)" type="number" min={0} value={String(v.price)} onChange={(e) => set("price", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
         <Field label="Tests in Package" type="number" min={1} placeholder="Unlimited" value={v.testCount ? String(v.testCount) : ""} onChange={(e) => set("testCount", e.target.value ? Math.max(1, Math.round(Number(e.target.value) || 1)) : null)} hint="Leave empty for unlimited" />
         <Field label="Validity (Days)" type="number" min={1} placeholder="No expiry" value={v.durationDays ? String(v.durationDays) : ""} onChange={(e) => set("durationDays", e.target.value ? Math.max(1, Math.round(Number(e.target.value) || 1)) : null)} hint="Empty = until tests used" />
       </div>
 
-      {/* Preset Chips */}
-      <div>
+      {/* Included perks + preset chips side-by-side to keep modal compact */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1.15fr] items-start">
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-navy-800">What&rsquo;s included (one perk per line)</span>
           <textarea
@@ -789,12 +829,12 @@ function PlanForm({
             onChange={(e) => setFeaturesText(e.target.value)}
             rows={4}
             placeholder={"Adaptive analysis (50–60 min)\nChapter-wise notes\nDetailed solutions & result analysis"}
-            className="w-full rounded-xl border border-navy-200 bg-white px-3 py-2.5 text-sm text-navy-900 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
+            className="w-full rounded-xl border border-navy-200 bg-white px-3 py-2 text-sm text-navy-900 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
           />
         </label>
-        <div className="mt-2 space-y-1.5">
-          <span className="text-xs font-semibold text-navy-500">Quick-add feature presets (click to toggle):</span>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium text-navy-800">Quick-add feature presets</span>
+          <div className="flex flex-wrap gap-1.5 rounded-xl border border-navy-100 bg-surface/60 p-2.5">
             {defaultPresets.map((preset) => {
               const active = currentLines.includes(preset);
               return (
@@ -806,7 +846,7 @@ function PlanForm({
                     "rounded-full px-2.5 py-1 text-xs font-medium transition-colors border",
                     active
                       ? "bg-accent-100 border-accent-300 text-navy-950 font-semibold"
-                      : "bg-surface border-navy-200 text-navy-600 hover:border-navy-300 hover:text-navy-900"
+                      : "bg-white border-navy-200 text-navy-600 hover:border-navy-300 hover:text-navy-900"
                   )}
                 >
                   {active ? `✓ ${preset}` : `+ ${preset}`}
@@ -817,20 +857,21 @@ function PlanForm({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-navy-700">
-        <input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="h-4 w-4 rounded border-navy-300 text-primary-600 focus:ring-primary-500" />
-        Show this plan publicly to students
-      </label>
+      {err && <p className="rounded-xl bg-danger-50 px-3.5 py-2 text-sm text-danger-700">{err}</p>}
 
-      {err && <p className="rounded-xl bg-danger-50 px-3.5 py-2.5 text-sm text-danger-700">{err}</p>}
-
-      <div className="flex justify-end gap-2 pt-2">
-        <Button variant="ghost" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
-        <Button type="submit" loading={saving}>
-          {initial ? "Save Plan Changes" : "Create Plan"}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-navy-100 pt-3">
+        <label className="flex items-center gap-2 text-sm text-navy-700">
+          <input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="h-4 w-4 rounded border-navy-300 text-primary-600 focus:ring-primary-500" />
+          Show this plan publicly to students
+        </label>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" onClick={onCancel} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={saving}>
+            {initial ? "Save Plan Changes" : "Create Plan"}
+          </Button>
+        </div>
       </div>
     </form>
   );

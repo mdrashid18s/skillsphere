@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Plan;
+use App\Services\Subscriptions\CartService;
 use App\Services\Subscriptions\CouponService;
 use App\Services\Subscriptions\PaymentService;
+use App\Services\Subscriptions\ReceiptService;
 use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,6 +33,8 @@ class SubscriptionController extends Controller
         if (! in_array($track, ['class', 'entrance'], true)) {
             $track = null;
         }
+        // Settle open online orders first, so only a really stuck payment shows as awaiting approval.
+        $this->payments->reconcile($request->user());
 
         return $this->ok([
             ...$this->subscriptions->summary($request->user(), $track),
@@ -48,12 +52,38 @@ class SubscriptionController extends Controller
         return $this->ok($this->state($request), 201);
     }
 
-    /** POST /subscription/checkout { planId } — opens a Razorpay order. */
+    /** POST /subscription/checkout { planIds[] | planId, coupon? } — one Razorpay order for the cart. */
     public function checkout(Request $request): JsonResponse
     {
-        $data = $request->validate(['planId' => ['required', 'integer', 'exists:plans,id'], 'coupon' => ['nullable', 'string', 'max:40']]);
+        $data = $request->validate([
+            'planIds' => ['required_without:planId', 'array', 'min:1', 'max:10'],
+            'planIds.*' => ['integer', 'exists:plans,id'],
+            'planId' => ['required_without:planIds', 'integer', 'exists:plans,id'],
+            'coupon' => ['nullable', 'string', 'max:40'],
+        ]);
 
-        return $this->ok($this->payments->checkout($request->user(), Plan::query()->findOrFail($data['planId']), $data['coupon'] ?? null), 201);
+        return $this->ok($this->payments->checkoutCart($request->user(), $data['planIds'] ?? [$data['planId']], $data['coupon'] ?? null), 201);
+    }
+
+    /** POST /subscription/cart { planIds[], coupon? } — the cart priced (coupon on the package it helps most). */
+    public function cart(Request $request, CartService $cart): JsonResponse
+    {
+        $data = $request->validate([
+            'planIds' => ['required', 'array', 'min:1', 'max:10'],
+            'planIds.*' => ['integer', 'exists:plans,id'],
+            'coupon' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        return $this->ok($cart->quote($request->user(), $data['planIds'], $data['coupon'] ?? null));
+    }
+
+    /** POST /subscription/checkout/cancel { orderId, reason? } — Checkout closed or the payment failed. */
+    public function cancelCheckout(Request $request): JsonResponse
+    {
+        $data = $request->validate(['orderId' => ['required', 'string', 'max:64'], 'reason' => ['nullable', 'string', 'max:200']]);
+        $this->payments->cancel($request->user(), $data['orderId'], $data['reason'] ?? null);
+
+        return $this->ok($this->state($request));
     }
 
     /** POST /subscription/coupon { planId, code } — price after the coupon, before buying. */
@@ -78,6 +108,18 @@ class SubscriptionController extends Controller
         return $this->ok($this->state($request));
     }
 
+    /** GET /subscription/receipts — the student's receipts, newest first. */
+    public function receipts(Request $request, ReceiptService $receipts): JsonResponse
+    {
+        return $this->ok($receipts->list($request->user()));
+    }
+
+    /** GET /subscription/receipts/{subscription} — the receipt that includes this package. */
+    public function receipt(Request $request, ReceiptService $receipts, int $subscription): JsonResponse
+    {
+        return $this->ok($receipts->show($request->user(), $subscription));
+    }
+
     /** POST /payments/razorpay/webhook — server-to-server, signed with the webhook secret. */
     public function webhook(Request $request): JsonResponse
     {
@@ -89,6 +131,8 @@ class SubscriptionController extends Controller
     /** @return array<string, mixed> */
     private function state(Request $request): array
     {
+        $this->payments->reconcile($request->user());
+
         return [
             ...$this->subscriptions->summary($request->user()),
             'onlinePayment' => $this->payments->enabled(),

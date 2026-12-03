@@ -71,21 +71,21 @@ export function AuthShell({ title, subtitle, children, footer, portal, step }: {
         <div className="flex w-full items-start justify-center gap-12 xl:justify-between">
           {/* Brand pitch (large screens) */}
           <motion.div initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, ease: "easeOut" }} className="hidden max-w-xl flex-1 pt-6 xl:block">
-            <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.22em] text-accent-300">
+            <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.22em] text-royal-300">
               <span className="h-px w-8 bg-accent-400" />
               Adaptive online tests
             </p>
             <h2 className="mt-5 font-display text-[44px] font-bold leading-[1.08] xl:text-[52px]">
               Practice smarter.
               <br />
-              <span className="text-accent-400">Score higher.</span>
+              <span className="text-royal-300">Score higher.</span>
             </h2>
             <p className="mt-4 max-w-md text-[16px] leading-relaxed text-navy-200">Tests that adapt to your level, from Class 1 to NEET and JEE — with a clear report after every attempt.</p>
 
             <div className="mt-8 grid max-w-lg grid-cols-3 gap-3">
               {FACTS.map((f) => (
                 <div key={f.k} className="rounded-2xl border border-white/10 bg-navy-950/50 p-4">
-                  <f.icon className="h-5 w-5 text-accent-300" />
+                  <f.icon className="h-5 w-5 text-royal-300" />
                   <p className="mt-3 text-sm font-semibold">{f.k}</p>
                   <p className="text-xs text-navy-300">{f.v}</p>
                 </div>
@@ -116,7 +116,7 @@ export function AuthShell({ title, subtitle, children, footer, portal, step }: {
               {step === 1 && (
                 <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 rounded-xl bg-accent-50 px-3.5 py-2.5 text-xs font-semibold text-navy-800 ring-1 ring-inset ring-accent-200/70">
                   <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-accent-600" /> {f.freeTests} free tests included
+                    <Sparkles className="h-3.5 w-3.5 text-royal-600" /> {f.freeTests} free tests included
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5 text-success-600" /> No card needed
@@ -132,7 +132,7 @@ export function AuthShell({ title, subtitle, children, footer, portal, step }: {
             <div className="mt-4 flex flex-wrap justify-center gap-2 xl:hidden">
               {FACTS.map((f) => (
                 <span key={f.k} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-navy-950/50 px-3 py-1 text-xs font-medium text-white/85">
-                  <f.icon className="h-3.5 w-3.5 text-accent-300" /> {f.k}
+                  <f.icon className="h-3.5 w-3.5 text-royal-300" /> {f.k}
                 </span>
               ))}
             </div>

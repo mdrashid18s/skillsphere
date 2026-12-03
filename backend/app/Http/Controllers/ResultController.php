@@ -7,6 +7,7 @@ use App\Http\Resources\ResultResource;
 use App\Http\Resources\ReviewQuestionResource;
 use App\Models\QuestionReport;
 use App\Models\TestAttempt;
+use App\Services\Scoring\ProgressService;
 use App\Services\Testing\AttemptService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,12 +28,18 @@ class ResultController extends Controller
     public function review(Request $request, TestAttempt $attempt): JsonResponse
     {
         $attempt = $this->submitted($request, $attempt);
-        $attempt->load('answers.question.options', 'answers.question.subtopic.topic');
+        $attempt->load('answers.question.options', 'answers.question.topic');
         $reported = QuestionReport::query()->where('user_id', $request->user()->id)
             ->whereIn('question_id', $attempt->answers->pluck('question_id'))->pluck('question_id')->flip();
         $attempt->answers->each(fn ($a) => $a->question->setAttribute('reported_by_me', $reported->has($a->question_id)));
 
         return $this->ok(ReviewQuestionResource::collection($attempt->answers)->resolve($request));
+    }
+
+    /** GET /results/{attempt}/compare — this test against everyone who sat it. */
+    public function compare(Request $request, TestAttempt $attempt, ProgressService $progress): JsonResponse
+    {
+        return $this->ok($progress->compare($this->submitted($request, $attempt)));
     }
 
     private function submitted(Request $request, TestAttempt $attempt): TestAttempt

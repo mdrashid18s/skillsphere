@@ -2,13 +2,21 @@
 
 namespace App\Http\Requests\Testing;
 
+use App\Exceptions\ApiException;
 use App\Models\Subject;
 use App\Models\Subtopic;
 use App\Models\Test;
+use App\Models\Topic;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/**
+ * Start a test. Two kinds, both without subtopics:
+ *  - topic: one whole topic to strengthen (topic_id);
+ *  - practice: the whole subject.
+ * A subtopic sent by an old link is ignored.
+ */
 class StartAttemptRequest extends FormRequest
 {
     public function authorize(): bool
@@ -16,46 +24,46 @@ class StartAttemptRequest extends FormRequest
         return true;
     }
 
-    /** topic (one subtopic first), mock (whole subject), pattern (exam-pattern paper) or paper (practice paper Set 1–10). */
     public function mode(): string
     {
-        return in_array($this->input('mode'), Test::MODES, true) ? $this->input('mode') : Test::MODE_TOPIC;
+        return $this->input('mode') === Test::MODE_PRACTICE ? Test::MODE_PRACTICE : Test::MODE_TOPIC;
     }
 
     public function rules(): array
     {
-        $needsTopic = fn () => $this->mode() === Test::MODE_TOPIC;
+        $topic = fn () => $this->mode() === Test::MODE_TOPIC;
 
         return [
             'category' => ['required', 'in:class,entrance'],
-            'mode' => ['nullable', Rule::in(Test::MODES)],
-            'set' => [Rule::requiredIf(fn () => $this->mode() === Test::MODE_PAPER), 'nullable', 'integer', 'between:1,'.Test::PAPER_SETS],
+            'mode' => ['nullable', Rule::in(Test::STARTABLE)],
             'class_id' => ['required_if:category,class', 'nullable', 'integer', 'exists:classes,id'],
             'board_id' => ['required_if:category,class', 'nullable', 'integer', 'exists:boards,id'],
             'exam_id' => ['required_if:category,entrance', 'nullable', 'integer', 'exists:entrance_exams,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'topic_id' => [Rule::requiredIf($needsTopic), 'nullable', 'integer', 'exists:topics,id'],
-            'subtopic_id' => [Rule::requiredIf($needsTopic), 'nullable', 'integer', 'exists:subtopics,id'],
+            'topic_id' => [Rule::requiredIf($topic), 'nullable', 'integer', 'exists:topics,id'],
         ];
     }
 
-    /** The chain class/exam → subject → topic → subtopic must be consistent. */
+    /** The chain class/exam → subject → topic must be consistent. */
     public function after(): array
     {
         return [function (Validator $v) {
             if ($v->errors()->isNotEmpty()) {
                 return;
             }
+            $subjectId = $this->integer('subject_id');
+
             if ($this->mode() === Test::MODE_TOPIC) {
-                $sub = Subtopic::query()->with('topic')->find($this->integer('subtopic_id'));
-                if (! $sub || $sub->topic_id !== $this->integer('topic_id') || $sub->topic->subject_id !== $this->integer('subject_id')) {
-                    $v->errors()->add('subtopic_id', 'This subtopic does not belong to the selected topic and subject.');
+                $topic = Topic::query()->find($this->integer('topic_id'));
+                if (! $topic || $topic->subject_id !== $subjectId) {
+                    $v->errors()->add('topic_id', 'This topic does not belong to the selected subject.');
 
                     return;
                 }
             }
+
             // The subject must belong to the chosen class / exam (subjects.class_id / subjects.entrance_exam_id).
-            $offered = Subject::query()->whereKey($this->integer('subject_id'))->where('is_active', true)
+            $offered = Subject::query()->whereKey($subjectId)->where('is_active', true)
                 ->where($this->input('category') === 'class' ? 'class_id' : 'entrance_exam_id', $this->input('category') === 'class' ? $this->integer('class_id') : $this->integer('exam_id'))
                 ->exists();
             if (! $offered) {
@@ -64,9 +72,25 @@ class StartAttemptRequest extends FormRequest
         }];
     }
 
-    /** The validated selection with the mode filled in. */
+    /**
+     * The validated selection with the mode filled in. A practice test covers the whole subject
+     * (internally: every hidden group of its topics).
+     *
+     * @return array<string, mixed>
+     */
     public function selection(): array
     {
-        return $this->validated() + ['mode' => $this->mode()];
+        $selection = $this->validated() + ['mode' => $this->mode()];
+        if ($selection['mode'] === Test::MODE_PRACTICE) {
+            unset($selection['topic_id']);
+            $selection['subtopic_ids'] = Subtopic::query()
+                ->whereHas('topic', fn ($q) => $q->where('subject_id', $this->integer('subject_id')))
+                ->pluck('id')->all();
+            if ($selection['subtopic_ids'] === []) {
+                throw new ApiException(422, 'This subject has no topics yet.', 'insufficient_questions');
+            }
+        }
+
+        return $selection;
     }
 }

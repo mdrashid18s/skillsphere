@@ -48,7 +48,8 @@ class AdaptiveEngineService
         $cfg = $this->config->forScope($setting);
         $mix = $setting->mix();
 
-        // Personal adjustment: a student's own mastery nudges the mix, but only with enough of their own data.
+        // Personal adjustment: a student's own mastery nudges the mix once enough answers exist;
+        // until then, use their onboarding self-assessment (weak | average | expert) for this subject.
         $own = $this->personalStats($user, $test->subtopic_id);
         if ($own['answered'] >= $cfg['personal_min_answers']) {
             $rate = $own['correct'] / $own['answered'];
@@ -57,6 +58,20 @@ class AdaptiveEngineService
                 $mix = MixShifter::shift($mix, 1, $step, $cfg['min_bucket']);
             } elseif ($rate < $cfg['decrease_threshold']) {
                 $mix = MixShifter::shift($mix, -1, $step, $cfg['min_bucket']);
+            }
+        } else {
+            $user->loadMissing('profile');
+            $subjectLevel = $user->profile?->subject_levels[(string) $test->subject_id] ?? null;
+            if ($subjectLevel === 'weak') {
+                $mix = MixShifter::shift($mix, -1, max(0.20, $cfg['max_step'] * 2), $cfg['min_bucket']);
+                $toEasy = max(0.0, min(0.15, $mix['medium'] - 0.30));
+                $mix['medium'] -= $toEasy;
+                $mix['easy'] += $toEasy;
+            } elseif ($subjectLevel === 'expert') {
+                $mix = MixShifter::shift($mix, 1, max(0.20, $cfg['max_step'] * 2), $cfg['min_bucket']);
+                $toHard = max(0.0, min(0.15, $mix['medium'] - 0.35));
+                $mix['medium'] -= $toHard;
+                $mix['hard'] += $toHard;
             }
         }
 

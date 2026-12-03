@@ -28,6 +28,7 @@ export interface ActivitySummary {
   days: number;
   sessions: number;
   students: number;
+  activeUsers?: ActivityStudent[];
   pageViews: number;
   errors: number;
   topPages: { page: string; views: number; visitors: number }[];

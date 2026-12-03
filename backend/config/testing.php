@@ -15,6 +15,9 @@ return [
     // Full mock test: a whole-subject paper (questions spread over every topic).
     'mock_questions' => (int) env('TEST_MOCK_QUESTIONS', 90),
     'mock_minutes' => (int) env('TEST_MOCK_MINUTES', 120),
+    // Practice test: topics / subtopics of one subject picked by the student (fewer questions when the pick is small).
+    'practice_questions' => (int) env('TEST_PRACTICE_QUESTIONS', 30),
+    'practice_minutes' => (int) env('TEST_PRACTICE_MINUTES', 40),
     // Exam-pattern and practice papers can be shorter when fewer questions exist, but never below this.
     'paper_min_questions' => (int) env('TEST_PAPER_MIN_QUESTIONS', 2),
     // Screen lock: tests run in full screen with the tab check, and leaving the screen gives this many
@@ -35,9 +38,7 @@ return [
         'ttl_minutes' => 10,
         'max_attempts' => 5,
         'resend_cooldown_seconds' => 30,
-        // Until real email (SMTP) is set up, the code is returned to the app and shown on the
-        // verification screen. Defaults to on while MAIL_MAILER is "log"; set OTP_SHOW_ON_SCREEN=false once SMTP works.
-        'show_on_screen' => (bool) env('OTP_SHOW_ON_SCREEN', in_array(env('MAIL_MAILER', 'log'), ['log', 'array'], true)),
+        // Codes go by email only; they are never sent back to the app.
     ],
 
     'adaptive' => [

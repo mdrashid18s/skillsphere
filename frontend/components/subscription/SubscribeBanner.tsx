@@ -9,7 +9,7 @@ export function SubscribeBanner({ pending = false, className }: { pending?: bool
       <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent-400/15" aria-hidden />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-400 text-navy-900">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-400 text-white">
             {pending ? <Clock className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
           </span>
           <div>

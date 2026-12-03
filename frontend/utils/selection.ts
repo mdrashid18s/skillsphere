@@ -1,6 +1,6 @@
 import type { TestCategory, TestSelection } from "@/types/catalog";
 
-const KEYS = ["classId", "boardId", "examId", "subjectId", "topicId", "subtopicId"] as const;
+const KEYS = ["classId", "boardId", "examId", "subjectId", "topicId"] as const;
 
 /** Encode a selection as a /test/start query string (used for "recommended test" deep links). */
 export function selectionToQuery(sel: TestSelection): string {
@@ -20,8 +20,7 @@ export function queryToSelection(params: URLSearchParams): TestSelection | null 
     if (v) sel[k] = v;
   });
   const mode = params.get("mode");
-  if (mode === "mock" || mode === "pattern" || mode === "paper" || mode === "topic") sel.mode = mode;
-  const set = params.get("set");
-  if (set && /^\d{1,2}$/.test(set)) sel.set = set;
+  // Only the two test types students can start now (old mock / pattern / paper links open the type step).
+  if (mode === "topic" || mode === "practice") sel.mode = mode;
   return sel;
 }

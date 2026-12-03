@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Board;
 use App\Models\PerformanceAnalytic;
+use App\Models\PlatformSetting;
+use App\Models\Question;
 use App\Models\SchoolClass;
-use App\Models\Subtopic;
 use App\Models\TestAttempt;
+use App\Models\Topic;
 use App\Models\User;
+use App\Services\Testing\TestRules;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SampleQuestionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,7 +43,6 @@ class AttemptFlowTest extends TestCase
             'board_id' => Board::query()->value('id'),
             'subject_id' => $sub->topic->subject_id,
             'topic_id' => $sub->topic_id,
-            'subtopic_id' => $sub->id,
         ];
     }
 
@@ -59,8 +61,11 @@ class AttemptFlowTest extends TestCase
         $this->assertStringNotContainsString('is_correct', $json);
         $this->assertStringNotContainsString('correct', strtolower(implode(',', array_keys($attempt['questions'][0]))));
         $this->assertStringNotContainsString('explanation', $json);
-        // Subtopic first: all 8 Projectile Motion questions are used before related ones.
-        $this->assertSame(8, collect($attempt['questions'])->where('subtopic', 'Projectile Motion')->count());
+        // Topic first: the whole topic's questions are used before the rest of the subject; no subtopics are shown.
+        $topic = $this->subtopicOf('projectile-motion', 12)->topic;
+        $inTopic = Question::query()->where('topic_id', $topic->id)->where('status', 'active')->count();
+        $this->assertSame(min(50, $inTopic), collect($attempt['questions'])->where('topic', $topic->name)->count());
+        $this->assertArrayNotHasKey('subtopic', $attempt['questions'][0]);
     }
 
     public function test_two_submissions_same_day_and_subject_share_one_analytics_row(): void
@@ -123,6 +128,11 @@ class AttemptFlowTest extends TestCase
         $this->assertFalse($dash['isFirstTime']);
         $this->assertSame(1, $dash['testsCompleted']);
         $this->assertGreaterThan(0, $dash['skillScore']);
+        // Overall percentage of marks: 35 of 200 = 17.5%.
+        $this->assertEquals(17.5, $dash['overallPercent']);
+        // Best score: the only test so far, linked to its result.
+        $this->assertEquals(17.5, $dash['bestTest']['percent']);
+        $this->assertSame($attempt['id'], $dash['bestTest']['attemptId']);
     }
 
     private function saveAnswer(array $attempt, int $index, array $extra = []): TestResponse
@@ -225,6 +235,22 @@ class AttemptFlowTest extends TestCase
         $this->assertEqualsCanonicalizing([(string) $attempt['questions'][0]['id'], (string) $attempt['questions'][1]['id']], $saved);
     }
 
+    public function test_the_server_submits_once_the_warnings_are_used_up(): void
+    {
+        PlatformSetting::put(TestRules::INTEGRITY_KEY, ['screen_lock' => 1, 'max_warnings' => 1]);
+        $attempt = $this->start();
+
+        // First time: a warning only.
+        $this->postJson("/api/v1/attempts/{$attempt['id']}/focus-lost")->assertOk()->assertJsonPath('data.focusLosses', 1);
+        $this->assertSame('in_progress', TestAttempt::query()->where('public_id', $attempt['id'])->value('status'));
+
+        // Second time, with no warnings left: the server ends the test itself.
+        $this->postJson("/api/v1/attempts/{$attempt['id']}/focus-lost")->assertOk()->assertJsonPath('data.focusLosses', 2);
+        $model = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail();
+        $this->assertSame('auto_submitted', $model->status);
+        $this->assertSame('left_window', $model->submit_reason);
+    }
+
     public function test_scheduled_sweep_auto_submits_abandoned_attempts(): void
     {
         $attempt = $this->start();
@@ -245,7 +271,7 @@ class AttemptFlowTest extends TestCase
     public function test_inconsistent_selection_is_rejected(): void
     {
         $sel = $this->selection();
-        $sel['topic_id'] = $this->subtopicOf('friction', 12)->topic_id;
-        $this->actingAs($this->student)->postJson('/api/v1/attempts', $sel)->assertStatus(422)->assertJsonStructure(['errors' => ['subtopic_id']]);
+        $sel['topic_id'] = Topic::query()->where('subject_id', '!=', $sel['subject_id'])->value('id');
+        $this->actingAs($this->student)->postJson('/api/v1/attempts', $sel)->assertStatus(422)->assertJsonStructure(['errors' => ['topic_id']]);
     }
 }

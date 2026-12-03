@@ -24,6 +24,8 @@ class CourseTestRulesRequest extends FormRequest
             'negativeMarks' => ['nullable', 'integer', 'min:0', 'max:10'],
             'mockQuestions' => ['nullable', 'integer', 'between:10,300'],
             'mockMinutes' => ['nullable', 'integer', 'between:10,360'],
+            'practiceQuestions' => ['nullable', 'integer', 'between:5,300'],
+            'practiceMinutes' => ['nullable', 'integer', 'between:5,360'],
             'screenLock' => ['nullable', 'boolean'],
             'maxWarnings' => ['nullable', 'integer', 'between:0,10'],
         ];

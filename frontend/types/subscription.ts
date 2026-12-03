@@ -44,6 +44,8 @@ export interface Subscription {
   note: string | null;
   /** Bought with online payment (Razorpay). */
   paidOnline?: boolean;
+  /** Pending only: "payment" = an online payment is stuck waiting for confirmation; "approval" = a manual request. */
+  awaiting?: "payment" | "approval" | null;
   /** Price before the coupon, and the coupon used. */
   listPrice?: number | null;
   couponCode?: string | null;
@@ -56,8 +58,37 @@ export interface Subscription {
 }
 
 /** POST /subscription/checkout → data for Razorpay Checkout. */
+/** GET /subscription/receipts/{id} — one payment's receipt (packages paid together share it). */
+export interface Receipt {
+  id: string;
+  number: string;
+  issuedAt: string | null;
+  method: string;
+  paymentId: string | null;
+  orderId: string | null;
+  items: { subscriptionId: string; name: string; course: string | null; tests: number | null; durationDays: number | null; listPrice: number; discount: number; amount: number; couponCode: string | null }[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  refunded: number | null;
+  status: "paid" | "refunded" | "partly_refunded";
+  /** Only on the full receipt. */
+  customer?: { name: string; email: string; mobile: string | null };
+  seller?: { name: string; email: string | null; phone: string | null; address: string | null };
+}
+
+/** POST /subscription/cart — the cart priced; the coupon applies to one package (the one it helps most). */
+export interface CartQuote {
+  items: { planId: string; name: string; listPrice: number; discount: number; finalPrice: number }[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  coupon: { code: string; description: string | null; planId: string } | null;
+}
+
 export interface CheckoutOrder {
   subscriptionId: string;
+  subscriptionIds?: string[];
   keyId: string;
   orderId: string;
   amount: number;

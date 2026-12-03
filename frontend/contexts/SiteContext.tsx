@@ -29,8 +29,9 @@ export function useLandingLinks() {
   return {
     home: "/",
     section: (hash: string) => `/#${hash}`,
-    signin: "/signin",
-    signup: "/signup",
+    // Sign-in and sign-up are the pop-up: these links open it on the home page.
+    signin: "/?auth=signin",
+    signup: "/?auth=signup",
     dashboard: "/dashboard",
   };
 }

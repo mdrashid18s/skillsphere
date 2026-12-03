@@ -14,7 +14,7 @@ import { BarList } from "@/components/charts/BarList";
 function Stat({ label, value, note, dark }: { label: string; value: string; note?: string; dark?: boolean }) {
   return (
     <div className={dark ? "rounded-2xl bg-navy-900 p-5 text-white shadow-card" : "rounded-2xl border border-navy-100 bg-white p-5 shadow-card"}>
-      <p className={dark ? "text-xs font-semibold uppercase tracking-wider text-accent-300" : "text-xs font-semibold uppercase tracking-wider text-navy-400"}>{label}</p>
+      <p className={dark ? "text-xs font-semibold uppercase tracking-wider text-royal-300" : "text-xs font-semibold uppercase tracking-wider text-navy-400"}>{label}</p>
       <p className={dark ? "mt-1 font-display text-2xl font-bold tabular-nums" : "mt-1 font-display text-2xl font-bold tabular-nums text-navy-900"}>{value}</p>
       {note && <p className={dark ? "mt-1 text-xs text-navy-300" : "mt-1 text-xs text-navy-500"}>{note}</p>}
     </div>
@@ -29,10 +29,10 @@ export default function RevenuePage() {
 
   return (
     <RequirePermission perm="subscriptions.manage">
-      <PageHeader title="Revenue" description="Money from test packages: approved and paid-online packages. Pending requests are shown separately." />
+      <PageHeader title="Revenue" description="Income from approved and online-paid packages." />
       {loading ? (
-        <div className="grid gap-4 md:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
+        <div className="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((i) => (
             <CardSkeleton key={i} lines={2} />
           ))}
         </div>
@@ -40,9 +40,8 @@ export default function RevenuePage() {
         <ErrorState message={error?.message ?? "Couldn't load revenue."} onRetry={reload} />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat dark label="This month" value={inr(data.totals.thisMonth)} note={`Last 30 days: ${inr(data.totals.last30Days)}`} />
-            <Stat label="All time" value={inr(data.totals.allTime)} note={`${data.totals.packagesSold} packages sold${data.totals.refunded ? ` · ${inr(data.totals.refunded)} refunded` : ""}`} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Stat dark label="Total revenue" value={inr(data.totals.allTime)} note={`${data.totals.packagesSold} packages sold${data.totals.refunded ? ` · ${inr(data.totals.refunded)} refunded` : ""}`} />
             <Stat label="Paid online / manual" value={`${inr(data.totals.online)} / ${inr(data.totals.manual)}`} note="Razorpay vs approved by admin" />
             <Stat label="Pending requests" value={String(data.totals.pendingCount)} note={`Worth ${inr(data.totals.pendingAmount)} once approved`} />
           </div>

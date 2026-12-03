@@ -9,7 +9,13 @@
 <table cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto;">
 <tr>
 <td style="vertical-align: middle; padding-right: 12px;">
-<img src="{{ $logoSrc }}" width="48" height="48" alt="SkillSphere" style="display: block; border-radius: 12px; border: 0; background: #000000;" />
+<table cellpadding="0" cellspacing="0" border="0" style="width: 44px; height: 44px; border-radius: 12px; background: #0A0E17; border: 1px solid rgba(174,184,211,0.35); text-align: center;">
+<tr>
+<td align="center" valign="middle" style="padding: 4px;">
+<img src="{{ $logoSrc }}" width="36" height="36" alt="SkillSphere" style="display: block; margin: 0 auto; border: 0; max-width: 36px; height: auto;" />
+</td>
+</tr>
+</table>
 </td>
 <td style="vertical-align: middle; text-align: left;">
 <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.5px; text-decoration: none;">

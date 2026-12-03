@@ -1,8 +1,9 @@
 "use client";
 
 import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Mail, Phone, UserRound } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { cleanEmail, cleanMobile, cleanName, emailError, mobileError, nameError } from "@/utils/validation";
 
 export interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -52,15 +53,105 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
   );
 });
 
-export const PasswordField = forwardRef<HTMLInputElement, Omit<FieldProps, "type" | "trailing">>(function PasswordField(props, ref) {
+/* ------------------------------------------------------------------ people's details
+ * Use these for every name, mobile number and email box. They block disallowed characters as you
+ * type and show the rule's message when you leave the field; an `error` from the form wins. */
+
+interface PersonFieldProps extends Omit<FieldProps, "value" | "onChange" | "type"> {
+  value: string;
+  onValueChange: (value: string) => void;
+  /** Empty is fine when false; anything typed must still be valid. Default true. */
+  required?: boolean;
+}
+
+function usePersonField(value: string, check: (v: string, required: boolean) => string | undefined, required: boolean, error?: string) {
+  const [touched, setTouched] = useState(false);
+  return { shown: error ?? (touched && value ? check(value, required) : undefined), onBlur: () => setTouched(true) };
+}
+
+/** Letters and spaces only. */
+export function NameField({ value, onValueChange, required = true, error, onBlur, icon, ...rest }: PersonFieldProps) {
+  const f = usePersonField(value, nameError, required, error);
+  return (
+    <Field
+      autoComplete="name"
+      maxLength={60}
+      icon={icon === undefined ? <UserRound className="h-4 w-4" /> : icon}
+      {...rest}
+      value={value}
+      onChange={(e) => onValueChange(cleanName(e.target.value))}
+      onBlur={(e) => {
+        f.onBlur();
+        onValueChange(value.trim());
+        onBlur?.(e);
+      }}
+      error={f.shown}
+    />
+  );
+}
+
+/** Indian mobile: 10 digits starting 6–9; nothing else can be typed. */
+export function MobileField({ value, onValueChange, required = true, error, onBlur, icon, placeholder = "10-digit mobile number", ...rest }: PersonFieldProps) {
+  const f = usePersonField(value, mobileError, required, error);
+  return (
+    <Field
+      type="tel"
+      inputMode="numeric"
+      autoComplete="tel-national"
+      placeholder={placeholder}
+      icon={icon === undefined ? <Phone className="h-4 w-4" /> : icon}
+      {...rest}
+      value={value}
+      onChange={(e) => onValueChange(cleanMobile(e.target.value))}
+      onBlur={(e) => {
+        f.onBlur();
+        onBlur?.(e);
+      }}
+      error={f.shown}
+    />
+  );
+}
+
+/** name@domain.tld; spaces are dropped and it is kept lower-case. */
+export function EmailField({ value, onValueChange, required = true, error, onBlur, icon, ...rest }: PersonFieldProps) {
+  const f = usePersonField(value, emailError, required, error);
+  return (
+    <Field
+      type="email"
+      inputMode="email"
+      autoComplete="email"
+      maxLength={120}
+      icon={icon === undefined ? <Mail className="h-4 w-4" /> : icon}
+      {...rest}
+      value={value}
+      onChange={(e) => onValueChange(cleanEmail(e.target.value))}
+      onBlur={(e) => {
+        f.onBlur();
+        onBlur?.(e);
+      }}
+      error={f.shown}
+    />
+  );
+}
+
+export const PasswordField =forwardRef<HTMLInputElement, Omit<FieldProps, "type" | "trailing">>(function PasswordField(props, ref) {
   const [show, setShow] = useState(false);
   return (
     <Field
       ref={ref}
       type={show ? "text" : "password"}
       trailing={
-        <button type="button" onClick={() => setShow((s) => !s)} className="rounded-lg p-2 text-navy-400 hover:bg-navy-50 hover:text-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300" aria-label={show ? "Hide password" : "Show password"}>
-          {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        // One eye only (the browser's own reveal button is hidden in globals.css). The icon shows the
+        // current state: crossed eye = password hidden, open eye = password visible; click to switch.
+        <button
+          type="button"
+          onClick={() => setShow((s) => !s)}
+          aria-pressed={show}
+          title={show ? "Hide password" : "Show password"}
+          className={cn("rounded-lg p-2 hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300", show ? "text-navy-800" : "text-navy-400 hover:text-navy-700")}
+          aria-label={show ? "Hide password" : "Show password"}
+        >
+          {show ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
         </button>
       }
       {...props}

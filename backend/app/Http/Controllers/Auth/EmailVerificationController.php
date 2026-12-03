@@ -44,11 +44,7 @@ class EmailVerificationController extends Controller
 
         $wait = $this->otp->issue($user);
 
-        return $this->ok(array_filter([
-            'email' => $user->email,
-            'resendAvailableIn' => $wait,
-            'demoOtp' => $this->otp->codeForScreen(),
-        ], fn ($v) => $v !== null));
+        return $this->ok(['email' => $user->email, 'resendAvailableIn' => $wait]);
     }
 
     /** POST /auth/email/verify-code → verifies the OTP without creating a full session yet */
@@ -88,6 +84,6 @@ class EmailVerificationController extends Controller
 
         $wait = $this->otp->resend($user);
 
-        return $this->ok(array_filter(['email' => $user->email, 'resendAvailableIn' => $wait, 'demoOtp' => $this->otp->codeForScreen()], fn ($v) => $v !== null));
+        return $this->ok(['email' => $user->email, 'resendAvailableIn' => $wait]);
     }
 }

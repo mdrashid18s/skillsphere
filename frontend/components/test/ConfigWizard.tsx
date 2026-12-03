@@ -5,14 +5,12 @@ import { useSite } from "@/contexts/SiteContext";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, ClipboardList, Dna, FileClock, FlaskConical, GraduationCap, Layers, Maximize, Microscope, PlayCircle, Sigma, Target, Timer, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Atom, BookOpen, Dna, FlaskConical, Layers, Microscope, PlayCircle, Shuffle, Sigma, Target } from "lucide-react";
 import type { CatalogItem, SelectionLabels, TestCategory, TestSelection } from "@/types/catalog";
 import type { TestSummaryConfig } from "@/types/test";
 import { catalogService } from "@/services/catalog.service";
 import { testService } from "@/services/test.service";
 import { testModeService, type TestModes } from "@/services/features.service";
-import { subscriptionService } from "@/services/subscription.service";
-import type { Subscription } from "@/types/subscription";
 import { ApiError } from "@/types/api";
 import { useToast } from "@/contexts/ToastContext";
 import { accessToast } from "@/utils/testAccess";
@@ -24,128 +22,92 @@ import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { ErrorState, Skeleton } from "@/components/common/Feedback";
 import { OptionCard } from "./OptionCard";
 import { SelectionBreadcrumb } from "./SelectionBreadcrumb";
-import { TestSummary } from "./TestSummary";
+import { TestBriefing } from "./TestBriefing";
 
-type StepKey = "class" | "board" | "exam" | "subject" | "mode" | "topic" | "subtopic";
-type Field = "classId" | "boardId" | "examId" | "subjectId" | "mode" | "topicId" | "subtopicId";
+/*
+ * The course (class + board, or exam) comes from the student's profile, so it is never asked here.
+ * The journey: test type → subject → (topic test only) topic.
+ * A practice test covers the whole subject; a topic test covers one whole topic.
+ */
+type StepKey = "mode" | "subject" | "topic";
+type Field = "subjectId" | "topicId";
 
-const FIELD: Record<StepKey, Field> = { class: "classId", board: "boardId", exam: "examId", subject: "subjectId", mode: "mode", topic: "topicId", subtopic: "subtopicId" };
-const LABEL_KEY: Record<StepKey, keyof SelectionLabels> = { class: "class", board: "board", exam: "exam", subject: "subject", mode: "mode", topic: "topic", subtopic: "subtopic" };
-const STEP_TITLE: Record<StepKey, { title: string; hint: string }> = {
-  class: { title: "Select your class", hint: "Questions follow your class syllabus." },
-  board: { title: "Select your board", hint: "We align topics to your curriculum." },
-  exam: { title: "Select an entrance exam", hint: "Questions follow the exam pattern." },
-  subject: { title: "Select a subject", hint: "Choose what you want to practise." },
-  mode: { title: "Select test type", hint: "One topic, a full-length mock test, an exam-pattern paper or a practice paper." },
-  topic: { title: "Select a topic", hint: "Narrow it down to a chapter." },
-  subtopic: { title: "Select a subtopic", hint: "The test focuses here first." },
+const FIELD: Record<Exclude<StepKey, "mode">, Field> = { subject: "subjectId", topic: "topicId" };
+const STEP_TITLE: Record<StepKey, { title: string; crumb: string; hint: string }> = {
+  mode: { title: "Select test type", crumb: "Test Type", hint: "A practice test on a whole subject, or a topic test to make one topic strong." },
+  subject: { title: "Select a subject", crumb: "Subject", hint: "Choose what you want to practise." },
+  topic: { title: "Select a topic", crumb: "Topic", hint: "The whole topic: every question of it comes in the test." },
 };
 
 const SUBJECT_ICON = { atom: Atom, flask: FlaskConical, sigma: Sigma, dna: Dna, microscope: Microscope, book: BookOpen } as const;
+const MODE_ICON = { topic: Target, practice: Shuffle } as const;
 
 interface Opt extends CatalogItem {
   meta?: string;
   icon?: keyof typeof SUBJECT_ICON;
-  /** Test type not available yet (e.g. not enough questions in this subject). */
-  unavailable?: string;
-  /** Needs a package the student doesn't have (practice papers). */
-  locked?: string;
 }
 
-const MODE_ICON = { topic: Target, mock: Timer, pattern: ClipboardList, paper: FileClock } as const;
-
-function stepsFor(c: TestCategory, mode?: TestSelection["mode"]): StepKey[] {
-  const head: StepKey[] = c === "class" ? ["class", "board", "subject", "mode"] : ["exam", "subject", "mode"];
-  // A full mock test or paper covers the whole subject: no topic or subtopic to pick.
-  return mode === "mock" || mode === "pattern" || mode === "paper" ? head : [...head, "topic", "subtopic"];
+export interface WizardCourse {
+  category: TestCategory;
+  id: string;
+  name: string;
+  /** Class courses: the board from the profile. */
+  boardId?: string;
 }
 
-/** The value of a step in a selection ("paper:3" for practice paper Set 3). */
+function stepsFor(mode?: TestSelection["mode"]): StepKey[] {
+  return mode === "practice" ? ["mode", "subject"] : ["mode", "subject", "topic"];
+}
+
 function valueOf(step: StepKey, sel: TestSelection): string | undefined {
-  if (step === "mode") return sel.mode === "paper" && sel.set ? `paper:${sel.set}` : sel.mode;
-  return sel[FIELD[step] as Exclude<Field, "mode">];
+  return step === "mode" ? sel.mode : sel[FIELD[step]];
 }
 
-/** Questions and minutes of the paper for the chosen test type. */
+/** A practice test's length comes from the practice settings (shorter when the subject has fewer questions). */
 function configFor(base: TestSummaryConfig, sel: TestSelection, modes: TestModes | null): TestSummaryConfig {
-  if (sel.mode === "mock" && modes) return { ...base, totalQuestions: modes.mock.questions, durationMinutes: modes.mock.minutes };
-  if ((sel.mode === "pattern" || sel.mode === "paper") && modes) {
-    const pool = sel.mode === "paper" ? (modes.papers?.questions ?? 0) : (modes.pattern?.questions ?? 0);
-    const total = Math.min(base.totalQuestions, pool);
-    return { ...base, totalQuestions: total, durationMinutes: Math.max(5, Math.ceil((base.durationMinutes * total) / Math.max(1, base.totalQuestions))) };
-  }
+  if (sel.mode === "practice" && modes) return { ...base, totalQuestions: modes.practice.questions, durationMinutes: modes.practice.minutes };
   return base;
 }
 
-/** Practice papers come with the course's package; `papersOpen` false marks them locked (null = not known yet). */
-async function modeOptions(sel: TestSelection, config: TestSummaryConfig | null, papersOpen: boolean | null = null): Promise<{ options: Opt[]; modes: TestModes }> {
-  const r = await modeOptionsRaw(sel, config);
-  if (papersOpen !== false) return r;
-  const locked = "Practice papers come with your course package. Subscribe to unlock them.";
-  return { ...r, options: r.options.map((o) => (o.id.startsWith("paper") && !o.unavailable ? { ...o, meta: `Subscribe to unlock · ${o.meta}`, locked } : o)) };
-}
-
-async function modeOptionsRaw(sel: TestSelection, config: TestSummaryConfig | null): Promise<{ options: Opt[]; modes: TestModes }> {
-  const m = await testModeService.forSubject(sel.subjectId ?? "");
-  const q = config?.totalQuestions ?? 50;
-  const min = config?.durationMinutes ?? 60;
-  const options: Opt[] = [
-    { id: "topic", name: "Topic test", meta: `${q} questions · ${formatDuration(min)} · pick a topic and subtopic` },
-    m.mock.available
-      ? { id: "mock", name: "Full mock test", meta: `${m.mock.questions} questions · ${formatDuration(m.mock.minutes)} · all ${m.mock.topics} topics` }
-      : { id: "mock", name: "Full mock test", meta: "Not enough questions in this subject yet", unavailable: "A full mock test needs more questions in this subject. Try a topic test for now." },
-    // Exam-pattern paper: original questions in the board / exam pattern (not an official past paper).
-    ...(m.pattern?.available
-      ? [{ id: "pattern", name: "Exam-pattern paper", meta: `${Math.min(q, m.pattern.questions)} questions in the board / exam pattern · not an official past paper` }]
-      : []),
-    // Practice papers Set 1–N: fixed full-syllabus papers, the same for every student (not official past papers).
-    ...(m.papers?.available
-      ? Array.from({ length: m.papers.sets }, (_, i) => ({
-          id: `paper:${i + 1}`,
-          name: `Practice paper · Set ${i + 1}`,
-          meta: `${m.papers!.questions} questions · ${formatDuration(Math.max(5, Math.ceil((min * m.papers!.questions) / Math.max(1, q))))} · full syllabus`,
-        }))
-      : []),
+function modeOptions(config: TestSummaryConfig | null): Opt[] {
+  const len = config ? `${config.totalQuestions} questions · ${formatDuration(config.durationMinutes)} · ` : "";
+  return [
+    { id: "practice", name: "Practice test", meta: "The whole subject: questions from all its topics" },
+    { id: "topic", name: "Topic test", meta: `${len}make one topic strong` },
   ];
-  return { options, modes: m };
 }
 
-async function loadOptions(step: StepKey, sel: TestSelection): Promise<Opt[]> {
+async function loadOptions(step: StepKey, sel: TestSelection, config: TestSummaryConfig | null): Promise<Opt[]> {
   switch (step) {
     case "mode":
-      return (await modeOptions(sel, null)).options;
-    case "class":
-      return (await catalogService.classes()).map((c) => ({ ...c, meta: c.description }));
-    case "board":
-      return (await catalogService.boards()).map((b) => ({ ...b, meta: b.description }));
-    case "exam":
-      return (await catalogService.exams()).map((e) => ({ ...e, name: e.shortName, meta: e.description }));
+      return modeOptions(config);
     case "subject":
       return (await catalogService.subjects(sel.category, (sel.category === "class" ? sel.classId : sel.examId) ?? "")).map((s) => ({ ...s, meta: `${s.topicCount} topics`, icon: s.icon }));
     case "topic":
-      return (await catalogService.topics(sel.subjectId ?? "")).map((t) => ({ ...t, meta: `${t.subtopicCount} subtopics` }));
-    case "subtopic":
-      return (await catalogService.subtopics(sel.subjectId ?? "", sel.topicId ?? "")).map((s) => ({ ...s, meta: `${s.questionCount} questions in bank` }));
+      return (await catalogService.topics(sel.subjectId ?? "")).map((t) => ({ ...t, meta: `${t.questionCount} ${t.questionCount === 1 ? "question" : "questions"} in bank` }));
   }
 }
 
 interface Props {
-  category: TestCategory;
-  initial?: TestSelection | null;
-  onChangeCategory: () => void;
+  course: WizardCourse;
+  /** Deep link (e.g. "Practise Physics"): test type, subject or topic chosen ahead. */
+  initial?: Pick<TestSelection, "mode" | "subjectId" | "topicId"> | null;
 }
 
-export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
+export function ConfigWizard({ course, initial }: Props) {
   const { href } = useSite();
   const router = useRouter();
   const toast = useToast();
-  // A deep link to a subtopic (e.g. a recommended test) is a topic test.
-  const [sel, setSel] = useState<TestSelection>(() => ({ ...(initial ?? {}), category, mode: initial?.mode ?? (initial?.subtopicId ? "topic" : undefined) }));
-  const steps = useMemo(() => stepsFor(category, sel.mode), [category, sel.mode]);
+  const base: TestSelection =
+    course.category === "class" ? { category: "class", classId: course.id, boardId: course.boardId } : { category: "entrance", examId: course.id };
+  // A deep link to a topic is a topic test.
+  const [sel, setSel] = useState<TestSelection>(() => ({ ...base, mode: initial?.mode ?? (initial?.topicId ? "topic" : undefined) }));
+  const steps = useMemo(() => stepsFor(sel.mode), [sel.mode]);
   const [modes, setModes] = useState<TestModes | null>(null);
-  const [labels, setLabels] = useState<SelectionLabels>({ category: category === "class" ? "Classes" : "Entrance Exam" });
-  const [stepIdx, setStepIdx] = useState(0);
-  const [showSummary, setShowSummary] = useState(false);
+  const [labels, setLabels] = useState<SelectionLabels>(() => ({ category: course.name, mode: modeOptions(null).find((o) => o.id === sel.mode)?.name }));
+  // Test type chosen ahead (e.g. ?mode=practice): open on the subject step.
+  const [stepIdx, setStepIdx] = useState(sel.mode ? 1 : 0);
+  const [briefing, setBriefing] = useState(false);
   const [options, setOptions] = useState<Opt[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -153,72 +115,63 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
   const [config, setConfig] = useState<TestSummaryConfig | null>(null);
   const [starting, setStarting] = useState(false);
   const [inProgressId, setInProgressId] = useState<string | null>(null);
-  const [resolving, setResolving] = useState(!!initial);
+  const [resolving, setResolving] = useState(!!initial?.subjectId);
 
-  const step = steps[stepIdx] as StepKey;
+  const step = steps[stepIdx];
   const value = valueOf(step, sel);
-
-  // Practice papers are open only with a package for the chosen class / exam.
-  const [activeSubs, setActiveSubs] = useState<Subscription[] | null>(null);
-  useEffect(() => {
-    subscriptionService.summary().then((s) => setActiveSubs(s.active)).catch(() => setActiveSubs(null));
-  }, []);
-  const courseId = category === "class" ? sel.classId : sel.examId;
-  const papersOpen = activeSubs && courseId ? activeSubs.some((s) => (category === "class" ? s.classId === courseId : s.examId === courseId)) : null;
+  // The choices made before this step: its options depend only on these.
+  const parentKey = steps.slice(0, stepIdx).map((s) => valueOf(s, sel) ?? "").join("|");
 
   // Rules depend on the course (the super admin can set them per class or exam).
   useEffect(() => {
     testService
-      .config(category === "class" ? { classId: sel.classId } : { examId: sel.examId })
+      .config(course.category === "class" ? { classId: course.id } : { examId: course.id })
       .then(setConfig)
       .catch(() => setConfig({ totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 }));
-  }, [category, sel.classId, sel.examId]);
+  }, [course.category, course.id]);
 
-  /* Deep link (e.g. a recommended test): resolve labels for prefilled values, then jump ahead. */
+  // Practice test: its length (and whether the subject has enough questions) for the chosen subject.
   useEffect(() => {
-    if (!initial) return;
+    if (sel.mode !== "practice" || !sel.subjectId) return setModes(null);
+    let cancelled = false;
+    testModeService
+      .forSubject(sel.subjectId)
+      .then((m) => !cancelled && setModes(m))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [sel.mode, sel.subjectId]);
+
+  /* Deep link: resolve the names of the values chosen ahead, then jump to the first open step. */
+  useEffect(() => {
+    if (!initial?.subjectId) return;
     let cancelled = false;
     (async () => {
-      const lbl: SelectionLabels = { category: category === "class" ? "Classes" : "Entrance Exam" };
-      let reached = 0;
-      const start: TestSelection = { ...initial, mode: initial.mode ?? (initial.subtopicId ? "topic" : undefined) };
-      for (const [i, s] of steps.entries()) {
+      const start: TestSelection = { ...sel, subjectId: initial.subjectId, topicId: initial.topicId };
+      const lbl: SelectionLabels = { category: course.name };
+      const clean: TestSelection = { ...base, mode: start.mode };
+      if (start.mode) lbl.mode = modeOptions(null).find((o) => o.id === start.mode)?.name;
+      // Subject, then topic (kept even when the test type is still to be chosen).
+      for (const s of (["subject", "topic"] as const).filter((x) => stepsFor(start.mode).includes(x))) {
         const v = valueOf(s, start);
         if (!v) break;
         try {
-          let opts: Opt[];
-          if (s === "mode") {
-            const r = await modeOptions(start, null);
-            if (!cancelled) setModes(r.modes);
-            opts = r.options;
-          } else opts = await loadOptions(s, start);
-          const hit = opts.find(
-            (o) =>
-              o.id === v ||
-              (s === "class" && (String((o as any).level) === String(v) || o.name.toLowerCase() === `class ${v}`.toLowerCase())) ||
-              (s === "board" && (o.name.toLowerCase() === String(v).toLowerCase() || (o as any).code?.toLowerCase() === String(v).toLowerCase())) ||
-              (s === "exam" && (o.id === v || o.name.toLowerCase() === String(v).toLowerCase() || (o as any).shortName?.toLowerCase() === String(v).toLowerCase()))
-          );
+          const hit = (await loadOptions(s, start, null)).find((o) => o.id === v);
           if (!hit) break;
-          lbl[LABEL_KEY[s]] = hit.name;
-          if (s !== "mode") {
-            start[FIELD[s] as Exclude<Field, "mode">] = hit.id;
-          }
-          reached = i + 1;
+          lbl[s] = hit.name;
+          clean[FIELD[s]] = hit.id;
         } catch {
           break;
         }
       }
       if (cancelled) return;
-      const clean: TestSelection = { category };
-      steps.slice(0, reached).forEach((s) => {
-        if (s === "mode") Object.assign(clean, { mode: start.mode, set: start.set });
-        else clean[FIELD[s] as Exclude<Field, "mode">] = start[FIELD[s] as Exclude<Field, "mode">];
-      });
+      const list = stepsFor(clean.mode);
+      // Land on the first step still open (or the last one, with "Start test" one click away).
+      const open = list.findIndex((s) => !valueOf(s, clean));
       setSel(clean);
       setLabels(lbl);
-      if (reached === steps.length) setShowSummary(true);
-      setStepIdx(Math.min(reached, steps.length - 1));
+      setStepIdx(open === -1 ? list.length - 1 : open);
       setResolving(false);
     })();
     return () => {
@@ -228,58 +181,57 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
   }, []);
 
   useEffect(() => {
-    if (showSummary || resolving) return;
+    if (resolving) return;
     let cancelled = false;
     setOptions(null);
     setLoadErr(null);
-    const load =
-      step === "mode"
-        ? modeOptions(sel, config, papersOpen).then((r) => {
-            if (!cancelled) setModes(r.modes);
-            return r.options;
-          })
-        : loadOptions(step, sel);
-    load
+    loadOptions(step, sel, config)
       .then((o) => !cancelled && setOptions(o))
       .catch((e: unknown) => !cancelled && setLoadErr(e instanceof Error ? e.message : "Couldn’t load options."));
     return () => {
       cancelled = true;
     };
-    // Reload only when the step or its parent choices change.
+    // Reload only when the step or the choices *before* it change — never when picking on this step.
+    // The test-type cards also show the rules.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, showSummary, resolving, nonce, sel.classId, sel.examId, sel.subjectId, sel.topicId, config, papersOpen]);
+  }, [step, resolving, nonce, parentKey, step === "mode" ? config : null]);
 
   const choose = (o: Opt) => {
-    if (o.unavailable) {
-      toast.info(`${o.name} isn’t available yet`, o.unavailable);
-      return;
-    }
-    if (o.locked) {
-      toast.info("Subscribe to unlock these papers", o.locked);
-      router.push(href("/subscription"));
-      return;
-    }
     const idx = steps.indexOf(step);
     const next: TestSelection = { ...sel };
+    const nextLabels: SelectionLabels = { ...labels };
     if (step === "mode") {
-      const [mode, extra] = o.id.split(":");
-      next.mode = mode as TestSelection["mode"];
-      // "paper:3" carries a practice paper set.
-      next.set = mode === "paper" ? extra : undefined;
-    } else next[FIELD[step] as Exclude<Field, "mode">] = o.id;
-    const nextLabels: SelectionLabels = { ...labels, [LABEL_KEY[step]]: o.name };
-    // Clear everything after the changed step (topic and subtopic too when the test type changes).
-    const later = step === "mode" ? (["topic", "subtopic"] as StepKey[]) : steps.slice(idx + 1);
+      next.mode = o.id as TestSelection["mode"];
+      nextLabels.mode = o.name;
+    } else {
+      next[FIELD[step]] = o.id;
+      nextLabels[step] = o.name;
+    }
+    // Clear everything after the changed step (the subject stays when only the test type changes).
+    const later = step === "mode" ? (["topic"] as StepKey[]) : steps.slice(idx + 1);
     later.forEach((s) => {
-      if (s === "mode") {
-        delete next.mode;
-        delete next.set;
-      } else delete next[FIELD[s] as Exclude<Field, "mode">];
-      delete nextLabels[LABEL_KEY[s]];
+      if (s !== "mode") delete next[FIELD[s]];
+      delete nextLabels[s];
     });
     setSel(next);
     setLabels(nextLabels);
     setTouched(false);
+  };
+
+  const lastStep = stepIdx === steps.length - 1;
+
+  // "Start test" on the last step: go full screen (needs this click) and show the instructions.
+  const openBriefing = () => {
+    if (sel.mode === "practice" && modes && !modes.practice.available) {
+      toast.info("Practice test isn’t available yet", "This subject doesn’t have enough questions yet. Try a topic test for now.");
+      return;
+    }
+    if (config?.screenLock !== false) void enterFullscreen();
+    setBriefing(true);
+  };
+  const closeBriefing = () => {
+    setBriefing(false);
+    exitFullscreen();
   };
 
   const goNext = () => {
@@ -287,29 +239,20 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
       setTouched(true);
       return;
     }
-    if (stepIdx === steps.length - 1) setShowSummary(true);
+    if (lastStep) openBriefing();
     else setStepIdx(stepIdx + 1);
     setTouched(false);
   };
 
-  const goBack = () => {
-    if (showSummary) return setShowSummary(false);
-    if (stepIdx === 0) return onChangeCategory();
-    setStepIdx(stepIdx - 1);
-  };
+  const goBack = () => stepIdx > 0 && setStepIdx(stepIdx - 1);
 
   const jump = (key: string) => {
-    if (key === "category") return onChangeCategory();
     const i = steps.indexOf(key as StepKey);
-    if (i >= 0) {
-      setShowSummary(false);
-      setStepIdx(i);
-    }
+    if (i >= 0) setStepIdx(i);
   };
 
-  // No extra "Start this test?" popup: the student has just reviewed every choice on the summary.
+  // "Begin test" on the instructions screen: create the attempt (the clock starts now) and open the exam.
   const start = async () => {
-    // With the screen lock on, the test runs in full screen: enter it now, while we still have the click (browsers require one).
     if (config?.screenLock !== false) void enterFullscreen();
     setStarting(true);
     try {
@@ -323,6 +266,7 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
       router.push(href(`/test/${attempt.id}`));
     } catch (e) {
       setStarting(false);
+      setBriefing(false);
       // Didn't start: leave full screen, except to resume the test already running.
       if (!(e instanceof ApiError && e.code === "attempt_in_progress")) exitFullscreen();
       if (e instanceof ApiError && e.code === "attempt_in_progress") setInProgressId(e.errors.attemptId?.[0] ?? null);
@@ -330,25 +274,22 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
         toast.error("Free tests used up", e.message);
         const planId = e.errors.planId?.[0];
         track({ category: "test", action: "blocked", status: "warning", label: "No free tests / package left", data: { planId } });
-      router.push(planId ? `/subscription?plan=${planId}` : "/subscription");
-      }
-      else toast.error("Couldn’t start the test", e instanceof Error ? e.message : undefined);
+        router.push(planId ? `/subscription?plan=${planId}` : "/subscription");
+      } else toast.error("Couldn’t start the test", e instanceof Error ? e.message : undefined);
     }
   };
 
   const crumbs = [
-    { key: "category", label: "Category", value: labels.category },
-    ...steps.map((s) => ({ key: s, label: STEP_TITLE[s].title.replace("Select ", "").replace(/^(your|a|an) /, ""), value: labels[LABEL_KEY[s]] })),
+    { key: "course", label: "Course", value: course.name },
+    ...steps.map((s) => ({ key: s, label: STEP_TITLE[s].crumb, value: s === "mode" ? labels.mode : labels[s] })),
   ];
   const useSearch = (options?.length ?? 0) > 6;
-  const progress = showSummary ? 100 : ((stepIdx + (value ? 1 : 0)) / steps.length) * 100;
+  const progress = ((stepIdx + (value ? 1 : 0)) / steps.length) * 100;
 
   return (
     <div>
       <div className="rounded-2xl border border-navy-100 bg-white p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-4">
-          <SelectionBreadcrumb crumbs={crumbs} activeKey={showSummary ? undefined : step} onJump={jump} />
-        </div>
+        <SelectionBreadcrumb crumbs={crumbs} activeKey={step} onJump={jump} />
         <div className="mt-4 h-1 overflow-hidden rounded-full bg-navy-100">
           <motion.div className="h-full rounded-full bg-gradient-to-r from-navy-900 to-accent-400" animate={{ width: `${progress}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
         </div>
@@ -362,14 +303,6 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
                 <Skeleton key={i} className="h-[74px] rounded-2xl" />
               ))}
             </motion.div>
-          ) : showSummary ? (
-            <motion.div key="summary" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}>
-              <div className="mb-5">
-                <h2 className="text-lg font-bold text-navy-900">Review and start</h2>
-                <p className="text-sm text-navy-500">Check your selection. The clock starts when you press Start Test.</p>
-              </div>
-              {config && <TestSummary labels={labels} config={configFor(config, sel, modes)} />}
-            </motion.div>
           ) : (
             <motion.div key={step} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
               <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -382,7 +315,16 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
                 </div>
                 {useSearch && options && (
                   <div className="sm:w-72">
-                    <SearchableSelect label="Search" options={options.map((o) => ({ value: o.id, label: o.name, description: o.meta }))} value={value} onChange={(v) => { const o = options.find((x) => x.id === v); if (o) choose(o); }} placeholder={`Search ${step}s…`} />
+                    <SearchableSelect
+                      label="Search"
+                      options={options.map((o) => ({ value: o.id, label: o.name, description: o.meta }))}
+                      value={value}
+                      onChange={(v) => {
+                        const o = options.find((x) => x.id === v);
+                        if (o) choose(o);
+                      }}
+                      placeholder={`Search ${step}s…`}
+                    />
                   </div>
                 )}
               </div>
@@ -399,8 +341,8 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {options.map((o, i) => {
-                    const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "mode" ? MODE_ICON[o.id.split(":")[0] as keyof typeof MODE_ICON] : step === "class" ? GraduationCap : step === "exam" ? Trophy : Layers;
-                    return <OptionCard key={o.id} index={i} selected={value === o.id} onClick={() => choose(o)} title={o.name} description={o.meta} icon={<Icon className="h-5 w-5" />} muted={!!o.unavailable} />;
+                    const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "mode" ? MODE_ICON[o.id as keyof typeof MODE_ICON] : Layers;
+                    return <OptionCard key={o.id} index={i} selected={value === o.id} onClick={() => choose(o)} title={o.name} description={o.meta} icon={<Icon className="h-5 w-5" />} />;
                   })}
                 </div>
               )}
@@ -414,40 +356,35 @@ export function ConfigWizard({ category, initial, onChangeCategory }: Props) {
         </AnimatePresence>
       </div>
 
-      {/* The screen-lock rules the super admin set for this course. */}
-      {showSummary && config?.screenLock !== false && (
-        <p className="mt-6 flex items-start gap-2 rounded-2xl border border-accent-200 bg-accent-50/60 px-4 py-3 text-sm text-navy-700">
-          <Maximize className="mt-0.5 h-4 w-4 shrink-0 text-accent-700" />
-          {(config?.maxWarnings ?? 3) > 0 ? (
-            <span>
-              The test opens in <b>full screen</b>. Switching to another tab or app, or exiting full screen, gives a warning. After{" "}
-              <b>
-                {config?.maxWarnings ?? 3} {(config?.maxWarnings ?? 3) === 1 ? "warning" : "warnings"}
-              </b>
-              , doing it again <b>submits your test automatically</b>.
-            </span>
-          ) : (
-            <span>
-              The test opens in <b>full screen</b>. Switching to another tab or app, or exiting full screen, <b>submits your test straight away</b>.
-            </span>
-          )}
-        </p>
-      )}
-
       <div className="sticky bottom-0 -mx-4 mt-8 flex items-center justify-between gap-3 border-t border-navy-100 bg-surface/90 px-4 py-4 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-        <Button variant="outline" onClick={goBack} leftIcon={<ArrowLeft className="h-4 w-4" />} disabled={starting}>
+        <Button variant="outline" onClick={goBack} leftIcon={<ArrowLeft className="h-4 w-4" />} disabled={starting || stepIdx === 0}>
           Back
         </Button>
-        {showSummary ? (
-          <Button variant="accent" size="lg" onClick={start} loading={starting} leftIcon={<PlayCircle className="h-5 w-5" />} className="font-bold">
-            Start Test
+        {lastStep ? (
+          <Button size="lg" onClick={goNext} disabled={resolving || !config} leftIcon={<PlayCircle />}>
+            Start test
           </Button>
         ) : (
           <Button onClick={goNext} rightIcon={<ArrowRight className="h-4 w-4" />} disabled={resolving}>
-            {stepIdx === steps.length - 1 ? "Review" : "Next"}
+            Next
           </Button>
         )}
       </div>
+
+      {/* Full-screen instructions; the test is created only on "Begin test". */}
+      <AnimatePresence>
+        {briefing && (
+          <TestBriefing
+            labels={labels}
+            config={config ? configFor(config, sel, modes) : null}
+            screenLock={config?.screenLock !== false}
+            maxWarnings={config?.maxWarnings ?? 3}
+            starting={starting}
+            onBegin={() => void start()}
+            onCancel={closeBriefing}
+          />
+        )}
+      </AnimatePresence>
 
       <Modal
         open={!!inProgressId}

@@ -16,7 +16,7 @@ const SIZES: { v: FontSize; label: string; cls: string; key: "prefs.smaller" | "
 export function FontSizeControl({ dark = false }: { dark?: boolean }) {
   const { fontSize, setFontSize, t } = usePrefs();
   return (
-    <div role="group" aria-label={t("prefs.textSize")} className={cn("hidden items-center rounded-lg border p-0.5 sm:inline-flex", dark ? "border-white/20" : "border-navy-100 bg-surface")}>
+    <div role="group" aria-label={t("prefs.textSize")} className={cn("hidden items-center rounded-lg p-0.5 sm:inline-flex", dark ? "border border-white/20" : "bg-navy-50 ring-1 ring-inset ring-navy-100")}>
       {SIZES.map((s) => {
         const on = fontSize === s.v;
         return (
@@ -28,9 +28,9 @@ export function FontSizeControl({ dark = false }: { dark?: boolean }) {
             aria-label={t(s.key)}
             onClick={() => setFontSize(s.v)}
             className={cn(
-              "grid h-7 min-w-[30px] place-items-center rounded-md px-1.5 font-bold leading-none transition",
+              "grid h-7 min-w-[30px] place-items-center rounded-md px-1.5 font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
               s.cls,
-              on ? (dark ? "bg-white text-navy-900" : "bg-white text-navy-900 shadow-sm ring-1 ring-navy-100") : dark ? "text-white/70 hover:text-white" : "text-navy-400 hover:text-navy-900",
+              on ? (dark ? "bg-white text-navy-900" : "bg-white text-navy-900 shadow-[0_1px_2px_rgba(16,24,40,0.1)] ring-1 ring-navy-100") : dark ? "text-white/70 hover:text-white" : "text-navy-500 hover:text-navy-900",
             )}
           >
             {s.label}
@@ -73,9 +73,9 @@ export function LanguageMenu({ dark = false }: { dark?: boolean }) {
         aria-label={t("prefs.changeLanguage")}
         title={`${t("prefs.language")}: ${locale === "hi" ? "हिंदी" : "English"}`}
         className={cn(
-          "grid h-9 w-9 place-items-center rounded-lg border transition",
-          dark ? "border-white/20 text-white hover:bg-white/10" : "border-navy-100 bg-surface text-navy-800 hover:border-navy-300",
-          open && (dark ? "bg-white/10" : "border-navy-300"),
+          "grid h-9 w-9 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+          dark ? "border border-white/20 text-white hover:bg-white/10" : "text-navy-600 hover:bg-navy-50 hover:text-navy-900",
+          open && (dark ? "bg-white/10" : "bg-navy-50 text-navy-900"),
         )}
       >
         {/* Translate glyph: अ with a small A tucked bottom-right. */}
@@ -85,7 +85,7 @@ export function LanguageMenu({ dark = false }: { dark?: boolean }) {
         </span>
       </button>
       {open && (
-        <div role="menu" aria-label={t("prefs.language")} className="absolute right-0 top-full z-50 mt-2 w-40 rounded-xl border border-navy-100 bg-white p-1.5 text-navy-900 shadow-soft">
+        <div role="menu" aria-label={t("prefs.language")} className="absolute right-0 top-full z-50 mt-2 w-40 rounded-xl border border-navy-100 bg-white p-1.5 text-navy-900 shadow-lift">
           {LANGS.map((l) => (
             <button
               key={l.v}
@@ -100,7 +100,7 @@ export function LanguageMenu({ dark = false }: { dark?: boolean }) {
               className={cn("flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm", locale === l.v ? "bg-navy-50 font-semibold" : "hover:bg-surface")}
             >
               {l.label}
-              {locale === l.v && <Check className="h-4 w-4 text-accent-600" />}
+              {locale === l.v && <Check className="h-4 w-4 text-royal-600" />}
             </button>
           ))}
         </div>

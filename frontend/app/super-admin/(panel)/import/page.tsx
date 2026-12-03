@@ -62,7 +62,7 @@ export default function AdminImportPage() {
 
   return (
     <RequirePermission perm="questions.import">
-      <PageHeader title="Bulk import" description="Upload a CSV of questions. Rows are validated before import and saved as drafts." action={<Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={downloadTemplate}>Download template</Button>} />
+      <PageHeader title="Bulk import" description="Upload a CSV of questions; rows are checked and saved as drafts." action={<Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={downloadTemplate}>Download template</Button>} />
       <div className="grid gap-6">
         <Card>
           <CardBody className="pt-6">
@@ -131,7 +131,7 @@ export default function AdminImportPage() {
                           <span className="line-clamp-2 text-navy-800">{r.data.text || "—"}</span>
                         </td>
                         <td className="px-3 py-2 text-navy-600">
-                          {r.data.scope} · {r.data.subtopic}
+                          {r.data.scope} · {r.data.topic}
                         </td>
                         <td className="px-3 py-2">
                           {r.errors.length ? (

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * 3 Standard Tiers for every class and entrance exam:
  *  - Basic: ₹99 (30 tests)
- *  - Intermediate: ₹149 (75 tests + practice papers)
- *  - Advance: ₹249 (150 tests + practice papers + Advanced Adaptive)
+ *  - Intermediate: ₹149 (75 tests + practice tests)
+ *  - Advance: ₹249 (150 tests + practice tests + Advanced Adaptive)
  */
 class PlanSeeder extends Seeder
 {
@@ -24,9 +24,9 @@ class PlanSeeder extends Seeder
                 'test_count' => 30,
                 'features' => [
                     '30 Practice tests for your syllabus',
-                    'Chapter & topic-wise mock tests',
+                    'Chapter & topic-wise tests',
                     'Step-by-step detailed solutions',
-                    'Skill score & topic mastery progress',
+                    'Overall percentage & topic mastery progress',
                 ],
             ],
             'Intermediate' => [
@@ -34,8 +34,8 @@ class PlanSeeder extends Seeder
                 'test_count' => 75,
                 'features' => [
                     '75 Practice tests for your syllabus',
-                    'Practice papers (Set 1–10) for every subject',
-                    'Full syllabus & term mock tests',
+                    'Practice tests from any topics you pick',
+                    'Topic tests to make every topic strong',
                     'Step-by-step detailed solutions',
                     'Target score & weak area insights',
                 ],
@@ -45,9 +45,9 @@ class PlanSeeder extends Seeder
                 'test_count' => 150,
                 'features' => [
                     '150 Practice tests for your syllabus',
-                    'Practice papers (Set 1–10) for every subject',
+                    'Practice tests from any topics you pick',
                     'High-difficulty adaptive challenge papers',
-                    'Full syllabus mocks with all core subjects',
+                    'Practice tests across all core subjects',
                     'Priority detailed solutions & performance gap analysis',
                 ],
             ],

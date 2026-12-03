@@ -4,8 +4,10 @@ namespace App\Http\Resources;
 
 use App\Models\StudentAnswer;
 use App\Models\Subscription;
+use App\Models\Subtopic;
 use App\Models\Test;
 use App\Models\TestAttempt;
+use App\Models\Topic;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Services\Testing\AttemptService;
 use App\Services\Testing\TestRules;
@@ -23,7 +25,7 @@ class AttemptResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $a = $this->resource->loadMissing(['test.schoolClass', 'test.board', 'test.entranceExam', 'test.subject', 'test.topic', 'test.subtopic', 'answers.question.options', 'answers.question.subtopic.topic']);
+        $a = $this->resource->loadMissing(['test.schoolClass', 'test.board', 'test.entranceExam', 'test.subject', 'test.topic', 'answers.question.options', 'answers.question.topic']);
 
         return [
             'id' => $a->public_id,
@@ -55,10 +57,10 @@ class AttemptResource extends JsonResource
                     'key' => ['A', 'B', 'C', 'D'][$i],
                     'text' => $s->question->options->firstWhere('label', $stored)?->text,
                     'textHi' => $s->question->options->firstWhere('label', $stored)?->text_hi,
+                    'imageUrl' => $s->question->options->firstWhere('label', $stored)?->imageUrl(),
                 ])->all(),
                 'marks' => $s->question->marks,
-                'topic' => $s->question->subtopic->topic->name,
-                'subtopic' => $s->question->subtopic->name,
+                'topic' => $s->question->topic->name,
                 'difficulty' => $s->question->difficulty,
             ])->all(),
             'answers' => $a->answers->map(fn (StudentAnswer $s) => [
@@ -105,15 +107,14 @@ class AttemptResource extends JsonResource
             'subjectId' => (string) $t->subject_id,
             'mode' => $t->mode ?? Test::MODE_TOPIC,
             'set' => $t->paper_set ? (string) $t->paper_set : null,
-            // A whole-subject paper: its anchor topic is not a choice the student made.
+            // A whole-subject paper or a practice test: its anchor topic is not a choice the student made.
             'topicId' => self::isTopicTest($t) ? (string) $t->topic_id : null,
-            'subtopicId' => self::isTopicTest($t) ? (string) $t->subtopic_id : null,
         ]);
     }
 
     public static function labels(Test $t): array
     {
-        $t->loadMissing(['schoolClass', 'board', 'entranceExam', 'subject', 'topic', 'subtopic']);
+        $t->loadMissing(['schoolClass', 'board', 'entranceExam', 'subject', 'topic']);
 
         return array_filter([
             'category' => $t->class_id ? 'Class-wise' : 'Entrance Exam',
@@ -122,14 +123,23 @@ class AttemptResource extends JsonResource
             'exam' => $t->entranceExam?->short_name,
             'subject' => $t->subject->name,
             'mode' => match ($t->mode) {
+                Test::MODE_PRACTICE => 'Practice test',
                 Test::MODE_MOCK => 'Full mock test',
                 Test::MODE_PATTERN => 'Exam-pattern paper',
                 Test::MODE_PAPER => "Practice paper · Set {$t->paper_set}",
-                default => null,
+                default => 'Topic test',
             },
-            'topic' => self::isTopicTest($t) ? $t->topic->name : null,
-            'subtopic' => self::isTopicTest($t) ? $t->subtopic->name : null,
+            'topic' => self::isTopicTest($t) ? $t->topic->name : ($t->mode === Test::MODE_PRACTICE ? self::practiceScope($t) : null),
         ]);
+    }
+
+    /** A practice test: "Full subject" (older ones with only some topics: "3 topics"). */
+    private static function practiceScope(Test $t): string
+    {
+        $topics = Subtopic::query()->whereIn('id', (array) $t->scope)->distinct()->count('topic_id');
+        $all = Topic::query()->where('subject_id', $t->subject_id)->count();
+
+        return $topics >= $all ? 'Full subject' : $topics.' '.($topics === 1 ? 'topic' : 'topics');
     }
 
     public static function isTopicTest(Test $t): bool

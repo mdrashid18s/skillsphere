@@ -9,53 +9,58 @@ import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { RecentResults } from "@/components/dashboard/RecentResults";
-import { cn } from "@/utils/cn";
 
-const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "class", label: "Classes" },
-  { key: "entrance", label: "Entrance Exams" },
-] as const;
-
+/** /dashboard/tests — the tests of the course chosen in My Profile only (the server filters them). */
 export default function MyTestsPage() {
   const { href } = useSite();
   const { data, loading, error, reload } = useAsync(() => testService.list(), []);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [q, setQ] = useState("");
 
-  const items = useMemo(
-    () => (data ?? []).filter((t) => (filter === "all" || t.category === filter) && t.title.toLowerCase().includes(q.trim().toLowerCase())),
-    [data, filter, q],
-  );
+  const items = useMemo(() => (data ?? []).filter((t) => t.title.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
+  const pager = usePagination(items, 10);
 
   return (
     <>
-      <PageHeader title="My Tests" description="Every test you’ve taken, newest first." action={<ButtonLink href={href("/test/start")} variant="accent">Start a test</ButtonLink>} />
-      <Card className="p-4 sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" className="inline-flex rounded-xl bg-navy-50 p-1">
-            {FILTERS.map((f) => (
-              <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => setFilter(f.key)} className={cn("rounded-lg px-3.5 py-1.5 text-sm font-medium transition", filter === f.key ? "bg-white text-navy-900 shadow-card" : "text-navy-500 hover:text-navy-800")}>
-                {f.label}
-              </button>
-            ))}
+      <PageHeader
+        title="My Tests"
+        description="Every test you’ve taken in your course, newest first."
+        action={
+          // Search sits above the card, next to "Start a test".
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <label className="relative block w-full sm:w-64">
+              <span className="sr-only">Search tests</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by subject or topic" className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-9 pr-3 text-sm focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100" />
+            </label>
+            <ButtonLink href={href("/test/start")} variant="accent">
+              Start a test
+            </ButtonLink>
           </div>
-          <label className="relative block sm:w-64">
-            <span className="sr-only">Search tests</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by subject or topic" className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-9 pr-3 text-sm focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100" />
-          </label>
-        </div>
-        <div className="mt-4">
+        }
+      />
+      <Card className="p-4 sm:p-6">
+        <div>
           {loading ? (
             <CardSkeleton lines={5} className="border-0 shadow-none" />
           ) : error ? (
             <ErrorState message={error.message} onRetry={reload} />
           ) : items.length ? (
-            <RecentResults items={items} />
+            <>
+              <RecentResults items={pager.items} />
+              <PaginationBar
+                page={pager.page}
+                pageSize={pager.pageSize}
+                total={pager.total}
+                onPageChange={pager.setPage}
+                onPageSizeChange={pager.setPageSize}
+                pageSizeOptions={[10, 20, 50]}
+                className="-mx-4 -mb-4 mt-4 sm:-mx-6 sm:-mb-6"
+              />
+            </>
           ) : data?.length ? (
-            <EmptyState icon={<Search className="h-5 w-5" />} title="No tests match" description="Try a different filter or search term." />
+            <EmptyState icon={<Search className="h-5 w-5" />} title="No tests match" description="Try a different search term." />
           ) : (
             <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No tests yet" description="Your completed tests will appear here." action={<ButtonLink href={href("/test/start")} variant="accent">Start your free trial</ButtonLink>} />
           )}

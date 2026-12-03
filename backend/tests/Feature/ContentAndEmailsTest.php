@@ -115,9 +115,11 @@ class ContentAndEmailsTest extends TestCase
         $data = $this->actingAs($admin)->getJson('/api/v1/admin/content-health')->assertOk()->json('data');
 
         $this->assertSame(50, $data['target']);
-        $this->assertGreaterThan(0, $data['summary']['subtopics']);
-        $this->assertSame($data['summary']['subtopics'], count($data['subtopics']));
-        $first = $data['subtopics'][0];
+        // Counted per topic (no subtopics anywhere).
+        $this->assertGreaterThan(0, $data['summary']['topics']);
+        $this->assertSame($data['summary']['topics'], count($data['topics']));
+        $this->assertArrayNotHasKey('subtopics', $data);
+        $first = $data['topics'][0];
         $this->assertSame(max(0, 50 - $first['total']), $first['missing']);
 
         $this->actingAs($this->student)->getJson('/api/v1/admin/content-health')->assertForbidden();

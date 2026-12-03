@@ -24,7 +24,8 @@ class PublicCatalogTest extends TestCase
     {
         $this->getJson('/api/v1/public/catalog')->assertOk()
             ->assertJsonPath('data.freeTestLimit', 5)
-            ->assertJsonFragment(['slug' => 'neet', 'shortName' => 'NEET', 'planPrice' => 1499])
+            // The cheapest package (Basic) is the "from" price.
+            ->assertJsonFragment(['slug' => 'neet', 'shortName' => 'NEET', 'planPrice' => 99])
             ->assertJsonFragment(['slug' => 'class-12', 'name' => 'Class 12']);
     }
 
@@ -37,7 +38,7 @@ class PublicCatalogTest extends TestCase
         $this->assertCount(5, $data['freeTests']);
         // Free tests rotate through the subjects.
         $this->assertSame(['Physics', 'Chemistry', 'Biology', 'Physics', 'Chemistry'], array_column($data['freeTests'], 'subject'));
-        $this->assertSame(1499, $data['plan']['price']);
+        $this->assertSame(99, $data['plan']['price']);
     }
 
     public function test_unknown_or_inactive_items_are_not_found(): void

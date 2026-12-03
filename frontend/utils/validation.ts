@@ -1,3 +1,11 @@
+/**
+ * Site-wide rules for people's details. Every name, mobile number and email box uses these, through
+ * NameField / MobileField / EmailField (components/common/Input.tsx). The backend has the same
+ * rules in app/Http/Requests/SignupRules.php.
+ *   name   → letters and spaces only (no numbers or symbols)
+ *   mobile → Indian mobile: exactly 10 digits, starts with 6–9, digits only
+ *   email  → name@domain.tld
+ */
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 /** name@domain.tld — letters, digits and . _ % + - before @; a real top-level domain after the last dot. */
@@ -12,32 +20,39 @@ export const NAME_RE = /^\p{L}+( \p{L}+)*$/u;
 
 /** Keep letters and spaces; collapse double spaces; no leading space. */
 export const cleanName = (v: string) => v.replace(/[^\p{L} ]/gu, "").replace(/ {2,}/g, " ").replace(/^ /, "").slice(0, 60);
-/** Digits only, max 10. */
-export const cleanMobile = (v: string) => v.replace(/\D/g, "").slice(0, 10);
+/** Digits only, max 10. A pasted "+91 98765 43210" / "098765 43210" keeps just the 10-digit number. */
+export const cleanMobile = (v: string) => {
+  let d = v.replace(/\D/g, "");
+  if (d.length > 10 && d.startsWith("91")) d = d.slice(2);
+  else if (d.length > 10 && d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+};
 /** No spaces in an email; lower-case. */
 export const cleanEmail = (v: string) => v.replace(/\s/g, "").toLowerCase().slice(0, 120);
 
 /* ------------------------------------------------------------------ single-field checks */
 
-export function nameError(v: string): string | undefined {
+/* Every check takes `required`: when false, an empty field is fine but anything typed must be valid. */
+
+export function nameError(v: string, required = true): string | undefined {
   const n = v.trim();
-  if (!n) return "Please enter your full name.";
+  if (!n) return required ? "Please enter your full name." : undefined;
   if (!NAME_RE.test(n)) return "Use letters and spaces only — no numbers or symbols.";
   if (n.replace(/ /g, "").length < 2) return "Name is too short.";
   return undefined;
 }
 
-export function mobileError(v: string): string | undefined {
-  if (!v) return "Please enter your mobile number.";
+export function mobileError(v: string, required = true): string | undefined {
+  if (!v) return required ? "Please enter your mobile number." : undefined;
   if (!/^\d+$/.test(v)) return "Use digits only.";
   if (v.length !== 10) return "Mobile number must be exactly 10 digits.";
   if (!MOBILE_RE.test(v)) return "Enter a valid Indian mobile number (starts with 6, 7, 8 or 9).";
   return undefined;
 }
 
-export function emailError(v: string): string | undefined {
+export function emailError(v: string, required = true): string | undefined {
   const e = v.trim();
-  if (!e) return "Please enter your email address.";
+  if (!e) return required ? "Please enter your email address." : undefined;
   if (!EMAIL_RE.test(e)) return "Enter a valid email, e.g. name@example.com.";
   return undefined;
 }

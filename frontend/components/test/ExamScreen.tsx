@@ -1,11 +1,13 @@
 "use client";
 
 import { track } from "@/utils/tracker";
+import { flushTestLog, logTest, type TestLogType } from "@/utils/testLog";
+import { inFullscreen } from "@/utils/fullscreen";
 import { useSite } from "@/contexts/SiteContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Bookmark, Crown, Sparkles, ChevronLeft, ChevronRight, Grid3X3, Send, X } from "lucide-react";
+import { AlertTriangle, Bookmark, Crown, Sparkles, ChevronLeft, ChevronRight, Grid3X3, Lock, Send, X } from "lucide-react";
 import { useExamSession } from "@/hooks/useExamSession";
 import { useCountdown } from "@/hooks/useCountdown";
 import { useToast } from "@/contexts/ToastContext";
@@ -40,6 +42,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
 
   const onFinished = useCallback(
     (id: string, auto: boolean) => {
+      flushTestLog();
       if (leftRef.current) {
         track({ category: "test", action: "auto_submit_left_window", status: "success", data: { attemptId: id } });
         setLeft("done");
@@ -53,7 +56,63 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   );
 
   const s = useExamSession(attemptId, { onFinished });
+
+  // ---- Test log (admin → Test logs): what the student does, with the question number (1-based).
+  const log = (type: TestLogType, extra?: { q?: number; data?: Record<string, unknown>; durationMs?: number }) => logTest(attemptId, type, extra);
+  const choose = (opt: OptionKey | null, via: "click" | "keyboard") => {
+    const prev = s.answers[s.current]?.selected ?? null;
+    if (prev === opt) return;
+    s.select(opt);
+    log(opt ? "answer_select" : "answer_clear", { q: s.current + 1, data: { option: opt, previous: prev, via } });
+  };
+  const move = (to: number, via: "next" | "previous" | "palette" | "keyboard") => {
+    if (to < 0 || to >= s.answers.length || to === s.current) return;
+    log("navigate", { q: to + 1, data: { from: s.current + 1, to: to + 1, via } });
+    s.goTo(to);
+  };
+  const mark = (via: "click" | "keyboard") => {
+    const on = !s.answers[s.current]?.markedForReview;
+    s.toggleMark();
+    log(on ? "mark" : "unmark", { q: s.current + 1, data: { via } });
+  };
+  // The student can submit only after reaching the last question (by Next or by jumping to it from the
+  // palette); answering every question isn't required. Remembered across a refresh (visited questions are
+  // kept on the device). Time-up and leaving-the-screen submits are not affected.
+  const lastIndex = s.answers.length - 1;
+  const reachedLast = lastIndex >= 0 && (s.current === lastIndex || !!s.answers[lastIndex]?.visited);
+  const openSubmit = (via: "submit_button" | "finish") => {
+    if (!reachedLast) return;
+    setConfirmOpen(true);
+    log("submit_dialog_open", { q: s.current + 1, data: { via, answered: s.counts.answered, unanswered: s.counts.unanswered, marked: s.counts.marked } });
+  };
+
+  // Page opened (first time or after a refresh / coming back to it).
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (openedRef.current || !s.attempt || !s.answers.length) return;
+    openedRef.current = true;
+    log("opened", { q: s.current + 1, data: { resumed: s.counts.answered > 0 || s.current > 0, answered: s.counts.answered, fullscreen: inFullscreen() } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.attempt, s.answers.length]);
+
+  // Internet lost / back during the test.
+  useEffect(() => {
+    let offAt = 0;
+    const off = () => {
+      offAt = Date.now();
+      logTest(attemptId, "offline");
+    };
+    const on = () => logTest(attemptId, "online", offAt ? { durationMs: Date.now() - offAt } : {});
+    window.addEventListener("offline", off);
+    window.addEventListener("online", on);
+    return () => {
+      window.removeEventListener("offline", off);
+      window.removeEventListener("online", on);
+    };
+  }, [attemptId]);
+
   const remaining = useCountdown(s.attempt?.expiresAt ?? null, s.attempt?.serverNow ?? null, () => {
+    logTest(attemptId, "time_up");
     setTimeUp(true);
     setConfirmOpen(false);
     s.submit(true).catch(() => {
@@ -85,13 +144,14 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
       const map: Record<string, OptionKey> = { a: "A", b: "B", c: "C", d: "D", "1": "A", "2": "B", "3": "C", "4": "D" };
       const k = map[e.key.toLowerCase()];
-      if (k) s.select(k);
-      else if (e.key === "ArrowRight") s.goTo(s.current + 1);
-      else if (e.key === "ArrowLeft") s.goTo(s.current - 1);
-      else if (e.key.toLowerCase() === "m") s.toggleMark();
+      if (k) choose(k, "keyboard");
+      else if (e.key === "ArrowRight") move(s.current + 1, "keyboard");
+      else if (e.key === "ArrowLeft") move(s.current - 1, "keyboard");
+      else if (e.key.toLowerCase() === "m") mark("keyboard");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s, confirmOpen, timeUp, left]);
 
   // Warn before leaving only if something hasn't reached the server yet.
@@ -123,6 +183,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   const isLast = s.current === s.attempt.questions.length - 1;
 
   const submitManually = async () => {
+    log("submit_confirm", { q: s.current + 1, data: { answered: s.counts.answered, unanswered: s.counts.unanswered, marked: s.counts.marked, secondsLeft: remaining } });
     try {
       await s.submit(false);
     } catch (e) {
@@ -141,7 +202,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
           answers={s.answers}
           current={s.current}
           onJump={(i) => {
-            s.goTo(i);
+            move(i, "palette");
             setPaletteOpen(false);
           }}
         />
@@ -168,7 +229,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             <span
               className={cn(
                 "hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold md:inline-flex",
-                s.attempt.access.paidWith === "free" ? (s.attempt.access.freeRemaining === 0 ? "bg-danger-50 text-danger-700" : "bg-success-50 text-success-700") : "bg-accent-50 text-accent-700",
+                s.attempt.access.paidWith === "free" ? (s.attempt.access.freeRemaining === 0 ? "bg-danger-50 text-danger-700" : "bg-success-50 text-success-700") : "bg-accent-50 text-royal-700",
               )}
               title={s.attempt.access.paidWith === "free" && s.attempt.access.freeRemaining === 0 ? "This is your last free test. Please subscribe for more tests." : undefined}
             >
@@ -194,26 +255,34 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
         {/* Main */}
         <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="no-hover scrollbar-thin min-h-0 flex-1 overflow-y-auto rounded-3xl border border-navy-100 bg-white p-5 shadow-card sm:p-8">
-            <QuestionView question={q} answer={a} onSelect={s.select} />
+            <QuestionView question={q} answer={a} onSelect={(opt) => choose(opt, "click")} />
           </div>
 
           <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
-            <Button variant="outline" onClick={() => s.goTo(s.current - 1)} disabled={s.current === 0} leftIcon={<ChevronLeft className="h-4 w-4" />}>
+            <Button variant="outline" onClick={() => move(s.current - 1, "previous")} disabled={s.current === 0} leftIcon={<ChevronLeft className="h-4 w-4" />}>
               Previous
             </Button>
             <Button
               variant="outline"
-              onClick={s.toggleMark}
+              onClick={() => mark("click")}
               className={cn(a.markedForReview && "border-review-300 bg-review-50 text-review-700 hover:border-review-400 hover:bg-review-100")}
               leftIcon={<Bookmark className={a.markedForReview ? "h-4 w-4 fill-current" : "h-4 w-4"} />}
               aria-pressed={a.markedForReview}
             >
               {a.markedForReview ? "Review later ✓" : "Mark for Review"}
             </Button>
-            <Button variant="outline" className="lg:hidden" onClick={() => setPaletteOpen(true)} leftIcon={<Grid3X3 className="h-4 w-4" />}>
+            <Button
+              variant="outline"
+              className="lg:hidden"
+              onClick={() => {
+                setPaletteOpen(true);
+                log("palette_open", { q: s.current + 1 });
+              }}
+              leftIcon={<Grid3X3 className="h-4 w-4" />}
+            >
               Questions
             </Button>
-            <Button className="ml-auto" onClick={() => (isLast ? setConfirmOpen(true) : s.goTo(s.current + 1))} rightIcon={<ChevronRight className="h-4 w-4" />}>
+            <Button className="ml-auto" onClick={() => (isLast ? openSubmit("finish") : move(s.current + 1, "next"))} rightIcon={<ChevronRight className="h-4 w-4" />}>
               {isLast ? "Save & Finish" : "Save & Next"}
             </Button>
           </div>
@@ -222,9 +291,27 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             <p className="text-sm text-navy-500">
               <span className="font-semibold text-navy-900">{s.counts.unanswered}</span> unanswered · <span className="font-semibold text-navy-900">{s.counts.marked}</span> review later
             </p>
-            <Button variant="accent" className="font-bold" onClick={() => setConfirmOpen(true)} leftIcon={<Send className="h-4 w-4" />}>
-              Submit Test
-            </Button>
+            <div className="flex items-center gap-3">
+              {!reachedLast && (
+                <button
+                  type="button"
+                  onClick={() => move(lastIndex, "palette")}
+                  className="hidden items-center gap-1.5 text-xs font-medium text-navy-500 hover:text-navy-900 hover:underline sm:inline-flex"
+                >
+                  <Lock className="h-3.5 w-3.5" /> Reach Q{lastIndex + 1} to submit
+                </button>
+              )}
+              <Button
+                variant="accent"
+                className="font-bold"
+                onClick={() => openSubmit("submit_button")}
+                disabled={!reachedLast}
+                title={reachedLast ? undefined : `Go to the last question (Q${lastIndex + 1}) to submit the test`}
+                leftIcon={reachedLast ? <Send className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              >
+                Submit Test
+              </Button>
+            </div>
           </div>
         </main>
 
@@ -262,7 +349,14 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={s.submitting}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmOpen(false);
+                log("submit_dialog_cancel", { q: s.current + 1 });
+              }}
+              disabled={s.submitting}
+            >
               Keep working
             </Button>
             <Button variant="accent" className="font-bold" onClick={submitManually} loading={s.submitting} data-autofocus>

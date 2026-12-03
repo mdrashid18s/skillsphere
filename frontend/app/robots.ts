@@ -1,16 +1,37 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/utils/seo";
 
-/** Public pages are indexed; the student portal, tests and admin panel are not. */
+/** Public landing and catalog pages are indexed; private student, exam-session, auth and admin routes are blocked. */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/tests/"],
-        disallow: ["/super-admin", "/dashboard", "/test/", "/results/", "/profile", "/subscription", "/notes", "/mistakes", "/leaderboard", "/skill-score", "/onboarding", "/verify-email", "/forgot-password"],
+        allow: ["/", "/tests/", "/contact", "/privacy", "/terms", "/refund-policy", "/site-map"],
+        disallow: [
+          "/super-admin/",
+          "/super-admin",
+          "/dashboard/",
+          "/dashboard",
+          "/test/",
+          "/results/",
+          "/profile",
+          "/subscription",
+          "/notes",
+          "/leaderboard",
+          "/bookmarks",
+          "/cart",
+          "/receipt/",
+          "/thank-you",
+          "/onboarding",
+          "/verify-email",
+          "/forgot-password",
+          "/signin",
+          "/signup",
+        ],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

@@ -21,6 +21,9 @@ class TestRulesRequest extends FormRequest
             'negativeMarks' => ['required', 'integer', 'min:0', 'lte:marksPerQuestion'],
             'mockQuestions' => ['sometimes', 'integer', 'between:10,300'],
             'mockMinutes' => ['sometimes', 'integer', 'between:10,360'],
+            // Practice test (the whole subject).
+            'practiceQuestions' => ['sometimes', 'integer', 'between:5,300'],
+            'practiceMinutes' => ['sometimes', 'integer', 'between:5,360'],
             'screenLock' => ['sometimes', 'boolean'],
             'maxWarnings' => ['sometimes', 'integer', 'between:0,10'],
         ];

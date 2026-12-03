@@ -14,6 +14,7 @@ export function signup(payload: SignupPayload): Promise<SignupResponse> {
     email: payload.email,
     password: payload.password,
     password_confirmation: payload.passwordConfirmation,
+    auto_password: payload.autoPassword ? true : undefined,
     previous_email: payload.previousEmail,
     referral_code: payload.referralCode || undefined,
   });

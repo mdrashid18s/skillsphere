@@ -24,7 +24,7 @@ class BookmarkController extends Controller
         $subjectId = $request->integer('subjectId') ?: null;
 
         $bookmarks = QuestionBookmark::query()->where('user_id', $user->id)
-            ->with(['question' => fn ($q) => $q->withTrashed()->with('options', 'subject', 'subtopic.topic')])
+            ->with(['question' => fn ($q) => $q->withTrashed()->with('options', 'subject', 'topic')])
             ->latest('id')->limit(500)->get()
             ->filter(fn (QuestionBookmark $b) => $b->question !== null);
 
@@ -51,15 +51,14 @@ class BookmarkController extends Controller
                     'text' => $q->text,
                     'textHi' => $q->text_hi,
                     'imageUrl' => $q->imageUrl(),
-                    'options' => $q->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'textHi' => $o->text_hi])->values()->all(),
+                    'options' => $q->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'textHi' => $o->text_hi, 'imageUrl' => $o->imageUrl()])->values()->all(),
                     'revealed' => $show,
                     'selected' => $show ? ($lastAnswer[$q->id] ?? null) : null,
                     'correctOption' => $show ? $q->correctLabel() : null,
                     'explanation' => $show ? $q->explanation : null,
                     'explanationHi' => $show ? $q->explanation_hi : null,
                     'subject' => $q->subject?->name,
-                    'topic' => $q->subtopic?->topic?->name,
-                    'subtopic' => $q->subtopic?->name,
+                    'topic' => $q->topic?->name,
                     'difficulty' => $q->difficulty,
                 ];
             })->values()->all();

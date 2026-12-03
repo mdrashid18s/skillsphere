@@ -10,7 +10,21 @@ export interface DonutSlice {
 }
 
 /** Donut with 2px surface gaps between segments, hover highlight and a legend (identity never colour-only). */
-export function DonutChart({ slices, size = 150, thickness = 18, center, ariaLabel }: { slices: DonutSlice[]; size?: number; thickness?: number; center?: React.ReactNode; ariaLabel: string }) {
+export function DonutChart({
+  slices,
+  size = 160,
+  thickness = 20,
+  center,
+  ariaLabel,
+  formatValue = (v) => String(v),
+}: {
+  slices: DonutSlice[];
+  size?: number;
+  thickness?: number;
+  center?: React.ReactNode;
+  ariaLabel: string;
+  formatValue?: (v: number) => string;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const total = slices.reduce((s, x) => s + x.value, 0) || 1;
   const r = (size - thickness) / 2;
@@ -19,7 +33,7 @@ export function DonutChart({ slices, size = 150, thickness = 18, center, ariaLab
   let acc = 0;
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+    <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-6">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90" role="img" aria-label={ariaLabel}>
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f4f6fa" strokeWidth={thickness} />
@@ -60,16 +74,35 @@ export function DonutChart({ slices, size = 150, thickness = 18, center, ariaLab
           )}
         </div>
       </div>
-      <ul className="w-full space-y-2 text-sm">
-        {slices.map((s, i) => (
-          <li key={s.label} className="flex items-center justify-between gap-3" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-            <span className="flex items-center gap-2 text-navy-700">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
-              {s.label}
-            </span>
-            <span className="tabular-nums font-semibold text-navy-900">{s.value}</span>
-          </li>
-        ))}
+      <ul className="w-full space-y-3 text-sm">
+        {slices.map((s, i) => {
+          const pct = Math.round((s.value / total) * 100);
+          return (
+            <li
+              key={s.label}
+              className="space-y-1.5"
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-medium text-navy-700">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} aria-hidden />
+                  {s.label}
+                </span>
+                <span className="flex items-center gap-2 tabular-nums">
+                  <span className="text-xs text-navy-400">{pct}%</span>
+                  <span className="font-semibold text-navy-900">{formatValue(s.value)}</span>
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-navy-100">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, pct))}%`, backgroundColor: s.color }}
+                />
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

@@ -5,19 +5,19 @@ import { motion } from "framer-motion";
 /** Abstract "learning path" illustration: a rising path with milestones. Decorative. */
 export function JourneyIllustration({ className }: { className?: string }) {
   const nodes = [
-    { x: 40, y: 170, r: 9, c: "#C9A24D" },
+    { x: 40, y: 170, r: 9, c: "#1C2541" },
     { x: 130, y: 128, r: 10, c: "#5b6679" },
     { x: 215, y: 140, r: 11, c: "#3a4458" },
     { x: 300, y: 82, r: 12, c: "#18202F" },
-    { x: 380, y: 40, r: 16, c: "#C9A24D" },
+    { x: 380, y: 40, r: 16, c: "#1C2541" },
   ];
   return (
     <svg viewBox="0 0 420 210" className={className} aria-hidden>
       <defs>
         <linearGradient id="jp" x1="0" x2="1">
-          <stop offset="0" stopColor="#C9A24D" />
+          <stop offset="0" stopColor="#1C2541" />
           <stop offset="0.6" stopColor="#18202F" />
-          <stop offset="1" stopColor="#C9A24D" />
+          <stop offset="1" stopColor="#1C2541" />
         </linearGradient>
       </defs>
       <motion.path

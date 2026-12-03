@@ -1,32 +1,6 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { SiteLink } from "@/components/common/SiteLink";
-import { AuthShell } from "@/components/auth/AuthShell";
-import { RedirectIfSignedIn } from "@/components/auth/RedirectIfSignedIn";
-import { SignupForm } from "@/components/auth/SignupForm";
-import { FullPageLoader } from "@/components/common/Feedback";
+import { redirectToAuth } from "@/utils/authRedirect";
 
-export const metadata: Metadata = { title: "Create your account" };
-
-export default function SignupPage() {
-  return (
-    <AuthShell
-      step={1}
-      title="Create your account"
-      subtitle="Name, mobile, email and a password — that’s all. We’ll verify your email with a code."
-      footer={
-        <>
-          Already have an account?{" "}
-          <SiteLink href="/signin" className="font-semibold text-navy-900 underline-offset-4 hover:underline">
-            Sign in
-          </SiteLink>
-        </>
-      }
-    >
-      <RedirectIfSignedIn />
-      <Suspense fallback={<FullPageLoader />}>
-        <SignupForm />
-      </Suspense>
-    </AuthShell>
-  );
+/** Sign-up is the pop-up on the home page: this address opens it (and keeps a ?ref= referral code). */
+export default async function SignupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirectToAuth("signup", await searchParams, ["ref", "email", "next"]);
 }

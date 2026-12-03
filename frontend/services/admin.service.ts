@@ -3,7 +3,9 @@ import type {
   AdminCatalog,
   AdminQuestion,
   AdminResultRow,
+  AdminResultStudent,
   AdminStudent,
+  AdminStudentResults,
   BulkImportRow,
   CatalogNode,
   CatalogPayloads,
@@ -11,7 +13,6 @@ import type {
   PlatformAnalytics,
   QuestionPayload,
 } from "@/types/admin";
-import type { SkillComponentWeights } from "@/types/skill";
 import type { AdminTestRules, CourseRuleOverride, TestSummaryConfig } from "@/types/test";
 import { DEMO_MODE } from "@/utils/config";
 import { http } from "./http";
@@ -22,6 +23,8 @@ export const adminService = {
   analytics: (): Promise<PlatformAnalytics> => (DEMO_MODE ? demoAdmin.analytics() : http.get("/admin/analytics")),
   students: (): Promise<AdminStudent[]> => (DEMO_MODE ? demoAdmin.students() : http.get("/admin/students")),
   results: (): Promise<AdminResultRow[]> => (DEMO_MODE ? demoAdmin.results() : http.get("/admin/results")),
+  resultStudents: (): Promise<AdminResultStudent[]> => http.get("/admin/results/students"),
+  studentResults: (userId: string): Promise<AdminStudentResults> => http.get(`/admin/results/students/${userId}`),
 
   /** Loads every page of /admin/questions (the API paginates at ≤100). */
   questions: async (): Promise<AdminQuestion[]> => {
@@ -46,12 +49,15 @@ export const adminService = {
         exam_id: q.examId || undefined,
         difficulty: q.difficulty || undefined,
         status: q.status || undefined,
+        missing: q.missing || undefined,
         reported: q.reported ? 1 : undefined,
         id: q.id || undefined,
       },
     }),
   saveQuestion: (input: QuestionPayload, id?: string): Promise<AdminQuestion> =>
     DEMO_MODE ? demoAdmin.saveQuestion(input, id) : id ? http.put(`/admin/questions/${id}`, input) : http.post("/admin/questions", input),
+  setQuestionStatus: (id: string, status: AdminQuestion["status"]): Promise<{ id: string; status: AdminQuestion["status"] }> =>
+    http.put(`/admin/questions/${id}/status`, { status }),
   deleteQuestion: (id: string): Promise<void> => (DEMO_MODE ? demoAdmin.deleteQuestion(id) : http.delete(`/admin/questions/${id}`)),
   /** POST /admin/questions/import – real API accepts the CSV file and validates server-side. */
   importQuestions: (rows: BulkImportRow[], file?: File): Promise<{ imported: number; failed: number }> => {
@@ -80,9 +86,6 @@ export const adminService = {
   adaptiveConfig: (): Promise<AdaptiveEngineConfig> => (DEMO_MODE ? demoAdmin.adaptiveConfig() : http.get("/admin/adaptive/config")),
   updateAdaptiveConfig: (c: AdaptiveEngineConfig): Promise<AdaptiveEngineConfig> =>
     DEMO_MODE ? demoAdmin.updateAdaptiveConfig(c) : http.put("/admin/adaptive/config", c),
-  skillWeights: (): Promise<SkillComponentWeights> => (DEMO_MODE ? demoAdmin.skillWeights() : http.get("/admin/skill-config")),
-  updateSkillWeights: (w: SkillComponentWeights): Promise<SkillComponentWeights> =>
-    DEMO_MODE ? demoAdmin.updateSkillWeights(w) : http.put("/admin/skill-config", w),
 };
 
 export interface QuestionQuery {
@@ -94,6 +97,7 @@ export interface QuestionQuery {
   examId?: string;
   difficulty?: string;
   status?: string;
+  missing?: "hindi" | "explanation";
   reported?: boolean;
   id?: string;
 }

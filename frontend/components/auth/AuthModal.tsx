@@ -6,9 +6,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
   Gift,
   GraduationCap,
+  KeyRound,
+  Loader2,
   Lock,
   Mail,
   Phone,
@@ -23,23 +29,44 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { Button } from "@/components/common/Button";
 import { Field, PasswordField } from "@/components/common/Input";
-import { PasswordStrength } from "./PasswordStrength";
 import { OtpInput } from "./OtpInput";
 import { Logo } from "@/components/common/Logo";
 import { signup, checkEmailExists, verifyEmail, resendOtp, sendEmailOtp, verifyEmailCode } from "@/services/auth.service";
 import { ApiError } from "@/types/api";
 import { DEMO_MODE } from "@/utils/config";
 import { cn } from "@/utils/cn";
-import { cleanEmail, cleanMobile, cleanName, hasErrors, validateSignup, validateSignin, type FieldErrors, type SignupForm as SForm, type SigninForm as LForm } from "@/utils/validation";
+import { EMAIL_RE, cleanEmail, cleanMobile, cleanName, hasErrors, validateSignup, validateSignin, type FieldErrors, type SignupForm as SForm, type SigninForm as LForm } from "@/utils/validation";
 import { signupDraft } from "@/utils/signupDraft";
 import { writeJSON } from "@/utils/storage";
 import { greetingName } from "@/utils/format";
-import { homeFor } from "./RedirectIfSignedIn";
+import { afterSignIn, homeFor } from "./RedirectIfSignedIn";
 
 const DEMO_ACCOUNTS = [
   { label: "Student with history", email: "student@demo.skillsphere.app", password: "Demo@1234", icon: GraduationCap },
   { label: "Admin", email: "admin@demo.skillsphere.app", password: "Admin@1234", icon: ShieldCheck },
 ];
+
+function generatePassword(): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const all = upper + lower + digits;
+  const rand = (max: number) => {
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+      const a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return a[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  };
+  const pick = (pool: string) => pool[rand(pool.length)];
+  const chars = [pick(upper), pick(upper), pick(lower), pick(lower), pick(lower), pick(digits), pick(digits), pick(all), pick(all), pick(all)];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = rand(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
 
 export function AuthModal() {
   const router = useRouter();
@@ -81,8 +108,10 @@ export function AuthModal() {
   const [inlineOtpError, setInlineOtpError] = useState<string | null>(null);
   const [inlineDemoOtp, setInlineDemoOtp] = useState<string | null>(null);
   const [inlineCooldown, setInlineCooldown] = useState(0);
+  const [showAutoPassword, setShowAutoPassword] = useState(true);
+  const [copiedPassword, setCopiedPassword] = useState(false);
 
-  const isEmailFormatValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupForm.email.trim());
+  const isEmailFormatValid = EMAIL_RE.test(signupForm.email.trim());
 
   // Inline cooldown timer
   useEffect(() => {
@@ -128,10 +157,14 @@ export function AuthModal() {
     setInlineOtpError(null);
     try {
       await verifyEmailCode(signupForm.email.trim(), code);
+      const generated = generatePassword();
+      setSignupForm((f) => ({ ...f, password: generated }));
+      setShowAutoPassword(true);
+      setCopiedPassword(false);
       setIsEmailVerified(true);
       setInlineOtpSent(false);
       setInlineOtpError(null);
-      toast.success("Email verified!", "You can now complete your registration.");
+      toast.success("Email verified!", "A password has been generated — complete your signup.");
     } catch (err) {
       setInlineOtpError(err instanceof ApiError ? err.message : "Incorrect code. Please try again.");
     } finally {
@@ -145,6 +178,8 @@ export function AuthModal() {
       if (initialEmail) {
         setSignupForm((f) => ({ ...f, email: initialEmail }));
         setSigninForm((f) => ({ ...f, email: initialEmail }));
+        // Opened straight on "verify" (e.g. from a link or the forgot-password page): verify this email.
+        if (view === "verify") setVerificationEmail(initialEmail);
       }
       if (referralCode) {
         setReferral(referralCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16));
@@ -153,7 +188,7 @@ export function AuthModal() {
       setEmailExistsFlash(false);
       setSigninError(null);
     }
-  }, [isOpen, initialEmail, referralCode]);
+  }, [isOpen, initialEmail, referralCode, view]);
 
   // Cooldown timer for OTP
   useEffect(() => {
@@ -195,8 +230,9 @@ export function AuthModal() {
     e.preventDefault();
     const clean: SForm = { ...signupForm, name: signupForm.name.trim(), email: signupForm.email.trim() };
     const v = validateSignup(clean);
+    if (!isEmailVerified) delete v.password;
     setSignupErrors(v);
-    setSignupTouched({ name: true, mobile: true, email: true, password: true });
+    setSignupTouched({ name: true, mobile: true, email: true, password: isEmailVerified });
     if (hasErrors(v)) return;
 
     if (!isEmailVerified) {
@@ -215,6 +251,7 @@ export function AuthModal() {
       const res = await signup({
         ...clean,
         passwordConfirmation: clean.password,
+        autoPassword: true,
         referralCode: referral || undefined,
       });
 
@@ -318,12 +355,12 @@ export function AuthModal() {
       const session = await signin({ email: signinForm.email.trim(), password: signinForm.password, remember });
       closeAuthModal();
       toast.success(`Welcome back, ${greetingName(session.user.name)}!`);
-      if (onSuccess) {
+      // Admins always land in the admin panel, even if they opened sign-in from a student page.
+      const staff = session.user.role !== "student";
+      if (onSuccess && !staff) {
         onSuccess();
-      } else if (returnUrl) {
-        router.push(returnUrl);
       } else {
-        router.replace(homeFor(session.user.role));
+        router.replace(afterSignIn(session.user.role, returnUrl));
       }
     } catch (err) {
       setSigninError(err instanceof Error ? err.message : "Sign in failed.");
@@ -399,9 +436,10 @@ export function AuthModal() {
                 </p>
               </div>
 
-              {demoOtp && (
+              {/* Only the offline demo (sample data) shows its code; real codes go by email only. */}
+              {DEMO_MODE && demoOtp && (
                 <div className="mt-3 rounded-xl border border-accent-200 bg-accent-50/80 p-2.5 text-xs text-navy-800">
-                  <p className="font-semibold text-accent-700">Demo Mode OTP:</p>
+                  <p className="font-semibold text-royal-700">Demo Mode OTP:</p>
                   <p className="mt-0.5 font-mono text-base font-bold tracking-widest text-navy-900">{demoOtp}</p>
                 </div>
               )}
@@ -522,7 +560,6 @@ export function AuthModal() {
                         autoComplete="tel-national"
                         icon={<Phone className="h-4 w-4" />}
                         placeholder="10-digit mobile number"
-                        maxLength={10}
                         value={signupForm.mobile}
                         onChange={(e) => setSignupForm({ ...signupForm, mobile: cleanMobile(e.target.value) })}
                         error={signupTouched.mobile ? signupErrors.mobile : undefined}
@@ -533,12 +570,8 @@ export function AuthModal() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <label className="font-semibold text-navy-800">Email address</label>
-                        {isEmailVerified ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Email verified
-                          </span>
-                        ) : inlineOtpSent ? (
-                          <span className="text-[11px] text-accent-700 font-semibold">
+                        {!isEmailVerified && inlineOtpSent ? (
+                          <span className="text-[11px] text-royal-700 font-semibold">
                             Enter the 6-digit code
                           </span>
                         ) : null}
@@ -558,10 +591,11 @@ export function AuthModal() {
                             onChange={(e) => {
                               setEmailExistsFlash(false);
                               const nextEmail = cleanEmail(e.target.value);
-                              setSignupForm({ ...signupForm, email: nextEmail });
+                              setSignupForm((prev) => ({ ...prev, email: nextEmail, password: "" }));
                               if (isEmailVerified) setIsEmailVerified(false);
                               if (inlineOtpSent) setInlineOtpSent(false);
                               setInlineOtpError(null);
+                              setCopiedPassword(false);
                             }}
                             onBlur={handleEmailBlur}
                             placeholder="you@example.com"
@@ -573,7 +607,7 @@ export function AuthModal() {
                           />
                         </div>
 
-                        {/* Email Action: Verify button OR 6-digit OTP box OR Verified pill */}
+                        {/* Email Action: Send OTP button OR auto-verifying 6-digit OTP box OR Verified pill */}
                         {isEmailVerified ? (
                           <div className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 shadow-xs">
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -584,17 +618,18 @@ export function AuthModal() {
                             type="button"
                             disabled={!isEmailFormatValid || sendingInlineOtp || emailExistsFlash}
                             onClick={handleSendInlineOtp}
-                            className="h-11 shrink-0 rounded-xl bg-accent-400 px-4 text-xs font-bold text-navy-950 shadow-soft transition hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
+                            className="h-11 shrink-0 rounded-xl bg-accent-400 px-4 text-xs font-bold text-white shadow-soft transition hover:bg-accent-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
                           >
-                            {sendingInlineOtp ? "Sending…" : "Verify"}
+                            {sendingInlineOtp ? "Sending…" : "Send OTP"}
                           </button>
                         ) : (
-                          <div className="flex h-11 shrink-0 items-center gap-1.5">
+                          <div className="relative flex h-11 shrink-0 items-center">
                             <input
                               type="text"
                               inputMode="numeric"
                               maxLength={6}
                               autoFocus
+                              disabled={verifyingInlineOtp}
                               placeholder="6-digit OTP"
                               value={inlineOtpCode}
                               onChange={(e) => {
@@ -605,16 +640,14 @@ export function AuthModal() {
                                   void handleVerifyInlineOtp(val);
                                 }
                               }}
-                              className="h-11 w-28 rounded-xl border border-accent-300 bg-white px-2 text-center font-mono text-sm font-bold tracking-wider text-navy-900 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200"
+                              className={cn(
+                                "h-11 w-36 rounded-xl border border-accent-300 bg-white px-3 text-center font-mono text-sm font-bold tracking-wider text-navy-900 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200 disabled:opacity-60",
+                                verifyingInlineOtp && "pr-8",
+                              )}
                             />
-                            <button
-                              type="button"
-                              disabled={inlineOtpCode.length !== 6 || verifyingInlineOtp}
-                              onClick={() => void handleVerifyInlineOtp()}
-                              className="h-11 rounded-xl bg-navy-900 px-3 text-xs font-bold text-white shadow-soft transition hover:bg-navy-800 disabled:opacity-40 active:scale-95"
-                            >
-                              {verifyingInlineOtp ? "…" : "Check"}
-                            </button>
+                            {verifyingInlineOtp && (
+                              <Loader2 className="pointer-events-none absolute right-2 h-4 w-4 animate-spin text-accent-500" aria-label="Verifying" />
+                            )}
                           </div>
                         )}
                       </div>
@@ -626,8 +659,8 @@ export function AuthModal() {
                       {inlineOtpSent && !isEmailVerified && (
                         <div className="flex items-center justify-between text-[11px] text-navy-500 pt-0.5">
                           <span>
-                            {inlineDemoOtp ? (
-                              <span className="font-semibold text-accent-700">Demo Code: <b className="font-mono text-navy-900">{inlineDemoOtp}</b></span>
+                            {DEMO_MODE && inlineDemoOtp ? (
+                              <span className="font-semibold text-royal-700">Demo Code: <b className="font-mono text-navy-900">{inlineDemoOtp}</b></span>
                             ) : (
                               "Check your inbox for 6-digit code"
                             )}
@@ -638,7 +671,7 @@ export function AuthModal() {
                             <button
                               type="button"
                               onClick={handleSendInlineOtp}
-                              className="font-bold text-accent-700 hover:underline"
+                              className="font-bold text-royal-700 hover:underline"
                             >
                               Resend code
                             </button>
@@ -647,26 +680,54 @@ export function AuthModal() {
                       )}
                     </div>
 
-                    {/* Row 3: Password field (placed below email) */}
-                    <div>
-                      <PasswordField
-                        label="Password"
-                        autoComplete="new-password"
-                        icon={<Lock className="h-4 w-4" />}
-                        placeholder="At least 8 characters"
-                        value={signupForm.password}
-                        onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
-                        error={signupTouched.password ? signupErrors.password : undefined}
-                      />
-                      <PasswordStrength password={signupForm.password} />
-                    </div>
+                    {/* Row 3: Auto-generated password shown once email is verified */}
+                    {isEmailVerified && signupForm.password && (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-900">
+                            <KeyRound className="h-3.5 w-3.5 text-emerald-700" />
+                            Auto-generated password
+                          </span>
+                          <span className="text-[11px] font-medium text-emerald-700">Change anytime from My Profile</span>
+                        </div>
+                        <div className="mt-2 flex items-center gap-2">
+                          <div className="flex h-10 flex-1 items-center rounded-xl border border-emerald-200 bg-white px-3 font-mono text-sm font-bold tracking-wider text-navy-900">
+                            {showAutoPassword ? signupForm.password : "•".repeat(signupForm.password.length)}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAutoPassword((v) => !v)}
+                            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-navy-200 bg-white text-navy-600 transition hover:bg-navy-50 hover:text-navy-900"
+                            aria-label={showAutoPassword ? "Hide password" : "Show password"}
+                          >
+                            {showAutoPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(signupForm.password);
+                                setCopiedPassword(true);
+                                toast.success("Password copied");
+                              } catch {
+                                toast.info("Copy your password", signupForm.password);
+                              }
+                            }}
+                            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 text-xs font-semibold text-navy-700 transition hover:bg-navy-50 hover:text-navy-900"
+                          >
+                            {copiedPassword ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                            {copiedPassword ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Invite Code Accordion */}
                     {referral && !showReferral ? (
                       <div className="flex items-center gap-2 rounded-xl border border-dashed border-accent-300 bg-accent-50/70 px-3 py-1.5 text-xs text-navy-700">
-                        <Gift className="h-3.5 w-3.5 shrink-0 text-accent-600" />
+                        <Gift className="h-3.5 w-3.5 shrink-0 text-royal-600" />
                         <span>Invite code <b>{referral}</b> applied</span>
-                        <button type="button" onClick={() => setShowReferral(true)} className="ml-auto font-bold text-accent-700 hover:underline">
+                        <button type="button" onClick={() => setShowReferral(true)} className="ml-auto font-bold text-royal-700 hover:underline">
                           Change
                         </button>
                       </div>
@@ -679,7 +740,7 @@ export function AuthModal() {
                           aria-expanded={showReferral}
                           className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-600 hover:text-navy-900"
                         >
-                          <Gift className="h-3.5 w-3.5 text-accent-600" /> Have an invite code?
+                          <Gift className="h-3.5 w-3.5 text-royal-600" /> Have an invite code?
                           <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showReferral && "rotate-180")} />
                         </button>
                         {showReferral && (
@@ -703,16 +764,12 @@ export function AuthModal() {
                       Create Free Account &amp; Start
                     </Button>
 
-                    <p className="text-center text-[11px] text-navy-400">
-                      By registering, you get 5 free mock tests to start immediately.
-                    </p>
-
                     <div className="pt-2 text-center text-xs text-navy-500 border-t border-navy-100">
                       Already have an account?{" "}
                       <button
                         type="button"
                         onClick={switchToSignin}
-                        className="font-bold text-accent-700 hover:text-accent-800 hover:underline"
+                        className="font-bold text-royal-700 hover:text-royal-800 hover:underline"
                       >
                         Sign In
                       </button>
@@ -752,7 +809,7 @@ export function AuthModal() {
                           type="checkbox"
                           checked={remember}
                           onChange={(e) => setRemember(e.target.checked)}
-                          className="h-4 w-4 rounded border-navy-300 text-accent-600 focus:ring-accent-400"
+                          className="h-4 w-4 rounded border-navy-300 text-royal-600 focus:ring-accent-400"
                         />
                         Keep me signed in
                       </label>
@@ -762,7 +819,7 @@ export function AuthModal() {
                           closeAuthModal();
                           router.push(`/forgot-password${signinForm.email ? `?email=${encodeURIComponent(signinForm.email)}` : ""}`);
                         }}
-                        className="font-semibold text-accent-600 hover:underline"
+                        className="font-semibold text-royal-600 hover:underline"
                       >
                         Forgot password?
                       </button>
@@ -801,7 +858,7 @@ export function AuthModal() {
                             }}
                             className="flex items-center gap-2 rounded-xl border border-navy-100 bg-white p-2 text-left text-xs transition hover:border-accent-400 hover:bg-accent-50/40"
                           >
-                            <a.icon className="h-3.5 w-3.5 text-accent-600 shrink-0" />
+                            <a.icon className="h-3.5 w-3.5 text-royal-600 shrink-0" />
                             <div className="min-w-0">
                               <p className="font-semibold text-navy-900 truncate text-xs">{a.label}</p>
                               <p className="text-[10px] text-navy-400 truncate">{a.email}</p>
@@ -814,7 +871,7 @@ export function AuthModal() {
 
                   <div className="pt-1.5 text-center text-xs text-navy-500 border-t border-navy-100">
                     New to SkillSphere?{" "}
-                    <button type="button" onClick={switchToSignup} className="font-bold text-accent-700 hover:underline">
+                    <button type="button" onClick={switchToSignup} className="font-bold text-royal-700 hover:underline">
                       Register for free
                     </button>
                   </div>

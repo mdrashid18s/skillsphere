@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * GET /admin/content-health — how much content each class / exam has against what a test needs:
- * active questions per subtopic (by difficulty) compared with the questions in one test, and notes.
+ * active questions per topic (by difficulty) compared with the questions in one test, and notes.
  */
 class ContentHealthController extends Controller
 {
@@ -21,32 +21,30 @@ class ContentHealthController extends Controller
         $target = (int) ($rules->toApi()['totalQuestions'] ?? 50);
 
         $counts = DB::table('questions')->whereNull('deleted_at')->where('status', 'active')
-            ->select('subtopic_id', 'difficulty', DB::raw('COUNT(*) AS n'))
-            ->groupBy('subtopic_id', 'difficulty')->get()
-            ->groupBy('subtopic_id');
+            ->select('topic_id', 'difficulty', DB::raw('COUNT(*) AS n'))
+            ->groupBy('topic_id', 'difficulty')->get()
+            ->groupBy('topic_id');
 
-        $rows = DB::table('subtopics')
-            ->join('topics', 'topics.id', '=', 'subtopics.topic_id')
+        $rows = DB::table('topics')
             ->join('subjects', 'subjects.id', '=', 'topics.subject_id')
             ->leftJoin('classes', 'classes.id', '=', 'subjects.class_id')
             ->leftJoin('entrance_exams', 'entrance_exams.id', '=', 'subjects.entrance_exam_id')
             ->select(
-                'subtopics.id', 'subtopics.name AS subtopic', 'topics.name AS topic', 'subjects.name AS subject',
+                'topics.id', 'topics.name AS topic', 'subjects.name AS subject',
                 'subjects.class_id', 'subjects.entrance_exam_id', 'classes.name AS class_name', 'classes.level', 'entrance_exams.short_name AS exam_name',
             )
-            ->orderBy('classes.level')->orderBy('entrance_exams.id')->orderBy('subjects.display_order')->orderBy('topics.sort_order')->orderBy('subtopics.sort_order')
+            ->orderBy('classes.level')->orderBy('entrance_exams.id')->orderBy('subjects.display_order')->orderBy('topics.sort_order')
             ->get()
             ->map(function ($r) use ($counts, $target) {
                 $by = collect($counts->get($r->id, []))->pluck('n', 'difficulty');
                 $total = (int) $by->sum();
 
                 return [
-                    'subtopicId' => (string) $r->id,
+                    'topicId' => (string) $r->id,
                     'owner' => $r->class_name ?? $r->exam_name,
                     'category' => $r->class_id ? 'class' : 'entrance',
                     'subject' => $r->subject,
                     'topic' => $r->topic,
-                    'subtopic' => $r->subtopic,
                     'easy' => (int) ($by['easy'] ?? 0),
                     'medium' => (int) ($by['medium'] ?? 0),
                     'hard' => (int) ($by['hard'] ?? 0),
@@ -69,8 +67,8 @@ class ContentHealthController extends Controller
                     'name' => $o['name'],
                     'category' => $o['category'],
                     'questions' => (int) $mine->sum('total'),
-                    'subtopics' => $mine->count(),
-                    'readySubtopics' => $mine->where('total', '>=', $target)->count(),
+                    'topics' => $mine->count(),
+                    'readyTopics' => $mine->where('total', '>=', $target)->count(),
                     'questionsNeeded' => (int) $mine->sum('missing'),
                     'notes' => $notes[$o['key']] ?? 0,
                 ];
@@ -79,13 +77,13 @@ class ContentHealthController extends Controller
         return $this->ok([
             'target' => $target,
             'summary' => [
-                'subtopics' => $rows->count(),
+                'topics' => $rows->count(),
                 'ready' => $rows->where('total', '>=', $target)->count(),
                 'empty' => $rows->where('total', 0)->count(),
                 'questionsNeeded' => (int) $rows->sum('missing'),
             ],
             'owners' => $owners->all(),
-            'subtopics' => $rows->values()->all(),
+            'topics' => $rows->values()->all(),
         ]);
     }
 }

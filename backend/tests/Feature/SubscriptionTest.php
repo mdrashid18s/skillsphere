@@ -73,27 +73,19 @@ class SubscriptionTest extends TestCase
         return Plan::query()->where('entrance_exam_id', EntranceExam::query()->where('slug', $slug)->value('id'))->firstOrFail();
     }
 
-    public function test_free_tests_belong_to_the_track_of_the_first_test(): void
+    public function test_free_tests_work_for_any_class_or_exam(): void
     {
         $this->actingAs($this->admin)->putJson('/api/v1/admin/free-tests', ['limit' => 2])->assertOk();
-        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeTrack', null)->assertJsonPath('data.freeRemaining', 2);
+        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 2);
 
+        // One free test in a class, one in an entrance exam: both count against the same allowance.
         $this->takeTest($this->classSelection());
-        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeTrack', 'class')->assertJsonPath('data.freeRemaining', 1);
-
-        // The other track is not free once the student has chosen classes.
-        $this->postJson('/api/v1/attempts', $this->examSelection())->assertStatus(402)->assertJsonPath('code', 'subscription_required');
-
-        $this->takeTest($this->classSelection());
-        $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertStatus(402);
-        $this->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 0);
-    }
-
-    public function test_a_student_who_starts_with_entrance_gets_entrance_free_tests(): void
-    {
+        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 1);
         $this->takeTest($this->examSelection());
-        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeTrack', 'entrance')->assertJsonPath('data.freeRemaining', 4);
-        $this->postJson('/api/v1/attempts', $this->classSelection())->assertStatus(402);
+
+        $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertStatus(402)->assertJsonPath('code', 'subscription_required');
+        $this->postJson('/api/v1/attempts', $this->examSelection())->assertStatus(402);
+        $this->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 0);
     }
 
     public function test_an_abandoned_test_still_uses_a_free_test(): void
@@ -111,7 +103,7 @@ class SubscriptionTest extends TestCase
         $jee = $this->plan('jee-main');
 
         $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $jee->id])
-            ->assertCreated()->assertJsonPath('data.pending.0.planName', 'JEE Main');
+            ->assertCreated()->assertJsonPath('data.pending.0.planName', $jee->name);
 
         $request = Subscription::query()->where('user_id', $this->student->id)->firstOrFail();
         $this->actingAs($this->admin)->postJson("/api/v1/admin/subscriptions/{$request->id}/approve")->assertOk()->assertJsonPath('data.status', 'active');
@@ -164,10 +156,12 @@ class SubscriptionTest extends TestCase
 
     public function test_public_plans_list_every_exam_and_class(): void
     {
-        $plans = $this->getJson('/api/v1/plans')->assertOk()->json('data.plans');
+        $plans = collect($this->getJson('/api/v1/plans')->assertOk()->json('data.plans'));
 
-        $this->assertSame(EntranceExam::query()->count(), collect($plans)->where('category', 'entrance')->count());
-        $this->assertSame(SchoolClass::query()->count(), collect($plans)->where('category', 'class')->count());
+        // Every exam and class has its packages (Basic, Intermediate, Advance).
+        $this->assertSame(EntranceExam::query()->where('is_active', true)->count(), $plans->where('category', 'entrance')->pluck('examId')->unique()->count());
+        $this->assertSame(SchoolClass::query()->count(), $plans->where('category', 'class')->pluck('classId')->unique()->count());
+        $this->assertSame(3, $plans->where('category', 'entrance')->groupBy('examId')->first()->count());
     }
 
     public function test_suspending_a_student_revokes_their_tokens(): void

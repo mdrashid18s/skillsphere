@@ -8,6 +8,7 @@ import { http } from "@/services/http";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { SearchInput, selectSm } from "@/components/admin/DataTable";
 import { PageHeader } from "@/components/dashboard/StudentShell";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Card, CardHeader } from "@/components/common/Card";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
@@ -15,12 +16,12 @@ import { cn } from "@/utils/cn";
 
 interface ContentHealth {
   target: number;
-  summary: { subtopics: number; ready: number; empty: number; questionsNeeded: number };
-  owners: { name: string; category: "class" | "entrance"; questions: number; subtopics: number; readySubtopics: number; questionsNeeded: number; notes: number }[];
-  subtopics: { subtopicId: string; owner: string; category: string; subject: string; topic: string; subtopic: string; easy: number; medium: number; hard: number; total: number; missing: number }[];
+  summary: { topics: number; ready: number; empty: number; questionsNeeded: number };
+  owners: { name: string; category: "class" | "entrance"; questions: number; topics: number; readyTopics: number; questionsNeeded: number; notes: number }[];
+  topics: { topicId: string; owner: string; category: string; subject: string; topic: string; easy: number; medium: number; hard: number; total: number; missing: number }[];
 }
 
-/** Red below half the target, amber below the target, green when a full test can come from this subtopic alone. */
+/** Red below half the target, amber below the target, green when a full test can come from this topic alone. */
 const tone = (n: number, target: number) => (n >= target ? "text-success-700 bg-success-50" : n >= target / 2 ? "text-warning-700 bg-warning-50" : "text-danger-700 bg-danger-50");
 const bar = (n: number, target: number) => (n >= target ? "bg-success-500" : n >= target / 2 ? "bg-warning-500" : "bg-danger-500");
 
@@ -33,17 +34,19 @@ export default function ContentHealthPage() {
 
   const rows = useMemo(
     () =>
-      (data?.subtopics ?? [])
-        .filter((r) => (owner === "all" || r.owner === owner) && (!onlyShort || r.missing > 0) && `${r.subject} ${r.topic} ${r.subtopic}`.toLowerCase().includes(q.trim().toLowerCase()))
+      (data?.topics ?? [])
+        .filter((r) => (owner === "all" || r.owner === owner) && (!onlyShort || r.missing > 0) && `${r.subject} ${r.topic}`.toLowerCase().includes(q.trim().toLowerCase()))
         .sort((a, b) => a.total - b.total),
     [data, owner, q, onlyShort],
   );
+  const ownersPager = usePagination(data?.owners ?? [], 10);
+  const topicsPager = usePagination(rows, 20);
 
   return (
     <RequirePermission perm="catalog.manage">
       <PageHeader
         title="Content health"
-        description={data ? `A test has ${data.target} questions. A subtopic is ready when it alone has ${data.target} active questions; until then tests borrow questions from other topics of the subject.` : "Questions and notes per class, exam and subtopic."}
+        description={data ? `Active questions per topic against the ${data.target}-question test size.` : "Questions and notes per class, exam and topic."}
         action={
           <ButtonLink href="/super-admin/import" leftIcon={<Upload className="h-4 w-4" />}>
             Bulk import questions
@@ -59,12 +62,12 @@ export default function ContentHealthPage() {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { l: "Subtopics", v: data.summary.subtopics, i: FileQuestion },
-              { l: "Ready (full test)", v: data.summary.ready, i: CheckCircle2 },
-              { l: "With no questions", v: data.summary.empty, i: AlertTriangle },
-              { l: "Questions still needed", v: data.summary.questionsNeeded, i: Upload },
+              { l: "Topics", v: data.summary.topics, i: FileQuestion, tone: "tone-indigo" },
+              { l: "Ready (full test)", v: data.summary.ready, i: CheckCircle2, tone: "tone-success" },
+              { l: "With no questions", v: data.summary.empty, i: AlertTriangle, tone: "tone-danger" },
+              { l: "Questions still needed", v: data.summary.questionsNeeded, i: Upload, tone: "tone-warning" },
             ].map((x) => (
-              <div key={x.l} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
+              <div key={x.l} className={`rounded-2xl border border-navy-100 bg-white p-5 shadow-card ${x.tone}`}>
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">{x.l}</p>
                   <span className="grid h-9 w-9 place-items-center rounded-xl icon-chip">
@@ -77,21 +80,21 @@ export default function ContentHealthPage() {
           </div>
 
           <Card>
-            <CardHeader title="By class and exam" subtitle="Questions in the bank, subtopics ready for a full test, and notes uploaded" />
+            <CardHeader title="By class and exam" subtitle="Questions in the bank, topics ready for a full test, and notes uploaded" />
             <div className="overflow-x-auto px-2 pb-2 sm:px-4 sm:pb-4">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-navy-400">
                     <th className="px-2 py-2">Class / exam</th>
-                    <th className="px-2 py-2">Subtopics ready</th>
+                    <th className="px-2 py-2">Topics ready</th>
                     <th className="px-2 py-2 text-right">Questions</th>
                     <th className="px-2 py-2 text-right">Still needed</th>
                     <th className="px-2 py-2 text-right">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
-                  {data.owners.map((o) => {
-                    const pct = o.subtopics ? Math.round((o.readySubtopics / o.subtopics) * 100) : 0;
+                  {ownersPager.items.map((o) => {
+                    const pct = o.topics ? Math.round((o.readyTopics / o.topics) * 100) : 0;
                     return (
                       <tr key={o.name} className="cursor-pointer hover:bg-surface" onClick={() => setOwner(o.name)}>
                         <td className="px-2 py-2.5 font-semibold text-navy-900">{o.name}</td>
@@ -101,7 +104,7 @@ export default function ContentHealthPage() {
                               <div className={cn("h-full rounded-full", pct === 100 ? "bg-success-500" : pct >= 50 ? "bg-warning-500" : "bg-danger-500")} style={{ width: `${Math.max(pct, 3)}%` }} />
                             </div>
                             <span className="tabular-nums text-navy-600">
-                              {o.readySubtopics}/{o.subtopics}
+                              {o.readyTopics}/{o.topics}
                             </span>
                           </div>
                         </td>
@@ -122,16 +125,22 @@ export default function ContentHealthPage() {
                 </tbody>
               </table>
             </div>
+            <PaginationBar
+              page={ownersPager.page}
+              pageSize={ownersPager.pageSize}
+              total={ownersPager.total}
+              onPageChange={ownersPager.setPage}
+            />
           </Card>
 
           <Card>
             <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h3 className="font-display text-[15px] font-semibold text-navy-900">Subtopics</h3>
+                <h3 className="font-display text-[15px] font-semibold text-navy-900">Topics</h3>
                 <p className="text-sm text-navy-500">Fewest questions first. Add questions to the red ones before the rest.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <SearchInput value={q} onChange={setQ} placeholder="Subject, topic or subtopic" />
+                <SearchInput value={q} onChange={setQ} placeholder="Subject or topic" />
                 <select value={owner} onChange={(e) => setOwner(e.target.value)} className={selectSm} aria-label="Class or exam">
                   <option value="all">All classes & exams</option>
                   {data.owners.map((o) => (
@@ -143,25 +152,25 @@ export default function ContentHealthPage() {
                 </label>
               </div>
             </div>
-            <div className="max-h-[640px] overflow-auto">
+            <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
-                <thead className="sticky top-0 bg-white">
+                <thead className="border-b border-navy-100 bg-surface">
                   <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-navy-400">
-                    <th className="px-4 py-2">Subtopic</th>
-                    <th className="px-2 py-2 text-right">Easy</th>
-                    <th className="px-2 py-2 text-right">Medium</th>
-                    <th className="px-2 py-2 text-right">Hard</th>
-                    <th className="px-2 py-2">Total / {data.target}</th>
-                    <th className="px-4 py-2 text-right">Add</th>
+                    <th className="px-4 py-2.5">Topic</th>
+                    <th className="px-2 py-2.5 text-right">Easy</th>
+                    <th className="px-2 py-2.5 text-right">Medium</th>
+                    <th className="px-2 py-2.5 text-right">Hard</th>
+                    <th className="px-2 py-2.5">Total / {data.target}</th>
+                    <th className="px-4 py-2.5 text-right">Add</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
-                  {rows.map((r) => (
-                    <tr key={r.subtopicId} className="hover:bg-surface/70">
+                  {topicsPager.items.map((r) => (
+                    <tr key={r.topicId} className="hover:bg-surface/70">
                       <td className="px-4 py-2.5">
-                        <p className="font-medium text-navy-900">{r.subtopic}</p>
+                        <p className="font-medium text-navy-900">{r.topic}</p>
                         <p className="text-xs text-navy-500">
-                          {r.owner} · {r.subject} · {r.topic}
+                          {r.owner} · {r.subject}
                         </p>
                       </td>
                       <td className="px-2 py-2.5 text-right tabular-nums text-navy-600">{r.easy}</td>
@@ -181,13 +190,21 @@ export default function ContentHealthPage() {
                   {!rows.length && (
                     <tr>
                       <td colSpan={6} className="px-4 py-10 text-center text-sm text-navy-500">
-                        Nothing here. Every subtopic in this view has enough questions.
+                        Nothing here. Every topic in this view has enough questions.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+            <PaginationBar
+              page={topicsPager.page}
+              pageSize={topicsPager.pageSize}
+              total={topicsPager.total}
+              onPageChange={topicsPager.setPage}
+              onPageSizeChange={topicsPager.setPageSize}
+              pageSizeOptions={[20, 50, 100]}
+            />
           </Card>
         </div>
       )}

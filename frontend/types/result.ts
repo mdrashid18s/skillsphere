@@ -3,7 +3,6 @@ import type { Difficulty, OptionKey } from "./test";
 
 export interface TopicPerformance {
   topic: string;
-  subtopic?: string;
   correct: number;
   incorrect: number;
   unattempted: number;
@@ -53,13 +52,12 @@ export interface ReviewedQuestion {
   /** The student already reported this question. */
   reported?: boolean;
   textHi?: string | null;
-  options: { key: OptionKey; text: string; textHi?: string | null }[];
+  options: { key: OptionKey; text: string; textHi?: string | null; imageUrl?: string | null }[];
   selected: OptionKey | null;
   correctOption: OptionKey;
   explanation: string;
   explanationHi?: string | null;
   topic: string;
-  subtopic: string;
   difficulty: Difficulty;
   marks: number;
   timeSpent: number;

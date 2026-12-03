@@ -1,15 +1,16 @@
 <?php
 
+use App\Http\Controllers\ParentReportController;
 use App\Models\ActivityLog;
 use App\Models\TestAttempt;
 use App\Models\User;
-use App\Notifications\ParentReportNotification;
 use App\Notifications\WeeklyDigestNotification;
 use App\Services\Scoring\ParentReportService;
+use App\Services\Scoring\StreakReminderService;
 use App\Services\Testing\AttemptService;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 /*
 | Safety net for timer enforcement: if a delayed AutoSubmitExpiredAttempt job was lost,
@@ -58,21 +59,27 @@ Artisan::command('digest:weekly', function () {
 
 Schedule::call(fn () => Artisan::call('digest:weekly'))->weeklyOn(1, '09:00')->timezone('Asia/Kolkata')->name('digest-weekly');
 
-Artisan::command('report:parents', function (ParentReportService $reports) {
-    $sent = 0;
-    User::query()->where('role', User::ROLE_STUDENT)->where('status', '!=', 'suspended')->whereNotNull('email_verified_at')
-        ->whereHas('profile', fn ($q) => $q->where('parent_weekly_report', true)->whereNotNull('parent_email'))
-        ->with('profile')->chunkById(200, function ($students) use (&$sent, $reports) {
-            foreach ($students as $s) {
-                Notification::route('mail', $s->profile->parent_email)
-                    ->notify(new ParentReportNotification($s->name, $s->profile->parent_name, $reports->week($s), $reports->link($s)));
-                $sent++;
-            }
-        });
-    $this->info("Parent report sent for {$sent} students.");
-})->purpose('Email the weekly progress report to parents students added in Settings');
+/*
+| Practice streak reminders: hourly check for students whose active streak has <= 8 counted hours left.
+*/
+Artisan::command('streak:remind', function (StreakReminderService $reminders) {
+    $sent = $reminders->sendDueReminders();
+    $this->info("Streak reminders sent to {$sent} students.");
+})->purpose('Send in-app and email streak reminders before active streaks expire');
 
-Schedule::call(fn () => Artisan::call('report:parents'))->weeklyOn(0, '18:00')->timezone('Asia/Kolkata')->name('report-parents');
+Schedule::call(fn () => Artisan::call('streak:remind'))->hourly()->name('streak-remind')->withoutOverlapping();
+
+// Parent reports are sent by the super admin from Students → a student (PDF on WhatsApp), not by email.
+// The PDFs behind those WhatsApp links are deleted once the link has expired.
+Schedule::call(function () {
+    $disk = Storage::disk('local');
+    $cutoff = now()->subDays(ParentReportController::PDF_DAYS)->getTimestamp();
+    foreach ($disk->files(ParentReportController::PDF_DIR) as $file) {
+        if ($disk->lastModified($file) < $cutoff) {
+            $disk->delete($file);
+        }
+    }
+})->daily()->name('prune-parent-report-pdfs');
 
 // Sign-ups never verified within 7 days are removed (their email can be used again).
 Schedule::call(fn () => User::query()->where('role', User::ROLE_STUDENT)->whereNull('email_verified_at')->where('created_at', '<', now()->subDays(7))->delete())->daily()->name('prune-unverified-users');

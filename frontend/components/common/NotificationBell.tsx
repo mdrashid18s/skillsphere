@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BookOpenText, CheckCheck, Crown, Flag, Info, Trophy } from "lucide-react";
+import { Bell, BookOpenText, CheckCheck, Crown, Flame, Flag, Info, Trophy } from "lucide-react";
 import { notificationService, type InAppMessage } from "@/services/gaps.service";
 import { formatRelative } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
-const ICON = { package: Crown, notes: BookOpenText, report: Flag, result: Trophy, info: Info } as const;
+const ICON = { package: Crown, notes: BookOpenText, report: Flag, result: Trophy, streak: Flame, info: Info } as const;
+// Each kind in its own tone: packages & results are rewards (gold), notes are learning (indigo), reports need attention (amber), streaks glow orange.
+const TONE = { package: "tone-gold", notes: "tone-indigo", report: "tone-warning", result: "tone-gold", streak: "tone-orange", info: "tone-info" } as const;
 
 /** Bell in the student top bar: in-app messages (package approved, new notes, report fixed …). */
 export function NotificationBell() {
@@ -69,10 +71,15 @@ export function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
-        className="relative grid h-9 w-9 place-items-center rounded-lg border border-navy-100 bg-surface text-navy-700 transition hover:border-navy-300"
+        className={cn(
+          "relative grid h-9 w-9 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+          // Plain icon like the cart (no box); theme navy while there are unread messages.
+          unread > 0 ? "text-accent-400 hover:bg-navy-50" : "text-navy-600 hover:bg-navy-50 hover:text-navy-900",
+          open && "bg-navy-50 text-navy-900",
+        )}
       >
         <Bell className="h-[18px] w-[18px]" />
-        {unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger-600 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white tabular-nums">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-lift">
@@ -90,14 +97,14 @@ export function NotificationBell() {
                 const Icon = ICON[m.kind] ?? Info;
                 return (
                   <li key={m.id}>
-                    <button onClick={() => openItem(m)} className={cn("flex w-full gap-3 px-4 py-3 text-left hover:bg-surface", !m.read && "bg-accent-50/60")}>
-                      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg icon-chip">
+                    <button onClick={() => openItem(m)} className={cn("flex w-full gap-3 px-4 py-3 text-left hover:bg-surface", !m.read && "bg-royal-50/60")}>
+                      <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg icon-chip", TONE[m.kind] ?? "tone-info")}>
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start gap-2">
                           <span className={cn("block text-sm text-navy-900", !m.read && "font-semibold")}>{m.title}</span>
-                          {!m.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-500" aria-hidden />}
+                          {!m.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-400" aria-hidden />}
                         </span>
                         <span className="mt-0.5 block text-xs text-navy-500">{m.body}</span>
                         <span className="mt-1 block text-[11px] text-navy-400">{formatRelative(m.at)}</span>

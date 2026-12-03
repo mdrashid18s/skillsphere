@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Subject;
-use App\Models\Subtopic;
 use App\Models\Topic;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -58,18 +57,11 @@ class CatalogItemRequest extends FormRequest
                 'isActive' => ['sometimes', 'boolean'],
                 'sortOrder' => ['nullable', 'integer', 'min:0', 'max:999'],
             ],
-            'subtopics' => [
-                'name' => ['required', 'string', 'max:120'],
-                'topicId' => [$creating ? 'required' : 'prohibited', 'integer', 'exists:topics,id'],
-                'description' => ['nullable', 'string', 'max:1000'],
-                'isActive' => ['sometimes', 'boolean'],
-                'sortOrder' => ['nullable', 'integer', 'min:0', 'max:999'],
-            ],
             default => ['type' => ['required']], // unknown type → validation error
         };
     }
 
-    /** Subject names are unique within their class/exam, topic names within their subject, subtopic names within their topic. */
+    /** Subject names are unique within their class/exam, topic names within their subject. */
     public function after(): array
     {
         return [function (Validator $v) {
@@ -92,13 +84,6 @@ class CatalogItemRequest extends FormRequest
                 $dup = Topic::query()->where('subject_id', $subjectId)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->when($id, fn ($q) => $q->where('id', '!=', $id))->exists();
                 if ($dup) {
                     $v->errors()->add('name', 'This subject already has a topic with that name.');
-                }
-            }
-            if ($this->route('type') === 'subtopics') {
-                $topicId = $id ? Subtopic::query()->find($id)?->topic_id : $this->integer('topicId');
-                $dup = Subtopic::query()->where('topic_id', $topicId)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->when($id, fn ($q) => $q->where('id', '!=', $id))->exists();
-                if ($dup) {
-                    $v->errors()->add('name', 'This topic already has a subtopic with that name.');
                 }
             }
         }];

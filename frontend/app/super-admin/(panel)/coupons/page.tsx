@@ -7,9 +7,9 @@ import { couponService, type AdminCoupon, type CouponInput } from "@/services/ga
 import { adminSubscriptionService, inr } from "@/services/subscription.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { DataTable } from "@/components/admin/DataTable";
+import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
-import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -127,6 +127,22 @@ export default function CouponsPage() {
   const { data, loading, error, reload, setData } = useAsync(() => couponService.list(), []);
   const plans = useAsync(() => adminSubscriptionService.plans(), []);
   const [editing, setEditing] = useState<AdminCoupon | "new" | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const toggleStatus = async (c: AdminCoupon) => {
+    if (togglingId === c.id) return;
+    const next = !c.isActive;
+    setTogglingId(c.id);
+    try {
+      const res = await couponService.setStatus(c.id, next);
+      setData((prev) => (prev ?? []).map((x) => (x.id === c.id ? { ...x, isActive: res.isActive } : x)));
+      toast.success(res.isActive ? `${c.code} marked Active` : `${c.code} marked Inactive`);
+    } catch (e) {
+      toast.error("Couldn't update status", e instanceof Error ? e.message : undefined);
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const remove = async (c: AdminCoupon) => {
     const ok = await confirm({ title: `Delete coupon ${c.code}?`, message: c.usedCount ? "It has been used, so it will be switched off instead (kept on past packages)." : "Students can no longer use it.", confirmLabel: c.usedCount ? "Switch off" : "Delete", tone: "danger" });
@@ -142,7 +158,7 @@ export default function CouponsPage() {
 
   return (
     <RequirePermission perm="subscriptions.manage">
-      <PageHeader title="Coupons" description="Discount codes for packages. Students type the code on My Plan before buying or requesting a package." action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>New coupon</Button>} />
+      <PageHeader title="Coupons" description="Discount codes students can apply to packages." action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>New coupon</Button>} />
       <Card>
         {loading ? (
           <CardSkeleton lines={5} className="border-0 shadow-none" />
@@ -161,7 +177,18 @@ export default function CouponsPage() {
               { key: "p", header: "Package", cell: (c) => c.planName ?? "Every package" },
               { key: "u", header: "Used", align: "right", cell: (c) => `${c.usedCount}${c.maxUses ? ` / ${c.maxUses}` : ""}` },
               { key: "v", header: "Valid", cell: (c) => (c.endsAt ? `until ${formatDate(c.endsAt)}` : "No end date") },
-              { key: "s", header: "Status", cell: (c) => (c.isActive ? <Badge tone="success">Active</Badge> : <Badge>Off</Badge>) },
+              {
+                key: "s",
+                header: "Status",
+                cell: (c) => (
+                  <StatusToggleButton
+                    active={c.isActive}
+                    busy={togglingId === c.id}
+                    ariaLabel={c.isActive ? `Mark ${c.code} Inactive` : `Mark ${c.code} Active`}
+                    onToggle={() => void toggleStatus(c)}
+                  />
+                ),
+              },
               {
                 key: "x",
                 header: "",

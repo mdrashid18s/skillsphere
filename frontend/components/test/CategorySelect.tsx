@@ -29,20 +29,20 @@ const CARDS = [
 function Illustration({ kind }: { kind: TestCategory }) {
   return kind === "class" ? (
     <svg viewBox="0 0 160 100" className="h-24 w-40" aria-hidden>
-      <rect x="18" y="22" width="56" height="70" rx="8" fill="#FBF7EE" stroke="#C9A24D" />
-      <rect x="86" y="10" width="56" height="82" rx="8" fill="#fff" stroke="#C9A24D" />
+      <rect x="18" y="22" width="56" height="70" rx="8" fill="#F1F5FB" stroke="#1C2541" />
+      <rect x="86" y="10" width="56" height="82" rx="8" fill="#fff" stroke="#1C2541" />
       {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x="96" y={24 + i * 14} width={i % 2 ? 26 : 36} height="6" rx="3" fill="#C9A24D" opacity={0.5 + i * 0.12} />
+        <rect key={i} x="96" y={24 + i * 14} width={i % 2 ? 26 : 36} height="6" rx="3" fill="#1C2541" opacity={0.5 + i * 0.12} />
       ))}
       <circle cx="46" cy="50" r="14" fill="#3a4458" opacity="0.2" />
       <path d="M38 50l6 6 11-12" fill="none" stroke="#18202F" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ) : (
     <svg viewBox="0 0 160 100" className="h-24 w-40" aria-hidden>
-      <path d="M80 12l10 20 22 3-16 15 4 22-20-11-20 11 4-22-16-15 22-3z" fill="#F6EEDC" stroke="#C9A24D" strokeWidth="2" strokeLinejoin="round" />
-      <rect x="20" y="70" width="28" height="22" rx="5" fill="#FBF7EE" stroke="#C9A24D" />
-      <rect x="66" y="60" width="28" height="32" rx="5" fill="#F6EEDC" stroke="#C9A24D" />
-      <rect x="112" y="48" width="28" height="44" rx="5" fill="#C9A24D" stroke="#5b6679" />
+      <path d="M80 12l10 20 22 3-16 15 4 22-20-11-20 11 4-22-16-15 22-3z" fill="#E3EBF7" stroke="#1C2541" strokeWidth="2" strokeLinejoin="round" />
+      <rect x="20" y="70" width="28" height="22" rx="5" fill="#F1F5FB" stroke="#1C2541" />
+      <rect x="66" y="60" width="28" height="32" rx="5" fill="#E3EBF7" stroke="#1C2541" />
+      <rect x="112" y="48" width="28" height="44" rx="5" fill="#1C2541" stroke="#5b6679" />
     </svg>
   );
 }

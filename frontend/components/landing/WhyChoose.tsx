@@ -1,29 +1,30 @@
-import { BookOpenCheck, CloudOff, Eye, Lock, Smartphone, Target } from "lucide-react";
+import { BookOpenCheck, FileText, Medal, Smartphone, Target, Wallet } from "lucide-react";
+import { cn } from "@/utils/cn";
 import { SectionHeading } from "./SectionHeading";
 
 const ITEMS = [
-  { icon: Target, title: "Built around subtopics", body: "Go as narrow as Projectile Motion or as broad as a full subject." },
-  { icon: BookOpenCheck, title: "Explanations for every question", body: "Review each answer with a worked explanation after you submit." },
-  { icon: CloudOff, title: "Resilient by design", body: "Answers auto-save; a refresh or dropped connection won’t cost you progress." },
-  { icon: Lock, title: "Fair and secure", body: "Server-side timing and answer keys that never reach the browser during a test." },
-  { icon: Eye, title: "Distraction-free exam mode", body: "A calm, focused interface modelled on real computer-based tests." },
-  { icon: Smartphone, title: "Works on any screen", body: "Desktop, tablet or phone — the layout adapts to you." },
+  { icon: BookOpenCheck, tone: "tone-success", title: "Solution for every question", body: "See the right answer with a step-by-step explanation after you submit." },
+  { icon: Target, tone: "tone-info", title: "Practise one chapter or all", body: "Go as small as one topic, like Projectile Motion, or take a full-subject test." },
+  { icon: Medal, tone: "tone-violet", title: "Know your rank", body: "See how you did against other students who took the same test." },
+  { icon: FileText, tone: "tone-warning", title: "Notes for quick revision", body: "Short chapter-wise notes to revise before a test or an exam." },
+  { icon: Wallet, tone: "tone-orange", title: "Pay only for what you need", body: "Buy a package for just your class or exam. No monthly bills." },
+  { icon: Smartphone, tone: "tone-slate", title: "Works on phone and laptop", body: "Take tests on a phone, tablet or computer, wherever you study." },
 ];
 
 export function WhyChoose() {
   return (
-    <section id="about" className="scroll-mt-20 py-20 sm:py-24">
+    <section id="about" className="scroll-mt-20 bg-white py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Why SkillSphere" title="Designed for real progress, not just practice" description="SkillSphere helps school students and exam aspirants practise with purpose — every test tells you something useful." />
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <SectionHeading eyebrow="Why SkillSphere" title="Everything you need to prepare well" description="Made for school students and exam aspirants, so every test teaches you something." />
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ITEMS.map((it) => (
-            <div key={it.title} data-card className="flex gap-4 rounded-2xl border border-navy-100/70 bg-white p-5">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl icon-chip">
+            <div key={it.title} data-card className={cn("tint flex gap-4 rounded-2xl border bg-white p-5 shadow-card", it.tone)}>
+              <span className="icon-chip grid h-11 w-11 shrink-0 place-items-center rounded-xl">
                 <it.icon className="h-5 w-5" />
               </span>
               <div>
                 <h3 className="font-semibold text-navy-900">{it.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-navy-500">{it.body}</p>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-navy-500">{it.body}</p>
               </div>
             </div>
           ))}

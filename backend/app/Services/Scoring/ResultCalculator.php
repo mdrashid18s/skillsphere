@@ -13,7 +13,7 @@ class ResultCalculator
 
     public function grade(TestAttempt $attempt): TestResult
     {
-        $attempt->loadMissing(['test', 'user', 'answers.question.options', 'answers.question.subtopic']);
+        $attempt->loadMissing(['test', 'user', 'answers.question.options', 'answers.question.topic']);
         $test = $attempt->test;
         $answers = $attempt->answers;
 
@@ -27,8 +27,9 @@ class ResultCalculator
             $isCorrect = $a->selected_label === null ? null : $a->selected_label === $q->correctLabel();
             $a->forceFill(['is_correct' => $isCorrect])->save();
 
-            $name = $q->subtopic->name;
-            $topics[$name] ??= ['topic' => $name, 'subtopic' => $name, 'correct' => 0, 'incorrect' => 0, 'unattempted' => 0, 'accuracy' => 0];
+            // Results are broken down by topic (subtopics are not shown anywhere).
+            $name = $q->topic->name;
+            $topics[$name] ??= ['topic' => $name, 'correct' => 0, 'incorrect' => 0, 'unattempted' => 0, 'accuracy' => 0];
             $diffs[$q->difficulty]['total']++;
 
             if ($isCorrect === null) {

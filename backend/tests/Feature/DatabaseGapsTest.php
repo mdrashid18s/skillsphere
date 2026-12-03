@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
 use App\Models\Coupon;
 use App\Models\Plan;
 use App\Models\SchoolClass;
@@ -35,23 +34,14 @@ class DatabaseGapsTest extends TestCase
         $this->plan->update(['price' => 1000]);
     }
 
-    public function test_admin_changes_are_audited_without_secrets(): void
+    public function test_the_audit_log_is_no_longer_offered(): void
     {
         $this->actingAs($this->admin)->putJson("/api/v1/admin/plans/{$this->plan->id}", [
             'category' => 'class', 'classId' => (string) $this->plan->class_id, 'name' => 'Class 12 Pro', 'price' => 1200,
-            'testCount' => 100, 'features' => [], 'durationDays' => null, 'isActive' => true, 'password' => 'should-not-be-stored',
+            'testCount' => 100, 'features' => [], 'durationDays' => null, 'isActive' => true,
         ])->assertOk();
-        $this->getJson('/api/v1/admin/plans')->assertOk(); // reads are not audited
 
-        $log = AuditLog::query()->sole();
-        $this->assertSame('plans.update', $log->action);
-        $this->assertSame((string) $this->plan->id, $log->entity_id);
-        $this->assertSame($this->admin->id, $log->user_id);
-        $this->assertSame(1200, $log->changes['price']);
-        $this->assertArrayNotHasKey('password', $log->changes);
-
-        $this->getJson('/api/v1/admin/audit-logs?entityType=plans')->assertOk()->assertJsonPath('data.0.action', 'plans.update');
-        $this->actingAs($this->student)->getJson('/api/v1/admin/audit-logs')->assertForbidden();
+        $this->getJson('/api/v1/admin/audit-logs')->assertNotFound();
     }
 
     public function test_coupon_lowers_the_price_once_per_student(): void

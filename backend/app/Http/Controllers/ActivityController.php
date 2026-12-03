@@ -167,10 +167,34 @@ class ActivityController extends Controller
 
         $views = $base()->where('event_category', 'page')->where('event_action', 'view');
 
+        $activeUsers = $userId ? [] : (function () use ($views) {
+            $rows = (clone $views)->whereNotNull('user_id')
+                ->selectRaw('user_id, COUNT(*) AS page_views, MAX(created_at) AS last_seen')
+                ->groupBy('user_id')
+                ->orderByDesc('last_seen')
+                ->limit(200)
+                ->get();
+            $users = User::query()->whereIn('id', $rows->pluck('user_id'))->get(['id', 'name', 'email', 'mobile'])->keyBy('id');
+
+            return $rows->map(function ($r) use ($users) {
+                $u = $users->get($r->user_id);
+
+                return [
+                    'id' => (string) $r->user_id,
+                    'name' => $u?->name ?? 'Deleted student',
+                    'email' => $u?->email ?? '',
+                    'mobile' => $u?->mobile,
+                    'events' => (int) $r->page_views,
+                    'lastSeen' => $r->last_seen ? Carbon::parse($r->last_seen)->toIso8601String() : null,
+                ];
+            })->values()->all();
+        })();
+
         return $this->ok([
             'days' => $days,
             'sessions' => (clone $views)->distinct()->count('session_id'),
             'students' => (clone $views)->whereNotNull('user_id')->distinct()->count('user_id'),
+            'activeUsers' => $activeUsers,
             'pageViews' => (clone $views)->count(),
             'errors' => $base()->where('status', 'error')->count(),
             'topPages' => (clone $views)->select('page_url', DB::raw('COUNT(*) AS views'), DB::raw('COUNT(DISTINCT session_id) AS visitors'))

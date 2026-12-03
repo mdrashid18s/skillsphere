@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/dashboard/StudentShell";
 import { ButtonLink } from "@/components/common/Button";
 import { Badge } from "@/components/common/Badge";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
-import { QuestionImage, RichText } from "@/components/common/RichText";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
+import { OptionImage, QuestionImage, RichText } from "@/components/common/RichText";
 import { BookmarkButton } from "@/components/test/BookmarkButton";
 import { QuestionLangToggle, useQuestionLang } from "@/components/test/QuestionLang";
 import type { OptionKey } from "@/types/test";
@@ -56,7 +57,10 @@ function SavedCard({ b, index }: { b: BookmarkItem; index: number }) {
               )}
             >
               <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-bold", isCorrect ? "bg-success-600 text-white" : isWrongPick ? "bg-danger-600 text-white" : "bg-navy-50 text-navy-700")}>{o.key}</span>
-              <RichText text={lang.pick(o.text, o.textHi)} className="pt-0.5" />
+              <span className="min-w-0 flex-1 pt-0.5">
+                <RichText text={lang.pick(o.text, o.textHi)} />
+                <OptionImage src={o.imageUrl} label={o.key} />
+              </span>
             </button>
           );
         })}
@@ -75,7 +79,7 @@ function SavedCard({ b, index }: { b: BookmarkItem; index: number }) {
           {b.selected && <p className="mt-1 text-xs text-navy-500">In the test you chose {b.selected}.</p>}
           {b.explanation && (
             <div className="mt-3 flex gap-2 text-navy-700">
-              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-royal-600" />
               <RichText as="div" text={lang.pick(b.explanation, b.explanationHi)} />
             </div>
           )}
@@ -95,13 +99,13 @@ export default function BookmarksPage() {
   const { data, loading, error, reload } = useAsync(() => bookmarkService.list(subjectId), [subjectId]);
   const total = data?.subjects.reduce((s, x) => s + x.total, 0) ?? 0;
   const items = data?.items ?? [];
+  const pager = usePagination(items, 10);
 
   return (
     <>
       <PageHeader
-        eyebrow="Practice"
         title="Saved questions"
-        description="Questions you marked “Review later” in a test, or saved in the detailed analysis. Practise them again before your exam."
+        description="Questions you marked for review or saved, to practise again before your exam."
         action={<QuestionLangToggle available={items.some((b) => !!b.textHi)} />}
       />
 
@@ -136,9 +140,20 @@ export default function BookmarksPage() {
               </button>
             ))}
           </div>
-          {items.map((b, i) => (
-            <SavedCard key={b.questionId} b={b} index={i} />
+          {pager.items.map((b, i) => (
+            <SavedCard key={b.questionId} b={b} index={(pager.page - 1) * pager.pageSize + i} />
           ))}
+          <div className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
+            <PaginationBar
+              page={pager.page}
+              pageSize={pager.pageSize}
+              total={pager.total}
+              onPageChange={pager.setPage}
+              onPageSizeChange={pager.setPageSize}
+              pageSizeOptions={[10, 20, 50]}
+              className="border-t-0"
+            />
+          </div>
         </div>
       )}
     </>

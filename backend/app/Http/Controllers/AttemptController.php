@@ -9,11 +9,15 @@ use App\Http\Resources\AttemptResource;
 use App\Http\Resources\ResultResource;
 use App\Models\Subject;
 use App\Models\TestAttempt;
+use App\Models\TestAttemptEvent;
+use App\Services\Scoring\ProgressService;
 use App\Services\Testing\AttemptService;
 use App\Services\Testing\TestGenerationService;
+use App\Services\Testing\TestLogService;
 use App\Services\Testing\TestRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AttemptController extends Controller
 {
@@ -25,7 +29,7 @@ class AttemptController extends Controller
         return $this->ok($rules->toApi($request->integer('class_id') ?: null, $request->integer('exam_id') ?: null));
     }
 
-    /** GET /tests/modes?subject_id= — what the full mock test, exam-pattern paper and practice papers of a subject look like. */
+    /** GET /tests/modes?subject_id= — the topic test and practice test of a subject (their length, set by the super admin). */
     public function modes(Request $request, TestGenerationService $generator): JsonResponse
     {
         $subject = Subject::query()->where('is_active', true)->findOrFail($request->integer('subject_id'));
@@ -33,10 +37,12 @@ class AttemptController extends Controller
         return $this->ok($generator->modesFor($subject));
     }
 
-    /** GET /attempts */
-    public function index(Request $request): JsonResponse
+    /** GET /attempts — the student's tests in the course chosen in My Profile only (that class, or that exam). */
+    public function index(Request $request, ProgressService $progress): JsonResponse
     {
-        return $this->ok($this->attempts->history($request->user()));
+        $user = $request->user();
+
+        return $this->ok($this->attempts->history($user, course: $progress->courseFor($user)));
     }
 
     /** GET /attempts/active */
@@ -106,6 +112,26 @@ class AttemptController extends Controller
         $this->authorizeOwner($request, $attempt);
 
         return $this->ok(['focusLosses' => $this->attempts->recordFocusLoss($attempt)]);
+    }
+
+    /**
+     * POST /attempts/{attempt}/events { events: [{ type, q?, data?, durationMs?, at? }] } — what the student
+     * did in the test (clicks, question moves, tab switches, full screen …), for the admin's test log.
+     */
+    public function events(Request $request, TestAttempt $attempt, TestLogService $log): JsonResponse
+    {
+        $this->authorizeOwner($request, $attempt);
+        $v = $request->validate([
+            'events' => ['required', 'array', 'min:1', 'max:50'],
+            'events.*.type' => ['required', 'string', Rule::in(TestAttemptEvent::CLIENT_TYPES)],
+            'events.*.q' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'events.*.data' => ['nullable', 'array'],
+            'events.*.durationMs' => ['nullable', 'integer', 'min:0', 'max:86400000'],
+            'events.*.at' => ['nullable', 'date'],
+        ]);
+        $log->storeClientEvents($attempt, $v['events'], $request);
+
+        return response()->json(null, 204);
     }
 
     private function authorizeOwner(Request $request, TestAttempt $attempt): void

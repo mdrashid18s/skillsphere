@@ -33,6 +33,15 @@ class CouponController extends Controller
         return $this->ok($coupon->load('plan')->toApi());
     }
 
+    /** PUT /admin/coupons/{coupon}/status { isActive: bool } */
+    public function updateStatus(Request $request, Coupon $coupon): JsonResponse
+    {
+        $isActive = $request->validate(['isActive' => ['required', 'boolean']])['isActive'];
+        $coupon->forceFill(['is_active' => $isActive])->save();
+
+        return $this->ok(['id' => (string) $coupon->id, 'isActive' => (bool) $coupon->is_active]);
+    }
+
     /** DELETE /admin/coupons/{coupon} — used coupons are switched off instead (kept on past packages). */
     public function destroy(Coupon $coupon): JsonResponse
     {

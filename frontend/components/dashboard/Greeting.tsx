@@ -2,9 +2,10 @@
 
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { CloudSun, Moon, Sun, Sunset } from "lucide-react";
+import { CloudSun, GraduationCap, Moon, Sun, Sunset } from "lucide-react";
 import { greetingName } from "@/utils/format";
 import { usePrefs } from "@/contexts/PreferencesContext";
+import { cn } from "@/utils/cn";
 
 /** Morning 5–12, afternoon 12–17, evening 17–21, night 21–5. */
 export function timeOfDay(d = new Date()) {
@@ -17,108 +18,112 @@ export function timeOfDay(d = new Date()) {
 
 interface Props {
   name: string;
-  /** Small line above the name, e.g. "Welcome back". */
+  courseName?: string | null;
+  /** Overrides the heading's lead-in ("Welcome back"). */
   welcome?: string;
   subtitle?: ReactNode;
-  /** Action button (e.g. "Start a new test"). */
+  /** Buttons under the text (e.g. "Start a new test"). */
   action?: ReactNode;
-  /** Chips shown under the subtitle (use GreetingChip). */
+  /** Small figures under the subtitle (use GreetingStat). */
   chips?: ReactNode;
-  /** Panel on the right of the greeting (e.g. the skill score), below it on small screens. */
+  /** Panel on the right of the greeting (e.g. the overall percentage gauge), below it on small screens. */
   aside?: ReactNode;
 }
 
-/** Dashboard welcome banner: compact, light card with a warm gold accent. */
-export function Greeting({ name, welcome, subtitle, action, chips, aside }: Props) {
-  const { t: tr, locale } = usePrefs();
+const rise = (delay: number) => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.4, ease: [0.22, 1, 0.36, 1] as const } });
+
+/**
+ * Dashboard hero: a calm white panel. Time of day and date, the student's name, a short line,
+ * key figures and the main actions on the left; the overall percentage gauge on the right, set apart by a hairline.
+ * One faint indigo wash in the corner is the only decoration.
+ */
+export function Greeting({ name, courseName, welcome, subtitle, action, chips, aside }: Props) {
+  const { t: tr } = usePrefs();
   const t = timeOfDay();
   const first = greetingName(name) || "there";
-  const today = new Date().toLocaleDateString(locale === "hi" ? "hi-IN" : "en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
 
   return (
-    // Light banner: white to warm cream, a soft gold glow and a faint dot grid on the right.
-    <section className="relative overflow-hidden rounded-3xl border border-accent-200/70 bg-gradient-to-br from-white via-white to-accent-50 p-5 text-navy-900 shadow-card no-hover sm:p-6">
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_70%_at_100%_0%,rgba(201,162,77,0.16),transparent),radial-gradient(40%_60%_at_0%_100%,rgba(24,32,47,0.04),transparent)]"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(rgba(24,32,47,0.07)_1px,transparent_1px)] bg-[size:20px_20px] [mask-image:linear-gradient(to_left,black,transparent)]"
-        aria-hidden
-      />
+    <section className="no-hover relative overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_90%_at_100%_0%,rgba(62,85,200,0.07),transparent_70%)]" aria-hidden />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-royal-300/50 to-transparent" aria-hidden />
 
-      {/* Top row: Time pill + Action button */}
-      <div className="relative flex flex-wrap items-center justify-between gap-3">
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 rounded-full border border-navy-100 bg-white/80 py-1 pl-1 pr-3 shadow-sm"
-        >
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-accent-400 text-navy-900 shadow-sm">
-            <t.icon className="h-3.5 w-3.5" aria-hidden />
-          </span>
-          <span className="text-xs font-semibold text-navy-900">{tr(t.key)}</span>
-          <span className="h-1 w-1 rounded-full bg-navy-200" aria-hidden />
-          <span className="text-xs text-navy-500">{today}</span>
-        </motion.div>
+      {/* Compact: greeting + one-line message on top, figures and actions in one row below; the gauge on the right. */}
+      <div className={cn("relative grid gap-5 px-5 py-4 sm:px-6 sm:py-5", aside && "lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center")}>
+        <div className="min-w-0">
+          {/* Time of day + Active course badge */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <motion.p {...rise(0)} className="flex items-center gap-2 text-[12.5px] font-medium text-navy-700">
+              <t.icon className="h-3.5 w-3.5 text-royal-600" aria-hidden />
+              {tr(t.key)}
+            </motion.p>
+            {courseName && (
+              <motion.span
+                {...rise(0.02)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-royal-200 bg-royal-50/90 px-2.5 py-0.5 text-[12px] font-bold text-royal-800 shadow-sm"
+              >
+                <GraduationCap className="h-3.5 w-3.5 text-royal-600" />
+                {courseName}
+              </motion.span>
+            )}
+          </div>
 
-        {action && (
-          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="shrink-0">
-            {action}
+          <motion.h1 {...rise(0.05)} className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[22px] font-bold leading-tight tracking-[-0.025em] text-navy-900 sm:text-[26px]">
+            <span>
+              {welcome ?? tr("greet.welcomeBack")}, <span className="text-accent-400">{first}</span>
+            </span>
+            <motion.span
+              aria-hidden
+              initial={{ opacity: 0, scale: 0.4 }}
+              animate={{ opacity: 1, scale: 1, rotate: [0, 18, -10, 18, -4, 0] }}
+              transition={{ delay: 0.25, duration: 1.4 }}
+              className="inline-block origin-[70%_80%] text-[0.85em]"
+            >
+              👋
+            </motion.span>
+          </motion.h1>
+
+          {subtitle && (
+            <motion.p {...rise(0.1)} className="mt-1 text-[14px] text-navy-600 sm:truncate">
+              {subtitle}
+            </motion.p>
+          )}
+
+          {(chips || action) && (
+            <motion.div {...rise(0.15)} className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              {chips && <div className="flex flex-wrap items-center gap-x-5 gap-y-3">{chips}</div>}
+              {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
+            </motion.div>
+          )}
+        </div>
+
+        {aside && (
+          <motion.div {...rise(0.15)} className="flex justify-center border-t border-navy-100 pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            {aside}
           </motion.div>
         )}
       </div>
-
-      <div className="relative mt-3.5 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-      {/* Greeting info */}
-      <div className="min-w-0">
-        <motion.p
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-accent-600"
-        >
-          <span className="h-px w-6 bg-accent-400" aria-hidden />
-          {welcome ?? tr("greet.welcomeBack")}
-        </motion.p>
-
-        <h1 className="mt-1 flex flex-wrap items-center gap-x-2.5 text-2xl font-extrabold leading-tight tracking-tight text-navy-900 sm:text-3xl">
-          <span className="sr-only">{`${tr("greet.hello")} ${first}`}</span>
-          <span aria-hidden>{tr("greet.hello")}</span>
-          <motion.span
-            aria-hidden
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1, type: "spring", stiffness: 240, damping: 20 }}
-            className="bg-gradient-to-br from-accent-500 to-accent-700 bg-clip-text text-transparent"
-          >
-            {first}
-          </motion.span>
-          <motion.span
-            aria-hidden
-            initial={{ opacity: 0, scale: 0.4 }}
-            animate={{ opacity: 1, scale: 1, rotate: [0, 18, -10, 18, -4, 0] }}
-            transition={{ delay: 0.25, duration: 1.4 }}
-            className="inline-block origin-[70%_80%] text-[0.8em]"
-          >
-            👋
-          </motion.span>
-        </h1>
-
-        {subtitle && <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-navy-500 sm:text-sm">{subtitle}</p>}
-        {chips && <div className="mt-3 flex flex-wrap gap-2">{chips}</div>}
-      </div>
-      {aside && (
-        <motion.div initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }} className="shrink-0">
-          {aside}
-        </motion.div>
-      )}
-      </div>
     </section>
+  );
+}
+
+const TONES = {
+  royal: "bg-royal-50 text-royal-700 ring-royal-100",
+  warning: "bg-warning-50 text-warning-700 ring-warning-500/20",
+  orange: "bg-orange-50 text-orange-600 ring-orange-200/70",
+  gold: "bg-gold-50 text-gold-600 ring-gold-200/70",
+  success: "bg-success-50 text-success-600 ring-success-200/70",
+} as const;
+
+/** A key figure in the hero: tinted icon, value and a short label. Figures are separated by hairlines. */
+export function GreetingStat({ icon, value, label, tone = "royal" }: { icon: ReactNode; value: ReactNode; label: string; tone?: keyof typeof TONES }) {
+  return (
+    <div className="flex items-center gap-2.5 sm:[&:not(:first-child)]:border-l sm:[&:not(:first-child)]:border-navy-100 sm:[&:not(:first-child)]:pl-5">
+      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset [&_svg]:h-4 [&_svg]:w-4", TONES[tone])}>{icon}</span>
+      <span className="leading-tight">
+        <span className="block font-display text-[17px] font-bold tracking-[-0.02em] text-navy-900 tabular-nums">{value}</span>
+        <span className="block text-[12px] text-navy-500">{label}</span>
+      </span>
+    </div>
   );
 }
 

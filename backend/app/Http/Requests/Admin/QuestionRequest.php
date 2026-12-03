@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Models\Subtopic;
+use App\Models\Topic;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /** Accepts the AdminQuestionInput shape from frontend/types/admin.ts (ids instead of names). */
@@ -22,11 +23,12 @@ class QuestionRequest extends FormRequest
             'examId' => ['required_if:category,entrance', 'nullable', 'integer', 'exists:entrance_exams,id'],
             'subjectId' => ['required', 'integer', 'exists:subjects,id'],
             'topicId' => ['required', 'integer', 'exists:topics,id'],
-            'subtopicId' => ['required', 'integer', 'exists:subtopics,id'],
             'difficulty' => ['required', 'in:easy,medium,hard'],
             'text' => ['required', 'string', 'min:10', 'max:5000'],
             'options' => ['required', 'array:A,B,C,D', 'size:4'],
-            'options.*' => ['required', 'string', 'max:1000', 'distinct:ignore_case'],
+            // Options with images: their text is optional (the image is uploaded right after saving).
+            'optionImages' => ['sometimes', 'boolean'],
+            'options.*' => [Rule::requiredIf(! $this->boolean('optionImages')), 'nullable', 'string', 'max:1000'],
             'correctOption' => ['required', 'in:A,B,C,D'],
             'explanation' => ['required', 'string', 'max:5000'],
             'marks' => ['required', 'integer', 'between:1,20'],
@@ -46,9 +48,13 @@ class QuestionRequest extends FormRequest
             if ($v->errors()->isNotEmpty()) {
                 return;
             }
-            $sub = Subtopic::query()->with('topic')->find($this->integer('subtopicId'));
-            if ($sub?->topic_id !== $this->integer('topicId') || $sub?->topic->subject_id !== $this->integer('subjectId')) {
-                $v->errors()->add('subtopicId', 'Subtopic, topic and subject do not match.');
+            if (Topic::query()->whereKey($this->integer('topicId'))->value('subject_id') !== $this->integer('subjectId')) {
+                $v->errors()->add('topicId', 'This topic does not belong to the selected subject.');
+            }
+            // Written options must all be different (empty ones are image-only options).
+            $texts = collect((array) $this->input('options'))->map(fn ($t) => mb_strtolower(trim((string) $t)))->filter(fn ($t) => $t !== '');
+            if ($texts->count() !== $texts->unique()->count()) {
+                $v->errors()->add('options', 'The options must all be different.');
             }
         }];
     }

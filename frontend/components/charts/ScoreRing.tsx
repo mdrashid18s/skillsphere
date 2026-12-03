@@ -21,10 +21,12 @@ interface Props {
   onDark?: boolean;
   /** Colour ring and number by the value: red (low) → green (high). On by default for every ring; pass false for a fixed colour. */
   scoreColored?: boolean;
+  /** Colour of the number in the centre (e.g. the same band colour as the ring). */
+  textColor?: string;
 }
 
 /** Circular progress indicator with a counting number in the centre (animated by default). */
-export function ScoreRing({ value, max = 100, size = 160, stroke = 12, color = "#252e40", track = "#E8ECF3", label, sublabel, format = (v) => String(Math.round(v)), gradient, animated = true, onDark = false, scoreColored = true }: Props) {
+export function ScoreRing({ value, max = 100, size = 160, stroke = 12, color = "#252e40", track = "#E8ECF3", label, sublabel, format = (v) => String(Math.round(v)), gradient, animated = true, onDark = false, scoreColored = true, textColor }: Props) {
   if (scoreColored) {
     color = scoreColor(value, max);
     gradient = false;
@@ -52,7 +54,7 @@ export function ScoreRing({ value, max = 100, size = 160, stroke = 12, color = "
             <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#18202F" />
               <stop offset="0.6" stopColor="#18202F" />
-              <stop offset="1" stopColor="#C9A24D" />
+              <stop offset="1" stopColor="#1C2541" />
             </linearGradient>
           </defs>
         )}
@@ -72,7 +74,7 @@ export function ScoreRing({ value, max = 100, size = 160, stroke = 12, color = "
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className={`font-display font-bold tabular-nums ${onDark ? "text-white" : "text-navy-900"}`} style={{ fontSize: size * 0.22, ...(scoreColored && !onDark ? { color: scoreColor(display, max) } : {}) }}>
+        <span className={`font-display font-bold tabular-nums ${onDark ? "text-white" : "text-navy-900"}`} style={{ fontSize: size * 0.22, ...(textColor && !onDark ? { color: textColor } : scoreColored && !onDark ? { color: scoreColor(display, max) } : {}) }}>
           {format(display)}
         </span>
         {label && <span className={`mt-0.5 text-xs font-medium ${onDark ? "text-white/60" : "text-navy-500"}`}>{label}</span>}

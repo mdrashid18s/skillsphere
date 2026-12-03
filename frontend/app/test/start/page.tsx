@@ -1,114 +1,134 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import { Crown, GraduationCap, Trophy } from "lucide-react";
-import type { TestCategory, TestSelection } from "@/types/catalog";
+import { motion } from "framer-motion";
+import { Crown, GraduationCap, Info } from "lucide-react";
+import type { TestSelection } from "@/types/catalog";
 import { catalogService } from "@/services/catalog.service";
+import { courseService } from "@/services/features.service";
 import type { AccessSummary } from "@/types/subscription";
 import { PageHeader } from "@/components/dashboard/StudentShell";
-import { CategorySelect } from "@/components/test/CategorySelect";
-import { ConfigWizard } from "@/components/test/ConfigWizard";
+import { ConfigWizard, type WizardCourse } from "@/components/test/ConfigWizard";
+import { ButtonLink } from "@/components/common/Button";
 import { FullPageLoader } from "@/components/common/Feedback";
 import { queryToSelection } from "@/utils/selection";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
 import { useAuth } from "@/contexts/AuthContext";
-import { cn } from "@/utils/cn";
 import { SubscribeBanner } from "@/components/subscription/SubscribeBanner";
 import { freeTestsNote } from "@/components/subscription/AccessStatus";
 
-/** Compact strip: free class / entrance tests left and active plans. */
+/** Compact strip: free tests message (with tooltip icon) and active packages. */
 function FreeTestsStrip({ s }: { s: AccessSummary }) {
-  const noFree = s.freeRemaining === 0;
+  const noFree = s.freeRemaining <= 0;
+  const hasPackages = s.active.length > 0;
   // Free tests over and no package with tests left: ask to subscribe.
-  if (noFree && !s.active.length) return <SubscribeBanner pending={s.pending.length > 0} />;
+  if (noFree && !hasPackages) return <SubscribeBanner pending={s.pending.length > 0} />;
+
+  const freeWord = s.freeRemaining === 1 ? "test" : "tests";
+  const tip = freeTestsNote(s);
+
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-navy-100 bg-white p-3 shadow-card no-hover">
-      <span className={cn("flex items-center gap-2 rounded-xl px-3 py-2 text-sm", noFree ? "bg-danger-50 text-danger-700" : "bg-surface text-navy-700")}>
-        {s.freeTrack === "entrance" ? <Trophy className="h-4 w-4 text-accent-600" /> : <GraduationCap className="h-4 w-4 text-accent-600" />}
-        <b className={noFree ? "" : "text-navy-900"}>{s.freeRemaining}</b> of {s.freeTestLimit} free {s.freeTrack ? `${s.freeTrack} ` : ""}tests left
-      </span>
-      <span className="px-1 text-xs text-navy-500">{noFree ? "Free tests are over. Your package tests are used now." : freeTestsNote(s)}</span>
-      {s.active.map((a) => (
-        <span key={a.id} className="flex items-center gap-1.5 rounded-xl bg-accent-50 px-3 py-2 text-sm font-semibold text-accent-700">
-          <Crown className="h-4 w-4" /> {a.planName} · {a.testsLeft === null ? "unlimited" : `${a.testsLeft} tests left`}
-        </span>
-      ))}
-      <Link href="/subscription" className="ml-auto px-2 text-sm font-semibold text-navy-700 hover:text-navy-900 hover:underline">
-        Exam plans →
-      </Link>
+    <div className="mb-6 flex flex-col gap-2 rounded-2xl border border-navy-100 bg-white p-3 shadow-card no-hover">
+      <div className="flex flex-wrap items-center gap-2">
+        {!noFree && (
+          <span className="inline-flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm text-navy-700">
+            <GraduationCap className="h-4 w-4 shrink-0 text-royal-600" />
+            <span>
+              {hasPackages ? (
+                <>
+                  Your <b className="text-navy-900">{s.freeRemaining}</b> free {freeWord} added to your package
+                </>
+              ) : (
+                <>
+                  You have <b className="text-navy-900">{s.freeRemaining}</b> free {freeWord} out of{" "}
+                  <b className="text-navy-900">{s.freeTestLimit}</b>
+                </>
+              )}
+            </span>
+            <span
+              className="group/tip relative inline-flex shrink-0 cursor-help items-center text-navy-400 transition-colors hover:text-navy-700 focus:text-navy-700 focus:outline-none"
+              tabIndex={0}
+              title={tip}
+              aria-label={tip}
+            >
+              <Info className="h-3.5 w-3.5" />
+              <span className="pointer-events-none invisible absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 rounded-xl border border-navy-100 bg-white px-3 py-2 text-xs font-normal leading-relaxed text-navy-600 opacity-0 shadow-soft transition group-hover/tip:visible group-hover/tip:opacity-100 group-focus/tip:visible group-focus/tip:opacity-100">
+                {tip}
+              </span>
+            </span>
+          </span>
+        )}
+        {s.active.map((a) => (
+          <span key={a.id} className="flex items-center gap-1.5 rounded-xl bg-accent-50 px-3 py-2 text-sm font-semibold text-royal-700">
+            <Crown className="h-4 w-4" /> {a.planName} · {a.testsLeft === null ? "unlimited" : `${a.testsLeft} tests left`}
+          </span>
+        ))}
+        <Link href="/subscription" className="ml-auto px-2 text-sm font-semibold text-navy-700 hover:text-navy-900 hover:underline">
+          Exam plans →
+        </Link>
+      </div>
+      {noFree && <p className="px-1 text-xs text-navy-500">Free tests are over. Your package tests are used now.</p>}
     </div>
   );
 }
+/**
+ * Start a test. The course is never chosen here: it is the one set in My Profile (class and board,
+ * or entrance exam). A student with more than one course (e.g. a class and an exam) switches between
+ * them with the small pills; only their own courses are offered.
+ */
 function StartTest() {
   const { profile } = useAuth();
   const params = useSearchParams();
-  const queryPreset = queryToSelection(params);
-  const mode = params.get("mode");
+  const preset = queryToSelection(params);
+  const presetMode = preset?.mode ?? (params.get("mode") === "practice" || params.get("mode") === "topic" ? (params.get("mode") as TestSelection["mode"]) : undefined);
 
-  // The profile keeps the class level and the exam name: resolve them to catalog ids.
-  const course = useAsync(async () => {
-    if (profile?.currentClass) {
-      const c = (await catalogService.classes()).find((x) => x.level === profile.currentClass);
-      return c ? { category: "class" as const, id: c.id, name: c.name } : null;
-    }
-    if (profile?.targetExam) {
-      const e = (await catalogService.exams()).find((x) => x.shortName === profile.targetExam || x.name === profile.targetExam);
-      return e ? { category: "entrance" as const, id: e.id, name: e.shortName } : null;
-    }
-    return null;
-  }, [profile?.currentClass, profile?.targetExam]);
-
-  // If the URL has a preset, use it. Otherwise preset the student's enrolled course.
-  const effectivePreset = useMemo((): TestSelection | null => {
-    if (queryPreset) return queryPreset;
-    const c = course.data;
-    if (!c) return null;
-    const m = mode === "mock" || mode === "pattern" || mode === "paper" ? mode : undefined;
-    return c.category === "class" ? { category: "class", classId: c.id, mode: m } : { category: "entrance", examId: c.id, mode: m };
-  }, [queryPreset, course.data, mode]);
-
-  const [category, setCategory] = useState<TestCategory | null>(effectivePreset?.category ?? null);
-  const [usePreset, setUsePreset] = useState(!!effectivePreset);
+  const courses = useAsync(() => courseService.mine(), []);
+  const boards = useAsync(() => catalogService.boards(), []);
   const access = useAsync(() => subscriptionService.summary(), []);
 
-  useEffect(() => {
-    if (!category && effectivePreset?.category) {
-      setCategory(effectivePreset.category);
-      setUsePreset(true);
-    }
-  }, [category, effectivePreset]);
+  // Always the course chosen in My Profile (switched there, never here).
+  const mine = courses.data ?? [];
+  const current = mine.find((c) => c.active) ?? mine[0];
+  const linked = preset && current && preset.category === current.category && (preset.category === "class" ? preset.classId : preset.examId) === current.id ? current : undefined;
 
-  if (!queryPreset && (course.loading || access.loading)) return <FullPageLoader />;
+  // Class tests follow the board from the profile (first board if none is set).
+  const boardId = useMemo(() => {
+    const list = boards.data ?? [];
+    const want = (profile?.board ?? "").toLowerCase().trim();
+    return (list.find((b) => want && (b.name.toLowerCase() === want || b.name.toLowerCase().startsWith(want) || want.startsWith(b.name.toLowerCase()))) ?? list[0])?.id;
+  }, [boards.data, profile?.board]);
+
+  if (courses.loading || boards.loading || access.loading) return <FullPageLoader />;
+
+  const course: WizardCourse | null = current ? { category: current.category, id: current.id, name: current.name, boardId: current.category === "class" ? boardId : undefined } : null;
+  // The link's subject / topic only apply to its own course.
+  const initial = preset && current === linked ? { mode: presetMode, subjectId: preset.subjectId, topicId: preset.topicId } : { mode: presetMode };
 
   return (
     <>
-      <PageHeader
-        title={category ? "Configure your test" : "Start a test"}
-        description={category ? "Narrow it down step by step. You can change any choice from the breadcrumb." : "Choose how you’d like to practise today."}
-      />
+      <PageHeader title="Start a test" description="Pick a test type and subject. Your course comes from your profile." />
       {access.data && <FreeTestsStrip s={access.data} />}
-      <AnimatePresence mode="wait">
-        {!category ? (
-          <motion.div key="cat" exit={{ opacity: 0, y: -8 }}>
-            <CategorySelect onSelect={setCategory} />
+      {!course ? (
+        <div className="rounded-2xl border border-dashed border-navy-200 bg-white p-8 text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-royal-50 text-royal-700">
+            <GraduationCap className="h-6 w-6" />
+          </span>
+          <h2 className="mt-4 font-display text-[17px] font-semibold text-navy-900">Choose your class or entrance exam first</h2>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-navy-500">Set your course in My Profile; your tests follow it.</p>
+          <ButtonLink href="/profile#courses" className="mt-5">
+            Go to My Profile
+          </ButtonLink>
+        </div>
+      ) : (
+        <>
+          <motion.div key={`${course.category}:${course.id}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <ConfigWizard course={course} initial={initial} />
           </motion.div>
-        ) : (
-          <motion.div key={`wiz-${category}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-            <ConfigWizard
-              category={category}
-              initial={usePreset ? effectivePreset : null}
-              onChangeCategory={() => {
-                setUsePreset(false);
-                setCategory(null);
-              }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </>
+      )}
     </>
   );
 }

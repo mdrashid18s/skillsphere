@@ -1,64 +1,74 @@
 import Link from "next/link";
-import { Check, Crown, GraduationCap, Sparkles, Trophy } from "lucide-react";
+import { ArrowRight, Crown, Sparkles } from "lucide-react";
 import type { AccessSummary } from "@/types/subscription";
 import { cn } from "@/utils/cn";
 
 /**
- * The free-test allowance at a glance: one ticket per free test (used ones ticked), the number left
- * in large type, which track they belong to, and the next step when they are used up.
+ * The free-test allowance at a glance, kept compact: a small ring with the tests left in the middle,
+ * a slim segmented line (one segment per free test: left = green, used = grey), and one status line.
+ * When they're used up (and there's no package) the line turns into a subscribe prompt.
+ * Free tests work for any class or exam.
  */
 export function FreeTestsMeter({ summary, compact = false }: { summary: AccessSummary; compact?: boolean }) {
-  const { freeTestLimit: limit, freeUsed: used, freeRemaining: left, freeTrack: track } = summary;
+  const { freeTestLimit: limit, freeUsed: used, freeRemaining: left } = summary;
   const over = left === 0;
   const hasPackage = summary.active.length > 0;
-  const TrackIcon = track === "entrance" ? Trophy : track === "class" ? GraduationCap : Sparkles;
-  const trackLabel = track === "entrance" ? "Entrance Exams" : track === "class" ? "Classes" : "Classes or Entrance: your first test decides";
+  const blocked = over && !hasPackage;
+
+  // Ring: share of the allowance still left.
+  const size = 64;
+  const stroke = 6;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const leftShare = limit ? Math.max(0, Math.min(1, left / limit)) : 0;
+  const ringColor = blocked ? "#DC2626" : left <= 1 ? "#D97706" : "#10B981";
+  const segments = Math.min(limit, 20);
 
   return (
-    <div className={cn("rounded-2xl border bg-white p-5", over && !hasPackage ? "border-danger-500/30" : "border-navy-100", !compact && "shadow-card")}>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">Free tests</p>
-          <p className="mt-1 font-display text-4xl font-bold leading-none tabular-nums text-navy-900">
-            {left}
-            <span className="ml-1.5 text-base font-medium text-navy-400">of {limit} left</span>
+    <div className={cn("rounded-2xl border bg-white p-5", blocked ? "border-danger-100" : "border-navy-100", !compact && "no-hover shadow-card")}>
+      <div className="flex items-center gap-4">
+        <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${left} of ${limit} free tests left`}>
+          <svg width={size} height={size} className="-rotate-90">
+            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E8EBF1" strokeWidth={stroke} />
+            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={ringColor} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - leftShare)} className="transition-[stroke-dashoffset] duration-700" />
+          </svg>
+          <span className="absolute inset-0 grid place-items-center font-display text-[20px] font-bold tabular-nums text-navy-900">{left}</span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[14px] font-semibold text-navy-900">
+              Free tests <span className="font-normal text-navy-500">· {left} of {limit} left</span>
+            </p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-royal-50 px-2 py-0.5 text-[11.5px] font-medium text-royal-700 ring-1 ring-inset ring-royal-100">
+              <Sparkles className="h-3 w-3" /> Class or entrance
+            </span>
+          </div>
+
+          {/* One slim segment per free test: left = green, used = grey. */}
+          <div className="mt-2.5 flex gap-1" aria-hidden>
+            {Array.from({ length: segments }, (_, i) => (
+              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < used ? "bg-navy-200" : blocked ? "bg-danger-300" : "bg-success-500")} />
+            ))}
+          </div>
+          <p className="mt-1.5 text-[12px] text-navy-500">
+            {used} used · {left} left
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-navy-700 ring-1 ring-inset ring-navy-100">
-          <TrackIcon className="h-3.5 w-3.5 text-accent-600" /> {track ? (track === "entrance" ? "Entrance" : "Class") : "Not started"}
-        </span>
       </div>
 
-      {/* One ticket per free test. */}
-      <div className="mt-4 flex gap-1.5" aria-label={`${used} of ${limit} free tests used`}>
-        {Array.from({ length: Math.min(limit, 10) }, (_, i) => {
-          const isUsed = i < used;
-          return (
-            <span
-              key={i}
-              className={cn(
-                "flex h-9 flex-1 items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition",
-                isUsed ? "border-accent-300 bg-[linear-gradient(135deg,#F3E2B5,#D9B866)] text-navy-900" : "border-dashed border-navy-200 bg-surface text-navy-400",
-              )}
-            >
-              {isUsed ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
-            </span>
-          );
-        })}
-      </div>
-
-      <p className="mt-3 text-sm text-navy-500">{trackLabel}</p>
-
-      {over && !hasPackage ? (
-        <div className="mt-4 flex flex-col gap-2 rounded-xl bg-danger-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-semibold text-danger-700">Free tests are over. Please subscribe for more tests.</p>
-          <Link href="/subscription" className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-navy-900 px-3 py-2 text-xs font-semibold text-white hover:bg-navy-800">
-            <Crown className="h-3.5 w-3.5 text-accent-300" /> Subscribe now
+      {blocked ? (
+        <div className="mt-4 flex flex-col gap-2.5 rounded-xl bg-danger-50 px-3.5 py-2.5 ring-1 ring-inset ring-danger-100 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[13px] font-medium text-danger-700">Your free tests are used up. Subscribe to keep practising.</p>
+          <Link href="/subscription" className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent-400 px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#28335A]">
+            <Crown className="h-3.5 w-3.5" /> Subscribe <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-      ) : !over ? (
-        <p className="mt-3 text-xs text-navy-400">5 free tests available for both school classes and entrance exams.</p>
-      ) : null}
+      ) : over ? (
+        <p className="mt-3 border-t border-navy-100 pt-3 text-[12.5px] text-navy-500">Free tests used. Your package covers your tests from here.</p>
+      ) : (
+        <p className="mt-3 border-t border-navy-100 pt-3 text-[12.5px] text-navy-500">Use them for any class or entrance exam.</p>
+      )}
     </div>
   );
 }

@@ -1,56 +1,82 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowUpRight, GraduationCap, Trophy } from "lucide-react";
+import { ArrowRight, CheckCircle2, GraduationCap, Trophy } from "lucide-react";
 import Link from "next/link";
+import { cn } from "@/utils/cn";
 import { SectionHeading } from "./SectionHeading";
 import { useCatalogFacts } from "./useCatalogFacts";
 
-const CATS = [
-  {
-    intent: "class",
-    icon: GraduationCap,
-    title: "Classes",
-    body: "Practise according to your school class and curriculum — CBSE, ICSE and State boards.",
-    tint: "from-white to-white",
-    iconTint: "bg-navy-900",
-  },
-  {
-    intent: "entrance",
-    icon: Trophy,
-    title: "Entrance Exams",
-    body: "Prepare for competitive examinations with exam-pattern questions and detailed solutions.",
-    tint: "from-white to-white",
-    iconTint: "bg-navy-900",
-  },
-];
-
+/** Explore courses: the two tracks a student can practise for, each with what it covers. */
 export function Categories() {
-  const facts = useCatalogFacts();
-  const chipsFor = (intent: string) => (intent === "class" ? facts.classChips : facts.examNames);
+  const f = useCatalogFacts();
+  const CATS = [
+    {
+      intent: "class",
+      tone: "tone-info",
+      icon: GraduationCap,
+      title: "School classes",
+      tag: `${f.classRange} · CBSE, ICSE & State boards`,
+      body: "Chapter-wise and topic-wise tests that follow your school syllabus, so you are ready for every unit test and exam.",
+      points: ["Topic tests for every subject and chapter", "Practice tests from the topics you pick", "Step-by-step solutions and notes"],
+      chips: f.classChips,
+      cta: "See class tests",
+    },
+    {
+      intent: "entrance",
+      tone: "tone-violet",
+      icon: Trophy,
+      title: "Entrance exams",
+      tag: f.examNames.join(" · "),
+      body: "Full mock papers in the real exam pattern and marking, with a rank among other students and a topic-wise report.",
+      points: ["Timed, full-screen mock tests", "Physics, Chemistry, Maths & Biology", "Score, accuracy and rank after every test"],
+      chips: f.examNames,
+      cta: "See exam tests",
+    },
+  ];
+
   return (
-    <section id="categories" className="scroll-mt-20 py-20 sm:py-24">
+    <section id="categories" className="scroll-mt-20 bg-white py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Testing categories" title="Two ways to practise, one engine underneath" description={`Pick a path, narrow it down to a subtopic, and get a ${facts.questions}-question paper tuned to where you are right now.`} />
-        <div className="mt-12 grid gap-5 md:grid-cols-2">
+        <SectionHeading eyebrow="Explore courses" title="What are you preparing for?" description={`Pick your class or your entrance exam. Every test has ${f.questions} questions, and your first ${f.freeTests} tests are free.`} />
+        <div className="mt-10 grid gap-5 md:grid-cols-2">
           {CATS.map((c, i) => (
-            <motion.div key={c.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ delay: i * 0.1 }}>
-              <Link href={`/tests/${c.intent}`} className={`group relative block h-full overflow-hidden rounded-3xl border border-navy-100 bg-gradient-to-b ${c.tint} p-7 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lift sm:p-8`}>
-                <div className="flex items-start justify-between">
-                  <span className={`grid h-12 w-12 place-items-center rounded-2xl ${c.iconTint} text-accent-400 shadow-soft`}>
+            <motion.div key={c.intent} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ delay: i * 0.08 }}>
+              <Link
+                href={`/tests/${c.intent}`}
+                title={`${c.title} — ${c.tag} on SkillSphere`}
+                aria-label={`Explore ${c.title}: ${c.tag}`}
+                className={cn("group tint flex h-full flex-col rounded-3xl border p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift sm:p-7", c.tone)}
+              >
+                <div className="flex items-start gap-4">
+                  <span className="icon-chip grid h-12 w-12 shrink-0 place-items-center rounded-2xl">
                     <c.icon className="h-6 w-6" />
                   </span>
-                  <ArrowUpRight className="h-5 w-5 text-navy-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary-700" />
+                  <div className="min-w-0">
+                    <h3 className="font-display text-[21px] font-bold tracking-[-0.01em] text-navy-900">{c.title}</h3>
+                    <p className="mt-0.5 text-[13px] font-semibold" style={{ color: "var(--tone-fg)" }}>
+                      {c.tag}
+                    </p>
+                  </div>
                 </div>
-                <h3 className="mt-6 text-xl font-bold text-navy-900">{c.title}</h3>
-                <p className="mt-2 max-w-md text-navy-500">{c.body}</p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {chipsFor(c.intent).map((ch) => (
-                    <span key={ch} className="rounded-full border border-navy-100 bg-white px-3 py-1 text-xs font-medium text-navy-600">
+                <p className="mt-4 text-[14.5px] leading-relaxed text-navy-600">{c.body}</p>
+                <ul className="mt-4 space-y-2">
+                  {c.points.map((p) => (
+                    <li key={p} className="flex items-center gap-2.5 text-[14px] text-navy-700">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-success-600" /> {p}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {c.chips.map((ch) => (
+                    <span key={ch} className="rounded-full bg-white px-3 py-1 text-xs font-medium text-navy-700 ring-1 ring-inset ring-navy-200/80">
                       {ch}
                     </span>
                   ))}
                 </div>
+                <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-[14px] font-semibold" style={{ color: "var(--tone-fg)" }}>
+                  {c.cta} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </span>
               </Link>
             </motion.div>
           ))}

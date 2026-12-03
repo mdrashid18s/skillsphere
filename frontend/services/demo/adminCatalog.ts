@@ -77,16 +77,7 @@ export function demoSaveCatalogItem<T extends CatalogType>(type: T, raw: Catalog
       if (!subject) throw invalid("subjectId", "Subject not found.");
       if (subject.topics.some((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== id)) throw invalid("name", "This subject already has a topic with that name.");
       if (id) Object.assign(subject.topics.find((t) => t.id === id) ?? {}, { name });
-      else subject.topics.push({ id: newId("topic"), name, sortOrder: subject.topics.length, questionCount: 0, subtopics: [] });
-      break;
-    }
-    case "subtopics": {
-      const v = raw as CatalogPayloads["subtopics"];
-      const topic = c.subjects.flatMap((s) => s.topics).find((t) => (id ? t.subtopics.some((st) => st.id === id) : t.id === v.topicId));
-      if (!topic) throw invalid("topicId", "Topic not found.");
-      if (topic.subtopics.some((st) => st.name.toLowerCase() === name.toLowerCase() && st.id !== id)) throw invalid("name", "This topic already has a subtopic with that name.");
-      if (id) Object.assign(topic.subtopics.find((st) => st.id === id) ?? {}, { name });
-      else topic.subtopics.push({ id: newId("subtopic"), name, sortOrder: topic.subtopics.length, questionCount: 0 });
+      else subject.topics.push({ id: newId("topic"), name, sortOrder: subject.topics.length, questionCount: 0 });
       break;
     }
   }
@@ -130,14 +121,6 @@ export function demoDeleteCatalogItem(type: CatalogType, id: string): AdminCatal
         if (t) inUse(t.questionCount, t.name);
         remove(s.topics);
       }
-      break;
-    case "subtopics":
-      for (const s of c.subjects)
-        for (const t of s.topics) {
-          const st = t.subtopics.find((x) => x.id === id);
-          if (st) inUse(st.questionCount, st.name);
-          remove(t.subtopics);
-        }
       break;
   }
   return clone();

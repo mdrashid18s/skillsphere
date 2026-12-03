@@ -5,25 +5,30 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { faqJsonLd } from "@/utils/seo";
+import { JsonLd } from "@/components/common/JsonLd";
 import { SectionHeading } from "./SectionHeading";
 
 const FAQS = [
   { q: "Who is SkillSphere for?", a: "Students in {classes} practising their school curriculum, and aspirants preparing for entrance exams such as {exams}." },
-  { q: "How long is each test?", a: "Every test has 50 multiple-choice questions and a 60-minute time limit. Correct answers earn +4 and incorrect answers −1, mirroring common entrance-exam marking." },
-  { q: "What happens if my internet drops or I refresh the page?", a: "Your answers save automatically. If you lose connection we keep retrying in the background, and after a refresh the test resumes exactly where you left off. The timer keeps running on the server." },
-  { q: "How does the adaptive difficulty work?", a: "We track performance separately for every class/exam, subject, topic and subtopic. Once there’s enough data, the mix of easy, medium and hard questions shifts gradually — harder when students consistently do well, easier and more conceptual when they struggle." },
-  { q: "Is the skill score an official grade?", a: "No. The skill score is a practice indicator that combines accuracy, question difficulty, consistency and speed. It helps you track progress and is not an academic grade or rank." },
-  { q: "Can I see the correct answers?", a: "Yes — after you submit. Each question has a worked explanation in the detailed analysis view. Answers are never revealed during a test." },
+  { q: "How many tests are free?", a: "Every student gets {free} free tests, for any class or entrance exam, with full solutions and a report. No card is needed." },
+  { q: "How long is each test?", a: "Every test has {q} multiple-choice questions and a {m}-minute time limit. A correct answer earns +4 and a wrong one −1, like most entrance exams." },
+  { q: "What if my internet drops or I refresh the page?", a: "Your answers save by themselves. After a refresh, the test opens again at the same question, and the timer carries on." },
+  { q: "Do the tests change with my level?", a: "Yes. As more students take a test, the mix of easy, medium and hard questions slowly adjusts, so the test stays right for your level." },
+  { q: "Can I see the correct answers?", a: "Yes, after you submit. Every question shows the right answer with a step-by-step solution. Answers are never shown during a test." },
+  { q: "How do I pay for a package?", a: "Add a package to your cart and pay online by UPI, card, net banking or wallet. Your tests unlock as soon as the payment goes through, and your receipt is saved in My profile." },
 ];
 
 export function Faq() {
   const fill = useFillFacts();
   const [open, setOpen] = useState<number | null>(0);
+  const schema = faqJsonLd(FAQS.map((f) => ({ q: f.q, a: fill(f.a) })));
   return (
-    <section className="border-t border-navy-100 bg-white py-20 sm:py-24">
+    <section className="bg-white py-16 sm:py-20">
+      <JsonLd data={schema} />
       <div className="container max-w-3xl">
-        <SectionHeading eyebrow="FAQ" title="Questions, answered" />
-        <dl className="mt-12 divide-y divide-navy-100 rounded-2xl border border-navy-100">
+        <SectionHeading eyebrow="FAQ" title="Questions students ask" />
+        <dl className="mt-10 divide-y divide-navy-100 rounded-2xl border border-navy-100 bg-white shadow-card">
           {FAQS.map((f, i) => (
             <div key={f.q}>
               <dt>

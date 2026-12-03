@@ -38,7 +38,7 @@ function DurationInput({ label, minutes, onChange, error, hint }: { label: strin
   );
 }
 
-/** Section card in the student-portal style: cream icon tile, title and short help. */
+/** Section card in the student-portal style: blue icon tile, title and short help. */
 function Section({ icon, title, subtitle, children }: { icon: ReactNode; title: string; subtitle: string; children: ReactNode }) {
   return (
     <Card>
@@ -60,8 +60,8 @@ function validate(v: Global): Errors {
   if (!(v.durationMinutes >= 10 && v.durationMinutes <= 360)) er.durationMinutes = "Between 10 minutes and 6 hours.";
   if (!(v.marksPerQuestion >= 1 && v.marksPerQuestion <= 10)) er.marksPerQuestion = "Between 1 and 10.";
   if (!(v.negativeMarks >= 0 && v.negativeMarks <= v.marksPerQuestion)) er.negativeMarks = "0 up to the marks for a correct answer.";
-  if (!(v.mockQuestions >= 10 && v.mockQuestions <= 300)) er.mockQuestions = "Between 10 and 300.";
-  if (!(v.mockMinutes >= 10 && v.mockMinutes <= 360)) er.mockMinutes = "Between 10 minutes and 6 hours.";
+  if (!(v.practiceQuestions >= 5 && v.practiceQuestions <= 300)) er.practiceQuestions = "Between 5 and 300.";
+  if (!(v.practiceMinutes >= 5 && v.practiceMinutes <= 360)) er.practiceMinutes = "Between 5 minutes and 6 hours.";
   if (!(Number.isInteger(v.maxWarnings) && v.maxWarnings >= 0 && v.maxWarnings <= 10)) er.maxWarnings = "Between 0 and 10.";
   return er;
 }
@@ -106,7 +106,7 @@ export default function TestSettingsPage() {
 
   return (
     <RequirePermission perm="tests.configure">
-      <PageHeader eyebrow="Super admin" title="Test settings" description="Questions, time limit and marking for every test — with your own rules for any class or entrance exam." />
+      <PageHeader title="Test settings" description="Questions, time limit and marking for every class and exam." />
       {loading ? (
         <CardSkeleton lines={6} className="max-w-5xl" />
       ) : error ? (
@@ -125,10 +125,10 @@ export default function TestSettingsPage() {
                   </div>
                 </Section>
 
-                <Section icon={<FileClock className="h-5 w-5" />} title="Full mock test" subtitle="A whole-subject paper spread over every topic. Uses the same marking as topic tests.">
+                <Section icon={<FileClock className="h-5 w-5" />} title="Practice tests" subtitle="A test on a whole subject, with questions from all its topics. Shorter when the subject has fewer questions (the time scales with it). Uses the same marking as topic tests.">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Questions per mock test" type="number" min={10} max={300} value={v.mockQuestions} onChange={num("mockQuestions")} error={errors.mockQuestions} icon={<ListChecks className="h-4 w-4" />} hint="10–300" />
-                    <DurationInput label="Time limit" minutes={v.mockMinutes} onChange={(m) => set({ mockMinutes: m })} error={errors.mockMinutes} />
+                    <Field label="Questions per practice test" type="number" min={5} max={300} value={v.practiceQuestions} onChange={num("practiceQuestions")} error={errors.practiceQuestions} icon={<ListChecks className="h-4 w-4" />} hint="5–300" />
+                    <DurationInput label="Time limit" minutes={v.practiceMinutes} onChange={(m) => set({ practiceMinutes: m })} error={errors.practiceMinutes} />
                   </div>
                 </Section>
 
@@ -156,13 +156,13 @@ export default function TestSettingsPage() {
 
               <aside className="h-fit space-y-4 lg:sticky lg:top-24">
                 <Card className="p-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">Students will see</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-royal-600">Students will see</p>
                   <dl className="mt-4 space-y-3 text-sm">
                     {[
                       ["Topic test", `${v.totalQuestions} Q · ${formatMinutes(v.durationMinutes)}`],
                       ["Marking", `+${v.marksPerQuestion} / −${v.negativeMarks}`],
                       ["Maximum score", String(v.totalQuestions * v.marksPerQuestion)],
-                      ["Mock test", `${v.mockQuestions} Q · ${formatMinutes(v.mockMinutes)}`],
+                      ["Practice test", `up to ${v.practiceQuestions} Q · ${formatMinutes(v.practiceMinutes)}`],
                       ["Screen lock", lockLabel(v.screenLock, v.maxWarnings)],
                     ].map(([k, val]) => (
                       <div key={k} className="flex justify-between gap-3 border-b border-navy-100 pb-3 last:border-0 last:pb-0">
@@ -220,8 +220,8 @@ const OVERRIDE_FIELDS: { k: keyof CourseRuleOverride; label: string }[] = [
   { k: "durationMinutes", label: "Time" },
   { k: "marksPerQuestion", label: "+ Marks" },
   { k: "negativeMarks", label: "− Marks" },
-  { k: "mockQuestions", label: "Mock questions" },
-  { k: "mockMinutes", label: "Mock time" },
+  { k: "practiceQuestions", label: "Practice Q" },
+  { k: "practiceMinutes", label: "Practice time" },
   { k: "screenLock", label: "Screen lock" },
   { k: "maxWarnings", label: "Warnings" },
 ];
@@ -255,7 +255,7 @@ function CourseRules({ courses, global, onSaved }: { courses: CourseTestRules[];
                 }}
                 className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition", tab === k ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}
               >
-                <Icon className={cn("h-4 w-4", tab === k && "text-accent-300")} /> {label}
+                <Icon className={cn("h-4 w-4", tab === k && "text-royal-300")} /> {label}
               </button>
             ))}
           </div>
@@ -297,7 +297,7 @@ function CourseRow({ course, global, open, onToggle, onSaved }: { course: Course
     const value = eff(k);
     if (k === "screenLock") return value ? "On" : "Off";
     if (k === "maxWarnings") return eff("screenLock") ? String(value) : "—";
-    return k === "durationMinutes" || k === "mockMinutes" ? formatMinutes(Number(value)) : String(value);
+    return k === "durationMinutes" || k === "practiceMinutes" ? formatMinutes(Number(value)) : String(value);
   };
 
   const send = async (values: CourseRuleOverride) => {
@@ -325,12 +325,12 @@ function CourseRow({ course, global, open, onToggle, onSaved }: { course: Course
     />
   );
 
-  const durField = (k: "durationMinutes" | "mockMinutes", label: string) =>
+  const durField = (k: "durationMinutes" | "practiceMinutes", label: string) =>
     draft[k] === undefined ? (
       <div>
         <p className="mb-1.5 text-sm font-medium text-navy-800">{label}</p>
         <button type="button" onClick={() => setDraft({ ...draft, [k]: global[k] })} className="flex h-11 w-full items-center justify-between rounded-xl border border-dashed border-navy-200 px-3 text-sm text-navy-500 hover:border-accent-300 hover:text-navy-800">
-          Default: {formatMinutes(global[k])} <span className="font-semibold text-accent-700">Change</span>
+          Default: {formatMinutes(global[k])} <span className="font-semibold text-royal-700">Change</span>
         </button>
       </div>
     ) : (
@@ -347,7 +347,7 @@ function CourseRow({ course, global, open, onToggle, onSaved }: { course: Course
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="flex min-w-[180px] items-center gap-2">
           <p className="font-semibold text-navy-900">{course.name}</p>
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", course.override ? "border border-accent-300 bg-accent-50 text-accent-800" : "bg-navy-50 text-navy-500")}>{course.override ? "Custom" : "Default"}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", course.override ? "border border-accent-300 bg-accent-50 text-royal-800" : "bg-navy-50 text-navy-500")}>{course.override ? "Custom" : "Default"}</span>
         </div>
         <dl className="grid flex-1 grid-cols-3 gap-2 text-xs sm:grid-cols-4 xl:grid-cols-8">
           {OVERRIDE_FIELDS.map(({ k, label }) => (
@@ -383,8 +383,8 @@ function CourseRow({ course, global, open, onToggle, onSaved }: { course: Course
             {durField("durationMinutes", "Time limit")}
             {numField("marksPerQuestion", "Marks for a correct answer (+)")}
             {numField("negativeMarks", "Marks deducted for a wrong answer (−)")}
-            {numField("mockQuestions", "Mock test questions")}
-            {durField("mockMinutes", "Mock test time")}
+            {numField("practiceQuestions", "Practice test questions")}
+            {durField("practiceMinutes", "Practice test time")}
             <div>
               <label htmlFor={`lock-${course.type}-${course.id}`} className="mb-1.5 block text-sm font-medium text-navy-700">
                 Screen lock

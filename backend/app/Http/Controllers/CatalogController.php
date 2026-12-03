@@ -6,7 +6,6 @@ use App\Models\Board;
 use App\Models\EntranceExam;
 use App\Models\SchoolClass;
 use App\Models\Subject;
-use App\Models\Topic;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -45,15 +44,10 @@ class CatalogController extends Controller
             ->map(fn (Subject $s) => ['id' => (string) $s->id, 'name' => $s->name, 'icon' => $s->icon, 'topicCount' => $s->topics_count]));
     }
 
+    /** A subject's topics, each with its active questions (a topic test always covers the whole topic). */
     public function topics(Subject $subject): JsonResponse
     {
-        return $this->ok($subject->topics()->where('is_active', true)->withCount(['subtopics' => fn ($q) => $q->where('is_active', true)])->get()
-            ->map(fn ($t) => ['id' => (string) $t->id, 'name' => $t->name, 'subjectId' => (string) $subject->id, 'subtopicCount' => $t->subtopics_count]));
-    }
-
-    public function subtopics(Topic $topic): JsonResponse
-    {
-        return $this->ok($topic->subtopics()->where('is_active', true)->withCount(['questions' => fn ($q) => $q->where('status', 'active')])->get()
-            ->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'topicId' => (string) $topic->id, 'questionCount' => $s->questions_count]));
+        return $this->ok($subject->topics()->where('is_active', true)->withCount(['questions' => fn ($q) => $q->where('status', 'active')])->get()
+            ->map(fn ($t) => ['id' => (string) $t->id, 'name' => $t->name, 'subjectId' => (string) $subject->id, 'questionCount' => $t->questions_count]));
     }
 }

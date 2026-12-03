@@ -145,18 +145,28 @@ class PlatformFeaturesTest extends TestCase
         $this->assertSame(0, Subscription::query()->where('status', Subscription::PENDING)->count());
     }
 
-    public function test_an_approved_package_sets_the_students_profile_course(): void
+    public function test_an_approved_package_fills_an_empty_profile_course(): void
+    {
+        $jee = Plan::query()->whereHas('entranceExam', fn ($q) => $q->where('short_name', 'JEE Main'))->firstOrFail();
+
+        $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $jee->id])->assertCreated();
+        $request = Subscription::query()->where('user_id', $this->student->id)->where('status', Subscription::PENDING)->firstOrFail();
+        app(SubscriptionService::class)->approve($request, $this->admin);
+
+        $this->assertSame('JEE Main', $this->student->profile()->value('target_exam'));
+    }
+
+    public function test_buying_another_course_keeps_the_course_chosen_in_the_profile(): void
     {
         $this->student->profile()->updateOrCreate([], ['target_exam' => 'CUET']);
         $jee = Plan::query()->whereHas('entranceExam', fn ($q) => $q->where('short_name', 'JEE Main'))->firstOrFail();
 
         $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $jee->id])->assertCreated();
-        $this->assertSame('CUET', $this->student->profile()->value('target_exam'));
-
         $request = Subscription::query()->where('user_id', $this->student->id)->where('status', Subscription::PENDING)->firstOrFail();
         app(SubscriptionService::class)->approve($request, $this->admin);
 
-        $this->assertSame('JEE Main', $this->student->profile()->value('target_exam'));
+        $this->assertSame('CUET', $this->student->profile()->value('target_exam'));
+        $this->assertSame(Subscription::ACTIVE, $request->fresh()->status);
     }
 
     public function test_online_payment_activates_the_package_after_a_valid_signature(): void

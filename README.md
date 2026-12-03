@@ -98,8 +98,9 @@ With XAMPP installed at `C:\xampp`, double-click `start.bat`. It starts MySQL, t
 | `TEST_GRACE_SECONDS` | 5 | Answers accepted this long after time is up |
 | `TEST_OFFLINE_WINDOW_MINUTES` | 15 | How long an offline device may still sync answers after time is up |
 | `TEST_SCREEN_LOCK` / `TEST_MAX_WARNINGS` | true / 3 | Default screen lock and warnings (the admin can change both) |
-| `DEFAULT_FREE_TESTS` | 5 | Free tests per student |
-| `OTP_SHOW_ON_SCREEN` | on while mail is `log` | Shows the email code on screen until real email works |
+| `DEFAULT_FREE_TESTS` | 5 | Free tests per student (for any class or exam) |
+
+Verification and password-reset codes are sent only by email, so mail (`MAIL_*`) must work before students can sign up.
 
 Admin-made changes are stored in the `platform_settings` table and override these defaults.
 

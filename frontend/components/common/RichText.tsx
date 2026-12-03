@@ -1,6 +1,8 @@
 "use client";
 
-import { Fragment, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { X, ZoomIn } from "lucide-react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { cn } from "@/utils/cn";
@@ -56,11 +58,82 @@ export function RichText({ text, className, as: Tag = "span" }: { text: string |
   );
 }
 
-/** A question's diagram / photo. */
+/**
+ * Full-screen view of an image (click anywhere or press Esc to close). Rendered into <body> so a
+ * moving parent (the test screen animates questions) can't shift it, and its clicks never reach
+ * the option tile underneath (so closing it doesn't pick an answer).
+ */
+function ImageZoom({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  const close = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onClose();
+  };
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={alt} onClick={close} className="fixed inset-0 z-[200] grid cursor-zoom-out place-items-center bg-navy-950/80 p-4 backdrop-blur-sm">
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown */}
+      <img src={src} alt={alt} className="max-h-[90vh] max-w-[95vw] rounded-xl bg-white object-contain shadow-2xl" />
+      <button type="button" onClick={close} className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-navy-900 shadow" aria-label="Close">
+        <X className="h-5 w-5" />
+      </button>
+    </div>,
+    document.body,
+  );
+}
+
+/** A question's diagram / photo. Scales to fit any screen; click it to see it full size. */
 export function QuestionImage({ src, className }: { src?: string | null; className?: string }) {
+  const [zoom, setZoom] = useState(false);
   if (!src) return null;
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown
-    <img src={src} alt="Diagram for this question" loading="lazy" className={cn("mt-3 max-h-80 max-w-full rounded-xl border border-navy-100 bg-white object-contain", className)} />
+    <>
+      <button type="button" onClick={() => setZoom(true)} className={cn("group relative mt-3 block max-w-full cursor-zoom-in rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200", className)} aria-label="Open the diagram full size">
+        {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown */}
+        <img src={src} alt="Diagram for this question" loading="lazy" className="max-h-72 max-w-full rounded-xl border border-navy-100 bg-white object-contain sm:max-h-80" />
+        <span className="absolute bottom-2 right-2 grid h-8 w-8 place-items-center rounded-lg bg-white/90 text-navy-700 opacity-80 shadow-sm transition group-hover:opacity-100" aria-hidden>
+          <ZoomIn className="h-4 w-4" />
+        </span>
+      </button>
+      {zoom && <ImageZoom src={src} alt="Diagram for this question" onClose={() => setZoom(false)} />}
+    </>
+  );
+}
+
+/**
+ * An answer option's image, inside the option tile. A small magnifier opens it full size without
+ * choosing the option (the tile itself stays the click target for answering).
+ */
+export function OptionImage({ src, label, className }: { src?: string | null; label: string; className?: string }) {
+  const [zoom, setZoom] = useState(false);
+  if (!src) return null;
+  return (
+    <span className={cn("relative mt-2 block w-full", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown */}
+      <img src={src} alt={`Option ${label}`} loading="lazy" className="h-32 w-full rounded-lg border border-navy-100 bg-white object-contain sm:h-36" />
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
+          e.stopPropagation();
+          setZoom(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            setZoom(true);
+          }
+        }}
+        className="absolute bottom-1.5 right-1.5 grid h-7 w-7 cursor-zoom-in place-items-center rounded-md bg-white/95 text-navy-700 shadow-sm ring-1 ring-navy-100 hover:text-navy-950"
+        aria-label={`Open option ${label} full size`}
+      >
+        <ZoomIn className="h-3.5 w-3.5" />
+      </span>
+      {zoom && <ImageZoom src={src} alt={`Option ${label}`} onClose={() => setZoom(false)} />}
+    </span>
   );
 }

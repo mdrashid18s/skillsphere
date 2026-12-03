@@ -2,28 +2,35 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { BadgeCheck, CalendarDays, Crown, GraduationCap, KeyRound, Mail, MapPin, Phone, ShieldCheck, Target, Trophy, UserRound } from "lucide-react";
+import { BadgeCheck, CalendarDays, Crown, GraduationCap, KeyRound, Mail, MapPin, ShieldCheck, Target, Trophy, UserRound, UsersRound } from "lucide-react";
+import { ApiError } from "@/types/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
-import { Field } from "@/components/common/Input";
+import { EmailField, Field, MobileField, NameField } from "@/components/common/Input";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { Badge } from "@/components/common/Badge";
 import { FreeTestsMeter } from "@/components/subscription/FreeTestsMeter";
+import { PurchasesCard } from "@/components/profile/PurchasesCard";
+import { ReferralCard } from "@/components/profile/ReferralCard";
+import { CourseSwitch } from "@/components/profile/CourseSwitch";
+import { ChangePasswordCard } from "@/components/common/ChangePasswordCard";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
 import { insightsService } from "@/services/insights.service";
-import { MIN_BIRTH_DATE, birthDateError, cityError, cleanMobile, cleanName, maxBirthDate, mobileError, nameError } from "@/utils/validation";
+import { MIN_BIRTH_DATE, birthDateError, cityError, emailError, maxBirthDate, mobileError, nameError } from "@/utils/validation";
 import { formatDate } from "@/utils/format";
-import { scoreColor } from "@/utils/scoreColor";
 import { useCatalogFacts } from "@/components/landing/useCatalogFacts";
 import { cn } from "@/utils/cn";
 
 const selectCls = "h-11 w-full rounded-xl border border-navy-200 bg-white px-3 text-[15px] text-navy-900 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100";
 const BOARDS = ["CBSE", "ICSE / ISC", "State Board"];
 
-type Form = { name: string; mobile: string; currentClass: string; board: string; targetExam: string; city: string; dateOfBirth: string };
+type Form = { name: string; mobile: string; currentClass: string; board: string; targetExam: string; city: string; dateOfBirth: string; parentName: string; parentMobile: string; parentEmail: string };
+
+/** Parent's number: optional, but if given 10 digits starting 6–9 and not the student's own. */
+const parentMobileError = (v: string, own: string) => (!v ? undefined : mobileError(v) ? "Enter your parent’s 10-digit WhatsApp number (starting with 6–9)." : v === own ? "Use your parent’s number, not your own." : undefined);
 
 function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
@@ -34,7 +41,7 @@ function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNo
 }
 
 /**
- * My Profile: who you are (header with skill score and plan), how complete the profile is,
+ * My Profile: who you are (header with overall percentage and plan), how complete the profile is,
  * personal details and study goals (saved together, with an unsaved-changes bar), free tests and security.
  */
 export default function ProfilePage() {
@@ -44,7 +51,7 @@ export default function ProfilePage() {
   const access = useAsync(() => subscriptionService.summary(), []);
   const skill = useAsync(() => insightsService.dashboard(), []);
   const [saved, setSaved] = useState<Form | null>(null);
-  const [form, setForm] = useState<Form>({ name: "", mobile: "", currentClass: "", board: "", targetExam: "", city: "", dateOfBirth: "" });
+  const [form, setForm] = useState<Form>({ name: "", mobile: "", currentClass: "", board: "", targetExam: "", city: "", dateOfBirth: "", parentName: "", parentMobile: "", parentEmail: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -58,6 +65,9 @@ export default function ProfilePage() {
       targetExam: profile.targetExam ?? "",
       city: profile.city ?? "",
       dateOfBirth: profile.dateOfBirth ?? "",
+      parentName: profile.parentName ?? "",
+      parentMobile: profile.parentMobile ?? "",
+      parentEmail: profile.parentEmail ?? "",
     };
     setForm(f);
     setSaved(f);
@@ -85,7 +95,15 @@ export default function ProfilePage() {
   const onSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
     const errs = Object.fromEntries(
-      Object.entries({ name: nameError(form.name), mobile: mobileError(form.mobile), city: cityError(form.city), dateOfBirth: birthDateError(form.dateOfBirth) }).filter(([, v]) => v),
+      Object.entries({
+        name: nameError(form.name),
+        mobile: mobileError(form.mobile),
+        city: cityError(form.city),
+        dateOfBirth: birthDateError(form.dateOfBirth),
+        parentMobile: parentMobileError(form.parentMobile, form.mobile),
+        parentName: nameError(form.parentName, false),
+        parentEmail: emailError(form.parentEmail, false),
+      }).filter(([, v]) => v),
     ) as Record<string, string>;
     setErrors(errs);
     if (Object.keys(errs).length) {
@@ -102,29 +120,36 @@ export default function ProfilePage() {
         targetExam: form.targetExam || null,
         city: form.city.trim() || null,
         dateOfBirth: form.dateOfBirth || null,
+        parentName: form.parentName.trim() || null,
+        parentMobile: form.parentMobile || null,
+        parentEmail: form.parentEmail.trim().toLowerCase() || null,
       });
       toast.success("Profile saved");
     } catch (err) {
+      if (err instanceof ApiError && Object.keys(err.errors).length) {
+        setErrors(Object.fromEntries(Object.entries(err.errors).map(([k, v]) => [k, v[0]])));
+        toast.error("Check the highlighted fields");
+        return;
+      }
       toast.error("Couldn't save your profile", err instanceof Error ? err.message : undefined);
     } finally {
       setSaving(false);
     }
   };
 
-  const score = skill.data?.skillScore ?? 0;
+  const overall = Number(skill.data?.overallPercent ?? 0);
   const tests = skill.data?.testsCompleted ?? profile.testsCompleted;
   const plan = access.data?.active[0];
 
   return (
     <>
-      <PageHeader title="My Profile" description="Your details, goals and plan in one place. A complete profile gets better test recommendations." />
+      <PageHeader title="My Profile" description="Your details, goals and plan in one place." />
 
       {/* ------------------------------------------------ header */}
-      <div className="no-hover relative mb-6 overflow-hidden rounded-3xl bg-[linear-gradient(135deg,#18202F_0%,#232E44_60%,#2A3550_100%)] p-6 text-white shadow-card sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-accent-400/10" aria-hidden />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-5">
-            <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#EDD089,#C9A24D)] font-display text-2xl font-bold text-navy-950 ring-4 ring-white/10">
+      <div className="no-hover mb-6 rounded-2xl border border-navy-100 bg-white px-5 py-4 shadow-card sm:px-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent-400 font-display text-lg font-bold text-white">
               {user.name
                 .split(/\s+/)
                 .slice(0, 2)
@@ -133,51 +158,63 @@ export default function ProfilePage() {
                 .toUpperCase()}
             </span>
             <div className="min-w-0">
-              <p className="truncate font-display text-2xl font-bold">{user.name}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-navy-200">
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5" /> {user.email}
+              <p className="flex items-center gap-1.5">
+                <span className="truncate font-display text-[19px] font-bold capitalize tracking-[-0.01em] text-navy-900">{user.name}</span>
+                {user.emailVerifiedAt && <BadgeCheck className="h-[18px] w-[18px] shrink-0 text-success-600" aria-label="Verified" />}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-navy-500">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-navy-400" /> <span className="truncate">{user.email}</span>
                 </span>
-                {user.emailVerifiedAt && (
-                  <span className="inline-flex items-center gap-1 text-success-500">
-                    <BadgeCheck className="h-3.5 w-3.5" /> Verified
-                  </span>
-                )}
                 <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5" /> Member since {formatDate(user.createdAt, { month: "short", year: "numeric" })}
+                  <CalendarDays className="h-3.5 w-3.5 text-navy-400" /> Member since {formatDate(user.createdAt, { month: "short", year: "numeric" })}
                 </span>
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-3 gap-3 lg:min-w-[420px]">
-            <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-inset ring-white/10">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-300">Skill score</dt>
-              <dd className="mt-1 font-display text-2xl font-bold tabular-nums" style={{ color: tests ? scoreColor(score) : undefined }}>
-                {tests ? score : "—"}
+
+          {/* Quick figures, side by side with thin dividers. */}
+          <dl className="grid grid-cols-3 divide-x divide-navy-100 rounded-xl bg-surface/70 py-2.5 ring-1 ring-inset ring-navy-100 lg:min-w-[400px]">
+            <div className="px-4">
+              <dt className="text-[11.5px] font-medium text-navy-500">Overall</dt>
+              <dd className="mt-0.5 font-display text-[18px] font-bold tabular-nums text-navy-900">{tests ? `${overall.toFixed(1)}%` : "—"}</dd>
+            </div>
+            <div className="px-4">
+              <dt className="text-[11.5px] font-medium text-navy-500">Tests taken</dt>
+              <dd className="mt-0.5 font-display text-[18px] font-bold tabular-nums text-navy-900">{tests}</dd>
+            </div>
+            <div className="min-w-0 px-4">
+              <dt className="text-[11.5px] font-medium text-navy-500">Plan</dt>
+              <dd className="mt-0.5 truncate font-display text-[15px] font-bold leading-[27px] text-navy-900" title={access.data?.active.map((a) => a.planName).join(", ")}>
+                {(access.data?.active.length ?? 0) > 1 ? `${access.data!.active.length} packages` : plan ? plan.planName : access.data ? `${access.data.freeRemaining} free left` : "—"}
               </dd>
-            </div>
-            <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-inset ring-white/10">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-300">Tests taken</dt>
-              <dd className="mt-1 font-display text-2xl font-bold tabular-nums">{tests}</dd>
-            </div>
-            <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-inset ring-white/10">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-300">Plan</dt>
-              <dd className="mt-1 truncate font-display text-base font-bold text-accent-300">{plan ? plan.planName : access.data ? `${access.data.freeRemaining} free left` : "—"}</dd>
             </div>
           </dl>
         </div>
+        {/* Small course switch (only when the student has more than one course). */}
+        <CourseSwitch />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* ------------------------------------------------ form */}
-        <form onSubmit={onSubmit} noValidate className="space-y-6">
+        <div className="space-y-6">
+          <form onSubmit={onSubmit} noValidate className="space-y-6">
           <Card>
             <CardHeader title="Personal details" subtitle="Used on your results and to reach you." action={<UserRound className="h-5 w-5 text-navy-400" />} />
             <CardBody className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-              <Field label="Full name" maxLength={60} value={form.name} onChange={(e) => set({ name: cleanName(e.target.value) })} error={errors.name} hint="Letters and spaces only" />
-              <Field label="Mobile number" type="tel" inputMode="numeric" maxLength={10} icon={<Phone className="h-4 w-4" />} value={form.mobile} onChange={(e) => set({ mobile: cleanMobile(e.target.value) })} error={errors.mobile} hint="10 digits, numbers only" />
+              <NameField label="Full name" value={form.name} onValueChange={(v) => set({ name: v })} error={errors.name} hint="Letters and spaces only" />
+              <MobileField label="Mobile number" value={form.mobile} onValueChange={(v) => set({ mobile: v })} error={errors.mobile} hint="10 digits, starts with 6–9" />
               <Field label="City" maxLength={60} icon={<MapPin className="h-4 w-4" />} value={form.city} onChange={(e) => set({ city: e.target.value.replace(/[^\p{L} .-]/gu, "") })} error={errors.city} placeholder="e.g. Pune" />
               <Field label="Date of birth" type="date" min={MIN_BIRTH_DATE} max={maxBirthDate()} value={form.dateOfBirth} onChange={(e) => set({ dateOfBirth: e.target.value })} error={errors.dateOfBirth} hint={form.dateOfBirth ? `Saved as ${formatDate(form.dateOfBirth, { day: "numeric", month: "long", year: "numeric" })}` : "Optional"} />
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Parent / guardian" subtitle="The SkillSphere team can send your progress report to this WhatsApp number." action={<UsersRound className="h-5 w-5 text-navy-400" />} />
+            <CardBody className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+              <NameField label="Parent's name" required={false} value={form.parentName} onValueChange={(v) => set({ parentName: v })} error={errors.parentName} placeholder="e.g. Sunita Sharma" hint="Optional" />
+              <MobileField label="Parent's WhatsApp number" required={false} value={form.parentMobile} onValueChange={(v) => set({ parentMobile: v })} error={errors.parentMobile} hint="10 digits, starts with 6–9" />
+              <EmailField label="Parent's email" required={false} value={form.parentEmail} onValueChange={(v) => set({ parentEmail: v })} error={errors.parentEmail} hint="Optional" className="sm:col-span-2" />
             </CardBody>
           </Card>
 
@@ -186,22 +223,22 @@ export default function ProfilePage() {
               <CardHeader
                 title="My Enrolled Courses & Add Another Course"
                 subtitle="Only your selected courses appear on your dashboard and test screens. You can add or change courses anytime."
-                action={<GraduationCap className="h-5 w-5 text-accent-600" />}
+                action={<GraduationCap className="h-5 w-5 text-royal-600" />}
               />
               <CardBody className="space-y-6">
                 {/* Active enrolled course summary */}
                 <div className="rounded-2xl bg-accent-50/60 border border-accent-200/80 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-accent-800">Currently Enrolled Courses</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-royal-800">Currently Enrolled Courses</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {form.currentClass ? (
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-navy-900 border border-navy-100 shadow-sm">
-                        <GraduationCap className="h-3.5 w-3.5 text-accent-600" />
+                        <GraduationCap className="h-3.5 w-3.5 text-royal-600" />
                         Class {form.currentClass} {form.board ? `(${form.board})` : ""}
                       </span>
                     ) : null}
                     {form.targetExam ? (
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-navy-900 border border-navy-100 shadow-sm">
-                        <Trophy className="h-3.5 w-3.5 text-accent-600" />
+                        <Trophy className="h-3.5 w-3.5 text-royal-600" />
                         {form.targetExam}
                       </span>
                     ) : null}
@@ -284,6 +321,9 @@ export default function ProfilePage() {
             </Card>
           </div>
 
+          {/* The packages bought, each with its receipt (right under the courses). */}
+          <PurchasesCard active={access.data?.active ?? []} />
+
           {/* Save bar: only when something changed. */}
           <div className={cn("sticky bottom-4 z-20 transition-all duration-200", dirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
             <div className="flex flex-col gap-3 rounded-2xl border border-navy-900 bg-navy-900 px-4 py-3 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between">
@@ -298,7 +338,12 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-        </form>
+          </form>
+
+          <div id="security" className="scroll-mt-24">
+            <ChangePasswordCard />
+          </div>
+        </div>
 
         {/* ------------------------------------------------ side */}
         <aside className="space-y-6">
@@ -309,7 +354,7 @@ export default function ProfilePage() {
                 <span className="font-display text-lg font-bold tabular-nums text-navy-900">{completeness}%</span>
               </div>
               <div className="mt-2 h-2 rounded-full bg-navy-100">
-                <div className={cn("h-full rounded-full transition-all", completeness === 100 ? "bg-success-500" : "bg-accent-500")} style={{ width: `${completeness}%` }} />
+                <div className={cn("h-full rounded-full transition-all", completeness === 100 ? "bg-success-500" : "bg-royal-500")} style={{ width: `${completeness}%` }} />
               </div>
               <ul className="mt-4 space-y-2">
                 {checklist.map((c) => (
@@ -324,14 +369,20 @@ export default function ProfilePage() {
 
           {access.data && <FreeTestsMeter summary={access.data} />}
 
+          <ReferralCard />
+
           {plan && (
-            <Card>
+            // My plan → light green card, gold crown (reward), green action.
+            <Card className="tone-success tint no-hover">
               <CardBody>
-                <p className="flex items-center gap-2 text-sm font-semibold text-navy-900">
-                  <Crown className="h-4 w-4 text-accent-600" /> {plan.planName}
+                <p className="flex items-center gap-2.5 text-sm font-semibold text-navy-900">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold-50 text-gold-600 ring-1 ring-inset ring-gold-200/80">
+                    <Crown className="h-3.5 w-3.5" />
+                  </span>
+                  {plan.planName}
                 </p>
-                <p className="mt-1 text-sm text-navy-500">{plan.testsLeft === null ? "Unlimited tests" : `${plan.testsLeft} of ${plan.testCount} tests left`}</p>
-                <ButtonLink href="/subscription" size="sm" variant="outline" className="mt-3 w-full">
+                <p className="mt-2 text-sm text-navy-600">{plan.testsLeft === null ? "Unlimited tests" : `${plan.testsLeft} of ${plan.testCount} tests left`}</p>
+                <ButtonLink href="/subscription" size="sm" variant="outline" className="mt-3 w-full border-success-200 text-success-700 hover:border-success-300 hover:bg-success-50 hover:text-success-800">
                   My plan
                 </ButtonLink>
               </CardBody>
@@ -339,7 +390,7 @@ export default function ProfilePage() {
           )}
 
           <Card>
-            <CardHeader title="Sign-in & security" action={<ShieldCheck className="h-5 w-5 text-navy-400" />} />
+            <CardHeader title="Sign-in & security" action={<ShieldCheck className={cn("h-5 w-5", user.emailVerifiedAt ? "text-success-600" : "text-warning-600")} />} />
             <CardBody className="space-y-3 pt-3">
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-navy-500">Email</span>
@@ -349,12 +400,12 @@ export default function ProfilePage() {
                 <span className="text-navy-500">Status</span>
                 {user.emailVerifiedAt ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Unverified</Badge>}
               </div>
-              <Link href="/dashboard/settings" className="flex items-center justify-between rounded-xl border border-navy-100 px-3 py-2.5 text-sm font-semibold text-navy-800 hover:border-navy-300">
+              <a href="#security" className="flex items-center justify-between rounded-xl border border-navy-100 px-3 py-2.5 text-sm font-semibold text-navy-800 hover:border-navy-300">
                 <span className="inline-flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-navy-400" /> Change password
+                  <KeyRound className="h-4 w-4 text-navy-400" /> {user.hasAutoPassword ? "Set your password" : "Change password"}
                 </span>
                 <span aria-hidden>→</span>
-              </Link>
+              </a>
             </CardBody>
           </Card>
         </aside>

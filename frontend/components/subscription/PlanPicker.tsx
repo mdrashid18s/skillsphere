@@ -22,6 +22,8 @@ import { inr } from "@/services/subscription.service";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { useAuthModal } from "@/contexts/AuthModalContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCart } from "@/contexts/CartContext";
+import { ShoppingCart } from "lucide-react";
 import { cn } from "@/utils/cn";
 
 /** Short label of the stage a class belongs to. */
@@ -59,7 +61,7 @@ export function CategoryTabs({ value, onChange, counts }: { value: PlanCategory;
           onClick={() => onChange(t.k)}
           className={cn("flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition sm:px-5", value === t.k ? "bg-navy-900 text-white shadow-sm" : "text-navy-500 hover:text-navy-900")}
         >
-          <t.icon className={cn("h-4 w-4", value === t.k ? "text-accent-300" : "")} />
+          <t.icon className={cn("h-4 w-4", value === t.k ? "text-royal-300" : "")} />
           {t.label}
           {/* "Classes 1–12" already says how many, so no count badge there. */}
           {counts && t.k !== "class" && <span className={cn("rounded-full px-1.5 text-[11px]", value === t.k ? "bg-white/15" : "bg-navy-50")}>{counts[t.k]}</span>}
@@ -199,9 +201,14 @@ interface CardProps {
  * student dashboard. A package the student has is marked "Your course" (light border); other
  * packages of a course they already have can't be requested again.
  */
+/** The card's outline action fills theme navy while the pointer is anywhere on the card (or on the button). */
+const CARD_HOVER_BUTTON =
+  "transition hover:border-accent-400 hover:bg-accent-400 hover:text-white group-hover:border-accent-400 group-hover:bg-accent-400 group-hover:text-white group-hover:shadow-[0_10px_22px_-12px_rgba(28,37,65,0.8)]";
+
 export function PlanCard({ group, tab, active, pending, highlightId, busy, onRequest, actionLabel, compact = false }: CardProps) {
   const { openAuthModal } = useAuthModal();
   const { user } = useAuth();
+  const cart = useCart();
   const sameCourse = (s: Subscription, p: Plan) => (!!p.examId && s.examId === p.examId) || (!!p.classId && s.classId === p.classId);
   // The student's own package: by plan id, or by name within the course (a package keeps its name if the plan was re-created).
   const mineOf = (p: Plan) => active.find((s) => s.planId === p.id || (sameCourse(s, p) && s.planName === p.name));
@@ -249,7 +256,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
     <div
       data-card
       className={cn(
-        "relative flex flex-col rounded-3xl border bg-white shadow-card transition-all duration-200 hover:shadow-card-hover",
+        "group relative flex flex-col rounded-3xl border bg-white shadow-card transition-all duration-200 hover:shadow-card-hover",
         compact ? "p-4" : "p-5",
         mine ? "border-accent-300 bg-accent-50/30" : hot ? "border-navy-900" : "border-navy-100 hover:border-navy-300",
       )}
@@ -258,24 +265,25 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
         <span
           className={cn(
             "absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider shadow-sm",
-            mine ? "border border-accent-300 bg-white text-accent-800" : "bg-navy-900 text-white",
+            mine ? "border border-accent-300 bg-white text-royal-800" : "bg-navy-900 text-white",
           )}
         >
           {mine ? "Your course" : "Recommended"}
         </span>
       )}
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
+        {/* Theme navy tile: fills navy with a white icon when the card is hovered. */}
+        <span className="tone-navy grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
           <PlanIcon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
           <p className="font-display text-[17px] font-bold leading-tight text-navy-900">{title}</p>
-          <p className="truncate text-xs text-navy-500 mt-0.5">{sub}</p>
+          <p className="mt-0.5 text-xs leading-snug text-navy-500">{sub}</p>
         </div>
       </div>
 
       {many && (
-        <div role="radiogroup" aria-label={`${courseName} packages`} className={cn("grid gap-1 rounded-xl bg-navy-50 p-1", compact ? "mt-3" : "mt-4")} style={{ gridTemplateColumns: `repeat(${tiers.length}, minmax(0, 1fr))` }}>
+        <div role="radiogroup" aria-label={`${courseName} packages`} className={cn("flex gap-1 rounded-xl bg-navy-50 p-1", compact ? "mt-3" : "mt-4")}>
           {tiers.map((x) => {
             const on = x.id === p.id;
             const owned = !!mineOf(x);
@@ -287,12 +295,13 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
                 aria-checked={on}
                 onClick={() => setPickedId(x.id)}
                 className={cn(
-                  "relative truncate rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition",
-                  on ? "bg-white text-navy-900 shadow-sm ring-1 ring-navy-200" : "text-navy-500 hover:text-navy-900",
+                  // Each tab as wide as its name (so "Intermediate" isn't cut off), sharing what's left.
+                  "relative min-w-0 flex-auto truncate rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition",
+                  on ? "bg-accent-400 text-white shadow-[0_6px_14px_-8px_rgba(28,37,65,0.8)]" : "text-navy-500 hover:bg-white hover:text-navy-900",
                 )}
               >
                 {tierLabel(x, tiers)}
-                {owned && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent-400" aria-label="Your package" />}
+                {owned && <span className={cn("absolute right-1 top-1 h-2 w-2 rounded-full", on ? "bg-white" : "bg-accent-400")} aria-label="Your package" />}
               </button>
             );
           })}
@@ -303,7 +312,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
       <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", compact ? "mt-3" : "mt-4")}>
         <p className="font-display text-[26px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">{inr(p.price)}</p>
         <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/80 bg-accent-50/90 px-2.5 py-1 text-xs font-bold text-navy-800">
-          <FileText className="h-3.5 w-3.5 text-accent-600" />
+          <FileText className="h-3.5 w-3.5 text-royal-600" />
           {p.testCount ? `${p.testCount}+ tests` : "Unlimited tests"}
           {p.durationDays ? ` · ${p.durationDays} days` : ""}
         </p>
@@ -340,7 +349,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
                   onClick={() => pickCourse(c)}
                   className={cn(
                     "relative grid h-8 min-w-8 place-items-center rounded-lg px-2 text-xs font-semibold tabular-nums ring-1 ring-inset transition",
-                    on ? "bg-navy-900 text-white ring-navy-900" : "bg-white text-navy-700 ring-navy-200 hover:ring-navy-400",
+                    on ? "bg-accent-400 text-white ring-accent-400" : "bg-white text-navy-700 ring-navy-200 hover:ring-navy-400",
                   )}
                 >
                   {c[0].classLevel ?? c[0].scopeName}
@@ -357,27 +366,35 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
           Start Tests {mine.testsLeft !== null ? `(${mine.testsLeft} left)` : ""}
         </ButtonLink>
       ) : enrolled ? (
-        <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent-50 text-xs font-semibold text-accent-800">
+        <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent-50 text-xs font-semibold text-royal-800">
           <Check className="h-3.5 w-3.5" /> You already have {enrolled.planName}
         </p>
       ) : waiting ? (
-        <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy-50 text-xs font-semibold text-navy-700">
+        // Shown only for a stuck online payment (or a manual request); failed and cancelled payments are not pending.
+        <p
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-50 text-xs font-semibold text-amber-800"
+          title={waiting.awaiting === "payment" ? "Your payment is being confirmed by the bank. If it doesn’t go through, the money is returned." : undefined}
+        >
           <Clock className="h-3.5 w-3.5" /> Awaiting approval
         </p>
+      ) : onRequest && cart.has(p.id) ? (
+        <ButtonLink href="/cart" variant="secondary" className="w-full h-10 font-bold" leftIcon={<ShoppingCart className="h-4 w-4" />}>
+          In cart · Checkout
+        </ButtonLink>
       ) : onRequest ? (
-        <Button variant={hot ? "primary" : "outline"} className="w-full h-10 font-bold" loading={busy === p.id} disabled={!!busy} onClick={() => void onRequest(p)}>
+        <Button variant={hot ? "primary" : "outline"} className={cn("w-full h-10 font-bold", !hot && CARD_HOVER_BUTTON)} loading={busy === p.id} disabled={!!busy} onClick={() => void onRequest(p)}>
           {manyCourses ? `${actionLabel} · ${p.name}` : many ? `${actionLabel} · ${tierLabel(p, tiers)}` : actionLabel}
         </Button>
       ) : user ? (
         <ButtonLink
           href={`/subscription?plan=${p.id}`}
           variant="outline"
-          className="w-full h-10 font-bold hover:bg-navy-900 hover:text-white transition"
+          className={cn("w-full h-10 font-bold", CARD_HOVER_BUTTON)}
         >
           {manyCourses ? `Get Access · ${p.name}` : many ? `Get Access · ${tierLabel(p, tiers)}` : `Get Access`}
         </ButtonLink>
       ) : (
-        <Button variant="outline" className="w-full h-10 font-bold hover:bg-navy-900 hover:text-white transition" onClick={() => openAuthModal({ view: "signup" })}>
+        <Button variant="outline" className={cn("w-full h-10 font-bold", CARD_HOVER_BUTTON)} onClick={() => openAuthModal({ view: "signup" })}>
           Register now
         </Button>
       )}

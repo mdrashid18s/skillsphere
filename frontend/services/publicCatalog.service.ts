@@ -42,8 +42,6 @@ export interface FreeTest {
   icon: SubjectIcon;
   topicId: string;
   topic: string;
-  subtopicId: string;
-  subtopic: string;
 }
 
 export interface PublicOwnerDetail {
@@ -55,7 +53,7 @@ export interface PublicOwnerDetail {
     icon: SubjectIcon;
     description: string | null;
     questionCount: number;
-    topics: { id: string; name: string; subtopics: { id: string; name: string; questionCount: number }[] }[];
+    topics: { id: string; name: string; questionCount: number }[];
   }[];
   freeTests: FreeTest[];
   freeTestLimit: number;

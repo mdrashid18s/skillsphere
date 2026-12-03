@@ -18,7 +18,7 @@ return [
         'super_admin' => [
             'analytics.view', 'students.manage', 'results.view', 'subscriptions.manage',
             'catalog.manage', 'questions.manage', 'questions.import',
-            'adaptive.manage', 'skill.configure', 'tests.configure', 'audit.view',
+            'adaptive.manage', 'tests.configure',
         ],
     ],
 ];

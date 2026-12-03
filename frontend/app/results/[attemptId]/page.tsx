@@ -2,7 +2,7 @@
 
 import { useSite } from "@/contexts/SiteContext";
 import { useParams } from "next/navigation";
-import { ArrowUpRight, Sparkles, Download, FileSearch, RotateCcw, ThumbsUp, TrendingUp } from "lucide-react";
+import { ArrowUpRight, Sparkles, Download, FileSearch, RotateCcw, ThumbsUp, TrendingUp, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { resultService } from "@/services/result.service";
 import { testService } from "@/services/test.service";
@@ -49,9 +49,9 @@ export default function ResultPage() {
       <ResultHero result={result} />
       <ResultStats result={result} />
 
-      {access && access.freeRemaining === 0 && !access.active.length ? (
+      {access && access.freeRemaining <= 0 && !access.active.length ? (
         <SubscribeBanner pending={access.pending.length > 0} className="mb-0 print:hidden" />
-      ) : access && attempt?.access?.paidWith === "free" ? (
+      ) : access && access.freeRemaining > 0 && attempt?.access?.paidWith === "free" ? (
         <p className="flex flex-wrap items-center gap-2 rounded-2xl border border-success-500/20 bg-success-50 px-4 py-3 text-sm text-success-700 print:hidden">
           <Sparkles className="h-4 w-4" />
           <b>{access.freeRemaining}</b> of {access.freeTestLimit} free tests left. Keep practising!
@@ -61,6 +61,9 @@ export default function ResultPage() {
       <div className="flex flex-col gap-3 sm:flex-row print:hidden">
         <ButtonLink href={href(`/results/${attemptId}/analysis`)} size="lg" leftIcon={<FileSearch className="h-4 w-4" />}>
           View Detailed Analysis
+        </ButtonLink>
+        <ButtonLink href={href(`/results/${attemptId}/report`)} size="lg" variant="accent" leftIcon={<Users className="h-4 w-4" />}>
+          Compare with class
         </ButtonLink>
         <ButtonLink href={retakeHref} size="lg" variant="outline" leftIcon={<RotateCcw className="h-4 w-4" />}>
           Retake Test
@@ -72,9 +75,9 @@ export default function ResultPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card>
-          <CardHeader title="Performance through the paper" subtitle="Accuracy per block of 10 questions (questions get harder as you go)" />
+          <CardHeader title="Performance through the paper" subtitle="Score per block of 10 questions (questions get harder as you go)" />
           <CardBody>
-            <ColumnChart ariaLabel="Accuracy per block of ten questions" max={100} format={(v) => `${Math.round(v)}%`} data={result.progression.map((p) => ({ label: p.label, value: p.accuracy, color: SERIES[0] }))} />
+            <ColumnChart ariaLabel="Score per block of ten questions" max={100} format={(v) => `${Math.round(v)}%`} data={result.progression.map((p) => ({ label: p.label, value: p.accuracy, color: SERIES[0] }))} />
           </CardBody>
         </Card>
         <Card>
@@ -106,7 +109,7 @@ export default function ResultPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-navy-500">No subtopic crossed 70% accuracy (with at least 3 attempts) this time — keep at it.</p>
+              <p className="text-sm text-navy-500">No topic crossed 70% score (with at least 3 attempts) this time — keep at it.</p>
             )}
           </CardBody>
         </Card>
@@ -125,19 +128,19 @@ export default function ResultPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-navy-500">No weak spots stood out. Try a harder subtopic next.</p>
+              <p className="text-sm text-navy-500">No weak spots stood out. Try a harder topic next.</p>
             )}
           </CardBody>
         </Card>
       </div>
 
       <Card>
-        <CardHeader title="Topic-wise performance" subtitle="Questions may include related subtopics from the same topic" />
+        <CardHeader title="Topic-wise performance" subtitle="How you did in each topic of this test" />
         <CardBody>
           <TopicTable rows={result.topicPerformance} />
         </CardBody>
       </Card>
-      <p className="text-center text-xs text-navy-400">The skill score is a practice indicator, not an official academic grade.</p>
+      <p className="text-center text-xs text-navy-400">Scores here are practice indicators, not official academic grades.</p>
     </div>
   );
 }

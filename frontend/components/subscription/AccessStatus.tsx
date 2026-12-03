@@ -3,31 +3,25 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, Crown } from "lucide-react";
 import type { AccessSummary, PlanCategory } from "@/types/subscription";
-import { FreeTestsMeter } from "./FreeTestsMeter";
-
 export const TRACK_LABEL: Record<PlanCategory, string> = { class: "Classes", entrance: "Entrance Exams" };
 
-/** One-line explanation of the free-test rule for the current student. */
+/** One-line explanation of the free-test rule: the free tests work for any class or entrance exam. */
 export function freeTestsNote(s: AccessSummary): string {
-  if (!s.freeTrack) return `Choose class or entrance — your first test decides which track your ${s.freeTestLimit} free tests are for.`;
-  const other = s.freeTrack === "class" ? "Entrance" : "Class";
-  return `Your free tests are for ${TRACK_LABEL[s.freeTrack].toLowerCase()}. ${other} tests need a plan.`;
+  return `Your ${s.freeTestLimit} free tests work for any class or entrance exam. After that, tests come with a package.`;
 }
 
-/** Free tests (one track, chosen by the first test) plus the student's active and pending plans. */
+/** The student's active and pending plans (free tests and referrals live in My profile). */
 export function AccessStatus({ summary }: { summary: AccessSummary }) {
   const hasActive = summary.active.length > 0;
   const hasPending = summary.pending.length > 0;
 
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-      <FreeTestsMeter summary={summary} />
-
+    <div>
       <div className="flex flex-col justify-between rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
         <div>
           <div className="flex items-center justify-between">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-accent-700">
-              <Crown className="h-4 w-4 text-accent-500" /> My Plans
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-royal-700">
+              <Crown className="h-4 w-4 text-royal-500" /> My Plans
             </p>
             {hasActive && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
@@ -37,7 +31,7 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
           </div>
 
           {hasActive || hasPending ? (
-            <div className="mt-3.5 space-y-3">
+            <div className="mt-3.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {summary.active.map((s) => {
                 const total = s.testCount ?? 100;
                 const used = s.testsUsed ?? 0;
@@ -48,7 +42,7 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
                   <div key={s.id} className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5">
                     <div className="flex items-center justify-between">
                       <span className="font-display text-base font-bold text-navy-950">{s.planName}</span>
-                      <span className="text-xs font-bold tabular-nums text-accent-700">
+                      <span className="text-xs font-bold tabular-nums text-royal-700">
                         {s.testsLeft === null ? "Unlimited tests" : `${left} of ${total} left`}
                       </span>
                     </div>
@@ -73,9 +67,13 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
               })}
 
               {summary.pending.map((s) => (
-                <div key={s.id} className="flex items-center justify-between rounded-xl border border-navy-100 bg-amber-50/50 p-3 text-xs">
-                  <span className="font-semibold text-navy-900">{s.planName}</span>
-                  <span className="flex items-center gap-1 font-bold text-amber-700">
+                // Only manual requests and online payments that got stuck reach this list (failed or cancelled ones don't).
+                <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-navy-100 bg-amber-50/50 p-3 text-xs">
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-navy-900">{s.planName}</span>
+                    {s.awaiting === "payment" && <span className="mt-0.5 block text-[11.5px] text-navy-500">Your payment is being confirmed by the bank. If it doesn’t go through, the money is returned.</span>}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 font-bold text-amber-700">
                     <Clock className="h-3 w-3" /> Awaiting approval
                   </span>
                 </div>
@@ -85,7 +83,7 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
             <div className="mt-4 text-center py-4">
               <p className="text-sm font-semibold text-navy-800">No active package yet</p>
               <p className="mt-1 text-xs text-navy-500">
-                You are currently using your free mock tests allowance.
+                You are using your free tests. See how many are left in My profile.
               </p>
             </div>
           )}
@@ -99,14 +97,14 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
           {hasActive ? (
             <Link
               href="/dashboard/tests"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-900 hover:text-accent-700 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-900 hover:text-royal-700 transition"
             >
               Start a test <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
             <a
               href="#packages"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-700 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-royal-700 hover:underline"
             >
               View packages <ArrowRight className="h-3.5 w-3.5" />
             </a>

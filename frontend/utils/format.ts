@@ -25,8 +25,20 @@ export function formatMinutes(minutes: number): string {
   return rest === 0 ? `${h} hr` : `${h} hr ${rest} min`;
 }
 
-export function formatPercent(value: number, digits = 0): string {
-  return `${value.toFixed(digits)}%`;
+/**
+ * Formats a number with at most 1 decimal place, stripping any trailing '.0':
+ * e.g. 10 -> "10", 10.0 -> "10", 10.5 -> "10.5", -10 -> "-10", -2.6 -> "-2.6"
+ */
+export function formatOneDecimal(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  if (Number.isInteger(rounded)) {
+    return String(Math.trunc(rounded));
+  }
+  return rounded.toFixed(1);
+}
+
+export function formatPercent(value: number): string {
+  return `${formatOneDecimal(value)}%`;
 }
 
 export function formatDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }): string {

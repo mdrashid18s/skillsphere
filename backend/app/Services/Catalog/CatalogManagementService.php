@@ -9,7 +9,6 @@ use App\Models\EntranceExam;
 use App\Models\Question;
 use App\Models\SchoolClass;
 use App\Models\Subject;
-use App\Models\Subtopic;
 use App\Models\Test;
 use App\Models\Topic;
 use Illuminate\Database\Eloquent\Model;
@@ -18,12 +17,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Admin management of the catalog: classes, boards, entrance exams, subjects, topics, subtopics.
+ * Admin management of the catalog: classes, boards, entrance exams, subjects and topics
+ * (tests are per topic; subtopics are only a hidden internal group of each topic).
  * Items that questions or tests still reference cannot be deleted (409 in_use).
  */
 class CatalogManagementService
 {
-    public const TYPES = ['classes', 'boards', 'exams', 'subjects', 'topics', 'subtopics'];
+    public const TYPES = ['classes', 'boards', 'exams', 'subjects', 'topics'];
 
     /** Everything the admin catalog screen needs, in one payload. */
     public function overview(): array
@@ -33,14 +33,13 @@ class CatalogManagementService
         $byExam = $qBy('entrance_exam_id');
         $bySubject = $qBy('subject_id');
         $byTopic = $qBy('topic_id');
-        $bySubtopic = $qBy('subtopic_id');
 
         return [
             'classes' => SchoolClass::query()->with('subjects:id,class_id')->orderBy('level')->get()->map(fn (SchoolClass $c) => $this->presentClass($c, (int) ($byClass[$c->id] ?? 0)))->values(),
             'boards' => Board::query()->orderBy('name')->get()->map(fn (Board $b) => $this->presentBoard($b))->values(),
             'exams' => EntranceExam::query()->with('subjects:id,entrance_exam_id')->orderBy('id')->get()->map(fn (EntranceExam $e) => $this->presentExam($e, (int) ($byExam[$e->id] ?? 0)))->values(),
-            // Subjects are owned by one class or one exam; each has its own topics → subtopics.
-            'subjects' => Subject::query()->with(['topics.subtopics', 'schoolClass', 'entranceExam'])->orderBy('display_order')->orderBy('id')->get()->map(fn (Subject $s) => [
+            // Subjects are owned by one class or one exam; each has its own topics (tests are per topic).
+            'subjects' => Subject::query()->with(['topics', 'schoolClass', 'entranceExam'])->orderBy('display_order')->orderBy('id')->get()->map(fn (Subject $s) => [
                 'id' => (string) $s->id,
                 'name' => $s->name,
                 'icon' => $s->icon,
@@ -59,14 +58,6 @@ class CatalogManagementService
                     'isActive' => $t->is_active,
                     'sortOrder' => $t->sort_order,
                     'questionCount' => (int) ($byTopic[$t->id] ?? 0),
-                    'subtopics' => $t->subtopics->map(fn (Subtopic $st) => [
-                        'id' => (string) $st->id,
-                        'name' => $st->name,
-                        'description' => $st->description,
-                        'isActive' => $st->is_active,
-                        'sortOrder' => $st->sort_order,
-                        'questionCount' => (int) ($bySubtopic[$st->id] ?? 0),
-                    ])->values(),
                 ])->values(),
             ])->values(),
         ];
@@ -82,7 +73,6 @@ class CatalogManagementService
                 'exams' => $this->saveExam($v, $id),
                 'subjects' => $this->saveSubject($v, $id),
                 'topics' => $this->saveTopic($v, $id),
-                'subtopics' => $this->saveSubtopic($v, $id),
             };
         });
         $this->flushCaches();
@@ -97,6 +87,10 @@ class CatalogManagementService
         if ($questions > 0 || $tests > 0) {
             $what = array_filter([$questions ? "{$questions} question".($questions > 1 ? 's' : '') : null, $tests ? "{$tests} test".($tests > 1 ? 's' : '') : null]);
             throw new ApiException(409, "Can’t delete “{$model->name}”: ".implode(' and ', $what).' still use it. Move or remove them first, or mark it inactive.', 'in_use');
+        }
+        // A topic's hidden internal groups go with it (nothing uses them: checked above).
+        if ($model instanceof Topic) {
+            $model->subtopics()->delete();
         }
         $model->delete();
         $this->flushCaches();
@@ -170,18 +164,8 @@ class CatalogManagementService
             'slug' => $this->slug(Topic::query()->where('subject_id', $t->subject_id), $v['name'], $t->id),
             'sort_order' => $v['sortOrder'] ?? ($t->exists ? $t->sort_order : (int) Topic::query()->where('subject_id', $t->subject_id)->max('sort_order') + 1),
         ])->save();
-    }
-
-    private function saveSubtopic(array $v, ?int $id): void
-    {
-        $st = $id ? $this->find('subtopics', $id) : new Subtopic(['topic_id' => (int) $v['topicId']]);
-        $st->fill([
-            'name' => $v['name'],
-            'description' => $v['description'] ?? $st->description,
-            'is_active' => $v['isActive'] ?? ($st->exists ? $st->is_active : true),
-            'slug' => $this->slug(Subtopic::query()->where('topic_id', $st->topic_id), $v['name'], $st->id),
-            'sort_order' => $v['sortOrder'] ?? ($st->exists ? $st->sort_order : (int) Subtopic::query()->where('topic_id', $st->topic_id)->max('sort_order') + 1),
-        ])->save();
+        // Its hidden internal group, so questions can be added to it straight away.
+        $t->defaultSubtopic();
     }
 
     /* ----------------------------------------------------------------- helpers */
@@ -194,7 +178,6 @@ class CatalogManagementService
             'exams' => EntranceExam::query()->find($id),
             'subjects' => Subject::query()->find($id),
             'topics' => Topic::query()->find($id),
-            'subtopics' => Subtopic::query()->find($id),
         };
         if (! $model) {
             throw new ApiException(404, 'Item not found.', 'not_found');
@@ -212,7 +195,6 @@ class CatalogManagementService
             'exams' => 'entrance_exam_id',
             'subjects' => 'subject_id',
             'topics' => 'topic_id',
-            'subtopics' => 'subtopic_id',
         };
         $questions = $type === 'boards' ? 0 : Question::withTrashed()->where($col, $id)->count();
 
@@ -233,9 +215,10 @@ class CatalogManagementService
 
     private function flushCaches(): void
     {
-        foreach (['catalog:classes', 'catalog:boards', 'catalog:exams', 'admin:catalog-tree'] as $key) {
+        foreach (['catalog:classes', 'catalog:boards', 'catalog:exams', 'admin:catalog-tree', 'admin:analytics'] as $key) {
             Cache::forget($key);
         }
+        \App\Http\Controllers\PublicCatalogController::flushCache();
     }
 
     private function presentClass(SchoolClass $c, int $questions): array

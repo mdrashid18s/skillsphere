@@ -161,4 +161,38 @@ class AuthFlowTest extends TestCase
         $this->patchJson('/api/v1/profile', ['dateOfBirth' => '2012-05-14'])->assertOk()->assertJsonPath('data.profile.dateOfBirth', '2012-05-14');
         $this->patchJson('/api/v1/profile', ['name' => 'Riya 007'])->assertStatus(422)->assertJsonValidationErrors('name');
     }
+
+    public function test_auto_generated_signup_password_can_be_changed_from_profile_without_current_password(): void
+    {
+        Notification::fake();
+        $this->postJson('/api/v1/auth/email/send-otp', ['email' => 'riya@example.com'])->assertOk();
+        $this->postJson('/api/v1/auth/email/verify-code', ['email' => 'riya@example.com', 'code' => $this->knownCode()])->assertOk();
+
+        $res = $this->postJson('/api/v1/auth/signup', [
+            'name' => 'Riya Sen',
+            'mobile' => '9876543210',
+            'email' => 'riya@example.com',
+            'password' => 'Sk4mR9pQ2x',
+            'password_confirmation' => 'Sk4mR9pQ2x',
+            'auto_password' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.session.user.hasAutoPassword', true);
+
+        $token = $res->json('data.session.token');
+
+        // Student can set their own password directly without needing the auto-generated string.
+        $this->withToken($token)
+            ->putJson('/api/v1/auth/password', ['password' => 'mynewpass123'])
+            ->assertNoContent();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.user.hasAutoPassword', false);
+
+        // Once customized, changing again strictly requires currentPassword.
+        $this->withToken($token)
+            ->putJson('/api/v1/auth/password', ['password' => 'another123'])
+            ->assertStatus(422);
+    }
 }

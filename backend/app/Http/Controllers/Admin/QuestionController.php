@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PublicCatalogController;
 use App\Http\Requests\Admin\ImportQuestionsRequest;
 use App\Http\Requests\Admin\QuestionRequest;
 use App\Models\Question;
@@ -21,7 +22,7 @@ class QuestionController extends Controller
     public function index(Request $request): JsonResponse
     {
         $page = Question::query()
-            ->with(['options', 'subject', 'topic', 'subtopic', 'schoolClass', 'entranceExam'])
+            ->with(['options', 'subject', 'topic', 'schoolClass', 'entranceExam'])
             ->withCount(['reports as open_reports_count' => fn ($q) => $q->where('status', 'open')])
             ->when($request->boolean('reported'), fn ($q) => $q->whereHas('reports', fn ($r) => $r->where('status', 'open')))
             ->when($request->integer('subject_id'), fn ($q, $v) => $q->where('subject_id', $v))
@@ -31,6 +32,8 @@ class QuestionController extends Controller
             ->when($request->string('source')->toString(), fn ($q, $v) => $q->where('source', $v))
             ->when($request->integer('class_id'), fn ($q, $v) => $q->where('class_id', $v))
             ->when($request->integer('exam_id'), fn ($q, $v) => $q->where('entrance_exam_id', $v))
+            ->when($request->string('missing')->toString() === 'hindi', fn ($q) => $q->where(fn ($w) => $w->whereNull('text_hi')->orWhere('text_hi', '')))
+            ->when($request->string('missing')->toString() === 'explanation', fn ($q) => $q->where(fn ($w) => $w->whereNull('explanation')->orWhere('explanation', '')))
             ->when(trim($request->string('search')->toString()), fn ($q, $v) => $this->search($q, $v))
             ->latest('updated_at')
             ->paginate(min(100, $request->integer('per_page', 50)));
@@ -64,19 +67,35 @@ class QuestionController extends Controller
 
     public function store(QuestionRequest $request): JsonResponse
     {
-        return $this->ok($this->bank->present($this->bank->save($request->validated(), null, $request->user()->id)), 201);
+        $saved = $this->bank->present($this->bank->save($request->validated(), null, $request->user()->id));
+        $this->flushCaches();
+
+        return $this->ok($saved, 201);
     }
 
     public function update(QuestionRequest $request, Question $question): JsonResponse
     {
+        $saved = $this->bank->present($this->bank->save($request->validated(), $question));
+        $this->flushCaches();
 
-        return $this->ok($this->bank->present($this->bank->save($request->validated(), $question)));
+        return $this->ok($saved);
+    }
+
+    /** PUT /admin/questions/{question}/status { status: active|draft|retired } */
+    public function updateStatus(Request $request, Question $question): JsonResponse
+    {
+        $status = $request->validate(['status' => ['required', 'in:active,draft,retired']])['status'];
+        $question->forceFill(['status' => $status])->save();
+        $this->flushCaches();
+
+        return $this->ok(['id' => (string) $question->id, 'status' => $question->status]);
     }
 
     /** Soft delete – past attempts keep referencing the question for result history. */
     public function destroy(Question $question): JsonResponse
     {
         $question->delete();
+        $this->flushCaches();
 
         return response()->json(null, 204);
     }
@@ -107,9 +126,46 @@ class QuestionController extends Controller
         return $this->ok($this->bank->present($question->fresh()));
     }
 
+    /** POST /admin/questions/{question}/options/{label}/image (multipart: image) — an image as the answer option A–D. */
+    public function uploadOptionImage(Request $request, Question $question, string $label): JsonResponse
+    {
+        $request->validate(
+            ['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:4096']],
+            ['image.max' => 'The image must be 4 MB or smaller.'],
+        );
+        $option = $question->options()->where('label', $label)->firstOrFail();
+        if ($option->image_path) {
+            Storage::disk('public')->delete($option->image_path);
+        }
+        $option->update(['image_path' => $request->file('image')->store('questions/options', 'public')]);
+
+        return $this->ok($this->bank->present($question->fresh()));
+    }
+
+    /** DELETE /admin/questions/{question}/options/{label}/image */
+    public function deleteOptionImage(Question $question, string $label): JsonResponse
+    {
+        $option = $question->options()->where('label', $label)->firstOrFail();
+        if ($option->image_path) {
+            Storage::disk('public')->delete($option->image_path);
+            $option->update(['image_path' => null]);
+        }
+
+        return $this->ok($this->bank->present($question->fresh()));
+    }
+
     /** POST /admin/questions/import (multipart: file) */
     public function import(ImportQuestionsRequest $request): JsonResponse
     {
-        return $this->ok($this->bank->import($request->file('file'), $request->user()->id));
+        $res = $this->bank->import($request->file('file'), $request->user()->id);
+        $this->flushCaches();
+
+        return $this->ok($res);
+    }
+
+    private function flushCaches(): void
+    {
+        AdminController::flushAnalyticsCache();
+        PublicCatalogController::flushCache();
     }
 }

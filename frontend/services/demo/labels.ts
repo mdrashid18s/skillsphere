@@ -1,5 +1,5 @@
 import type { SelectionLabels, TestSelection } from "@/types/catalog";
-import { BOARDS, CLASSES, EXAMS, findSubject, findTopic, subtopicName } from "./catalog.data";
+import { BOARDS, CLASSES, EXAMS, findSubject, findTopic } from "./catalog.data";
 
 export function labelsFor(sel: TestSelection): SelectionLabels {
   const subject = findSubject(sel.subjectId);
@@ -11,12 +11,11 @@ export function labelsFor(sel: TestSelection): SelectionLabels {
     exam: EXAMS.find((e) => e.id === sel.examId)?.shortName,
     subject: subject?.name,
     topic: topic?.name,
-    subtopic: sel.subtopicId ? subtopicName(sel.subtopicId) : undefined,
   };
 }
 
 export function titleFor(sel: TestSelection): string {
   const l = labelsFor(sel);
   const head = sel.category === "class" ? l.class : l.exam;
-  return `${head} · ${l.subject} · ${l.subtopic ?? l.topic}`;
+  return `${head} · ${l.subject} · ${l.topic}`;
 }

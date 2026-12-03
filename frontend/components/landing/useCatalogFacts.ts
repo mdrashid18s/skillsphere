@@ -43,6 +43,9 @@ export function useCatalogFacts() {
     /** Exams as { id: slug, label: short name } (for pickers). */
     exams: data?.exams.map((e) => ({ id: e.slug, label: e.shortName })) ?? null,
     classLevels: levels.length ? [...levels].sort((a, b) => a - b) : null,
+    /** Every class and exam with its page slug (for menus); null until loaded. */
+    classList: data ? [...data.classes].sort((a, b) => a.level - b.level) : null,
+    examList: data?.exams ?? null,
     freeTests: data?.freeTestLimit ?? 5,
     questions: data?.rules.totalQuestions ?? 50,
     minutes: data?.rules.durationMinutes ?? 60,

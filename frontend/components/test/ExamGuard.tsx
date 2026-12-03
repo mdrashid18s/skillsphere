@@ -1,6 +1,7 @@
 "use client";
 
 import { track } from "@/utils/tracker";
+import { flushTestLog, logTest } from "@/utils/testLog";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Maximize, MonitorSmartphone, X } from "lucide-react";
@@ -60,6 +61,81 @@ export function ExamGuard({
 
   useEffect(() => setSupported(canFullscreen()), []);
 
+  // Test log: every time the student leaves or returns (with the time away), app switches, copy / paste
+  // and right-click. Recorded whether or not the course's screen lock is on.
+  useEffect(() => {
+    if (!running) return;
+    let hiddenAt = 0;
+    let fsExitAt = 0;
+    let blurAt = 0;
+    let blurTimer: ReturnType<typeof setTimeout> | undefined;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        logTest(attemptId, "tab_hidden");
+      } else if (hiddenAt) {
+        logTest(attemptId, "tab_visible", { durationMs: Date.now() - hiddenAt });
+        hiddenAt = 0;
+      }
+    };
+    const onFullscreen = () => {
+      if (inFullscreen()) {
+        logTest(attemptId, "fullscreen_enter", fsExitAt ? { durationMs: Date.now() - fsExitAt } : {});
+        fsExitAt = 0;
+      } else {
+        fsExitAt = Date.now();
+        logTest(attemptId, "fullscreen_exit");
+      }
+    };
+    // Another window or app on top while this tab stays visible (a tab switch is logged as tab_hidden instead).
+    const onBlur = () => {
+      clearTimeout(blurTimer);
+      blurTimer = setTimeout(() => {
+        if (document.visibilityState === "visible" && !document.hasFocus()) {
+          blurAt = Date.now();
+          logTest(attemptId, "window_blur");
+        }
+      }, 300);
+    };
+    const onFocus = () => {
+      clearTimeout(blurTimer);
+      if (blurAt) {
+        logTest(attemptId, "window_focus", { durationMs: Date.now() - blurAt });
+        blurAt = 0;
+      }
+    };
+    const onCopy = () => logTest(attemptId, "copy");
+    const onPaste = () => logTest(attemptId, "paste");
+    const onMenu = () => logTest(attemptId, "right_click");
+    const onClose = () => {
+      logTest(attemptId, "page_close");
+      flushTestLog();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("paste", onPaste);
+    document.addEventListener("contextmenu", onMenu);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pagehide", onClose);
+    return () => {
+      clearTimeout(blurTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("contextmenu", onMenu);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pagehide", onClose);
+    };
+  }, [attemptId, running]);
+
+  useEffect(() => {
+    if (otherDevice) logTest(attemptId, "other_device");
+  }, [attemptId, otherDevice]);
+
   useEffect(() => {
     if (!active) return;
     const lost = (how: Flash["how"]) => {
@@ -71,10 +147,12 @@ export function ExamGuard({
       setUsed(Math.min(n, max));
       track({ category: "test", action: how === "tab" ? "left_window" : "left_fullscreen", status: "warning", data: { attemptId, warning: n } });
       if (n > max) {
+        logTest(attemptId, "left_submit", { data: { warning: n, max, how } });
         setFlash(null);
         onLeaveRef.current();
         return;
       }
+      logTest(attemptId, "warning_shown", { data: { warning: n, max, how } });
       setFlash({ n, how });
       attemptExtras
         .focusLost(attemptId)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Search, UserRound, X } from "lucide-react";
 import { activityService, type ActivityStudent } from "@/services/activity.service";
 import { formatRelative } from "@/utils/format";
@@ -10,7 +10,7 @@ import { cn } from "@/utils/cn";
  * Search box for one student: type an ID, name, email or mobile, pick from the list.
  * Shows the chosen student as a chip with a clear button.
  */
-export function StudentPicker({ value, onChange }: { value: ActivityStudent | null; onChange: (s: ActivityStudent | null) => void }) {
+export function StudentPicker({ value, onChange, meta }: { value: ActivityStudent | null; onChange: (s: ActivityStudent | null) => void; meta?: ReactNode }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<ActivityStudent[]>([]);
   const [open, setOpen] = useState(false);
@@ -64,6 +64,7 @@ export function StudentPicker({ value, onChange }: { value: ActivityStudent | nu
             {value.lastSeen ? ` · last seen ${formatRelative(value.lastSeen)}` : " · no activity yet"}
           </p>
         </div>
+        {meta}
         <button onClick={() => onChange(null)} className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-700 hover:border-navy-400">
           <X className="h-3.5 w-3.5" /> All students
         </button>

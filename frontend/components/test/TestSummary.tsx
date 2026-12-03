@@ -10,7 +10,8 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
     { k: "Category", v: labels.category },
     labels.class ? { k: "Class", v: `${labels.class}${labels.board ? ` · ${labels.board}` : ""}` } : { k: "Exam", v: labels.exam },
     { k: "Subject", v: labels.subject },
-    ...(labels.mode && !labels.subtopic ? [{ k: "Test type", v: labels.mode }] : [{ k: "Topic", v: labels.topic }, { k: "Subtopic", v: labels.subtopic }]),
+    { k: "Test type", v: labels.mode },
+    ...(labels.mode !== "Practice test" && labels.topic ? [{ k: "Topic", v: labels.topic }] : []),
   ];
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
@@ -33,7 +34,7 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
             <p className="text-xs text-navy-500">Total questions</p>
           </div>
           <div className="rounded-xl bg-accent-50 p-4">
-            <Clock className="h-5 w-5 text-accent-700" />
+            <Clock className="h-5 w-5 text-royal-700" />
             <p className="mt-2 font-display text-2xl font-bold text-navy-900">{config.durationMinutes} min</p>
             <p className="text-xs text-navy-500">Duration</p>
           </div>
@@ -68,9 +69,9 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
         </ul>
         <p className="mt-5 flex gap-2 rounded-xl bg-warning-50 px-3.5 py-3 text-xs text-warning-700">
           <AlertTriangle className="h-4 w-4 shrink-0" />{" "}
-          {labels.subtopic
-            ? "If there aren’t enough questions in this subtopic, related subtopics from the same topic are included."
-            : "Questions come from every topic of the subject, like the real exam. Plan your time across the whole paper."}
+          {labels.mode === "Practice test"
+            ? "Questions come from every topic of the subject. Plan your time across the whole paper."
+            : "Questions come from the whole topic. If it doesn’t have enough, related topics of the subject are included."}
         </p>
       </div>
     </motion.div>

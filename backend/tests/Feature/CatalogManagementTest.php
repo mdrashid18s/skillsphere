@@ -34,8 +34,10 @@ class CatalogManagementTest extends TestCase
         $topics = $this->postJson('/api/v1/admin/catalog/topics', ['name' => 'Programming', 'subjectId' => (int) $cs['id']])->assertCreated()->json('data.subjects');
         $topic = collect(collect($topics)->firstWhere('id', $cs['id'])['topics'])->firstWhere('name', 'Programming');
 
-        $this->postJson('/api/v1/admin/catalog/subtopics', ['name' => 'Loops', 'topicId' => (int) $topic['id']])->assertCreated();
-        $this->postJson('/api/v1/admin/catalog/subtopics', ['name' => 'loops', 'topicId' => (int) $topic['id']])->assertStatus(422)->assertJsonStructure(['errors' => ['name']]);
+        // No subtopics: the catalog ends at topics, and the topic list has no subtopics in it.
+        $this->assertArrayNotHasKey('subtopics', $topic);
+        $this->postJson('/api/v1/admin/catalog/subtopics', ['name' => 'Loops', 'topicId' => (int) $topic['id']])->assertNotFound();
+        $this->postJson('/api/v1/admin/catalog/topics', ['name' => 'programming', 'subjectId' => (int) $cs['id']])->assertStatus(422)->assertJsonStructure(['errors' => ['name']]);
         $this->postJson('/api/v1/admin/catalog/boards', ['name' => 'IB', 'description' => 'International Baccalaureate'])->assertCreated();
 
         // Students see the new exam and only its own subject in the wizard.
@@ -74,8 +76,8 @@ class CatalogManagementTest extends TestCase
     public function test_items_in_use_cannot_be_deleted_but_unused_ones_can(): void
     {
         (new SampleQuestionSeeder)->run(1);
-        $used = $this->subtopicOf('projectile-motion', 12)->id;
-        $this->deleteJson("/api/v1/admin/catalog/subtopics/{$used}")->assertStatus(409)->assertJsonPath('code', 'in_use');
+        $used = $this->subtopicOf('projectile-motion', 12)->topic_id;
+        $this->deleteJson("/api/v1/admin/catalog/topics/{$used}")->assertStatus(409)->assertJsonPath('code', 'in_use');
 
         $board = $this->postJson('/api/v1/admin/catalog/boards', ['name' => 'Temp board'])->json('data.boards');
         $id = collect($board)->firstWhere('name', 'Temp board')['id'];
@@ -94,7 +96,7 @@ class CatalogManagementTest extends TestCase
         $sub = $this->subtopicOf('projectile-motion', 12);
         $attempt = $this->postJson('/api/v1/attempts', [
             'category' => 'class', 'class_id' => SchoolClass::query()->where('level', 12)->value('id'), 'board_id' => 1,
-            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id, 'subtopic_id' => $sub->id,
+            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id,
         ])->assertCreated()->json('data');
 
         $this->assertCount(20, $attempt['questions']);
@@ -120,7 +122,7 @@ class CatalogManagementTest extends TestCase
         $sub = $this->subtopicOf('projectile-motion', 12);
         $attempt = $this->postJson('/api/v1/attempts', [
             'category' => 'class', 'class_id' => $class12, 'board_id' => 1,
-            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id, 'subtopic_id' => $sub->id,
+            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id,
         ])->assertCreated()->json('data');
         $this->assertCount(20, $attempt['questions']);
         $this->assertSame(25, $attempt['durationMinutes']);
@@ -163,7 +165,7 @@ class CatalogManagementTest extends TestCase
         $sub = $this->subtopicOf('projectile-motion', 12);
         $this->postJson('/api/v1/attempts', [
             'category' => 'class', 'class_id' => $class12, 'board_id' => 1,
-            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id, 'subtopic_id' => $sub->id,
+            'subject_id' => $sub->topic->subject_id, 'topic_id' => $sub->topic_id,
         ])->assertCreated()->assertJsonPath('data.integrity.screenLock', false)->assertJsonPath('data.integrity.maxWarnings', 1);
     }
 

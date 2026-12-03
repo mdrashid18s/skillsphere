@@ -22,11 +22,14 @@ export interface Subject extends CatalogItem {
   topicCount: number;
 }
 
+/** A topic: tests are always on a whole topic (there are no subtopics for students or admins). */
 export interface Topic extends CatalogItem {
   subjectId: string;
-  subtopicCount: number;
+  /** Active questions in the bank. */
+  questionCount: number;
 }
 
+/** Offline demo data only (the demo catalog still groups questions this way internally). */
 export interface Subtopic extends CatalogItem {
   topicId: string;
   questionCount: number;
@@ -40,10 +43,14 @@ export interface TestSelection {
   examId?: string;
   subjectId?: string;
   topicId?: string;
+  /** Offline demo data only (never sent to the API). */
   subtopicId?: string;
-  /** topic (default): one subtopic first; mock: full-length paper over the whole subject; pattern: exam-pattern paper; paper: practice paper. */
-  mode?: "topic" | "mock" | "pattern" | "paper";
-  /** Practice paper number (Set 1–10) for mode "paper". */
+  /**
+   * topic (default): one whole topic; practice: the whole subject.
+   * mock, pattern and paper only appear on tests taken before (no longer offered).
+   */
+  mode?: "topic" | "practice" | "mock" | "pattern" | "paper";
+  /** Practice paper number (Set 1–10) of an old mode "paper" test. */
   set?: string;
 }
 
@@ -55,6 +62,5 @@ export interface SelectionLabels {
   exam?: string;
   subject?: string;
   topic?: string;
-  subtopic?: string;
   mode?: string;
 }

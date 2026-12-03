@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\QuestionReport;
 use App\Models\Subscription;
@@ -136,30 +135,5 @@ class ReportController extends Controller
         }
 
         return $this->ok($report->load('user:id,name', 'question')->toApi());
-    }
-
-    /** GET /admin/audit-logs?userId=&entityType=&entityId=&q=&page= — what admins changed. */
-    public function auditLogs(Request $request): JsonResponse
-    {
-        $f = $request->validate([
-            'userId' => ['nullable', 'integer'],
-            'entityType' => ['nullable', 'string', 'max:60'],
-            'entityId' => ['nullable', 'string', 'max:60'],
-            'q' => ['nullable', 'string', 'max:80'],
-            'page' => ['nullable', 'integer', 'min:1'],
-        ]);
-        $like = isset($f['q']) ? '%'.addcslashes($f['q'], '%_\\').'%' : null;
-
-        $page = AuditLog::query()
-            ->when($f['userId'] ?? null, fn ($q, $v) => $q->where('user_id', $v))
-            ->when($f['entityType'] ?? null, fn ($q, $v) => $q->where('entity_type', $v))
-            ->when($f['entityId'] ?? null, fn ($q, $v) => $q->where('entity_id', $v))
-            ->when($like, fn ($q) => $q->where(fn ($w) => $w->where('action', 'like', $like)->orWhere('user_name', 'like', $like)->orWhere('path', 'like', $like)))
-            ->orderByDesc('id')->paginate(50);
-
-        return response()->json([
-            'data' => collect($page->items())->map(fn (AuditLog $a) => $a->toApi()),
-            'meta' => ['page' => $page->currentPage(), 'perPage' => $page->perPage(), 'total' => $page->total()],
-        ]);
     }
 }

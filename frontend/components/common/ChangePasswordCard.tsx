@@ -7,12 +7,16 @@ import { Button } from "@/components/common/Button";
 import { PasswordField } from "@/components/common/Input";
 import { useToast } from "@/contexts/ToastContext";
 import { passwordService } from "@/services/extras.service";
+import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/types/api";
 import { passwordError } from "@/utils/validation";
+import { cn } from "@/utils/cn";
 
 /** Change password (students and the super admin). Other devices are signed out. */
 export function ChangePasswordCard() {
   const toast = useToast();
+  const { user, refresh } = useAuth();
+  const isAuto = !!user?.hasAutoPassword;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -22,19 +26,20 @@ export function ChangePasswordCard() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const v = {
-      current: current ? undefined : "Enter your current password.",
-      next: passwordError(next) ?? (next && next === current ? "The new password must be different." : undefined),
+      current: isAuto || current ? undefined : "Enter your current password.",
+      next: passwordError(next) ?? (!isAuto && next && next === current ? "The new password must be different." : undefined),
       confirm: confirm === next ? undefined : "Passwords don't match.",
     };
     setErrors(v);
     if (v.current || v.next || v.confirm) return;
     setLoading(true);
     try {
-      await passwordService.change(current, next);
+      await passwordService.change(isAuto ? undefined : current, next);
+      await refresh();
       setCurrent("");
       setNext("");
       setConfirm("");
-      toast.success("Password changed", "Other devices have been signed out.");
+      toast.success(isAuto ? "Password updated" : "Password changed", "Other devices have been signed out.");
     } catch (err) {
       if (err instanceof ApiError && err.errors?.currentPassword) setErrors({ current: err.errors.currentPassword[0] });
       else if (err instanceof ApiError && err.errors?.password) setErrors({ next: err.errors.password[0] });
@@ -46,15 +51,25 @@ export function ChangePasswordCard() {
 
   return (
     <Card>
-      <CardHeader title="Change password" subtitle="Use at least 8 characters with letters and numbers. You'll be signed out on other devices." action={<KeyRound className="h-5 w-5 text-navy-400" />} />
+      <CardHeader
+        title={isAuto ? "Set your password" : "Change password"}
+        subtitle={
+          isAuto
+            ? "Your signup password was auto-generated. Choose your own password below (at least 8 characters with letters and numbers)."
+            : "Use at least 8 characters with letters and numbers. You'll be signed out on other devices."
+        }
+        action={<KeyRound className="h-5 w-5 text-navy-400" />}
+      />
       <CardBody>
-        <form onSubmit={submit} noValidate className="grid gap-5 sm:grid-cols-3">
-          <PasswordField floatingMessage label="Current password" autoComplete="current-password" icon={<Lock className="h-4 w-4" />} value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
+        <form onSubmit={submit} noValidate className={cn("grid gap-5", isAuto ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+          {!isAuto && (
+            <PasswordField floatingMessage label="Current password" autoComplete="current-password" icon={<Lock className="h-4 w-4" />} value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
+          )}
           <PasswordField floatingMessage label="New password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} />
           <PasswordField floatingMessage label="Confirm new password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
-          <div className="sm:col-span-3">
+          <div className={isAuto ? "sm:col-span-2" : "sm:col-span-3"}>
             <Button type="submit" loading={loading}>
-              Update password
+              {isAuto ? "Save password" : "Update password"}
             </Button>
           </div>
         </form>

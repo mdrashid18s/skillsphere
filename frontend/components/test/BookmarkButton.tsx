@@ -73,7 +73,7 @@ export function BookmarkButton({ questionId, compact = false, className }: { que
       title={on ? "Saved — click to remove" : "Save this question to revise later"}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-60",
-        on ? "border-accent-300 bg-accent-50 text-accent-800" : "border-navy-200 bg-white text-navy-600 hover:border-accent-300 hover:text-accent-800",
+        on ? "border-accent-300 bg-accent-50 text-royal-800" : "border-navy-200 bg-white text-navy-600 hover:border-accent-300 hover:text-royal-800",
         className,
       )}
     >

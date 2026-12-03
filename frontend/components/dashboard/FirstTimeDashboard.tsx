@@ -1,133 +1,244 @@
 "use client";
 
-import { useFillFacts } from "@/components/landing/useCatalogFacts";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowRight, BookOpen, Clock, GraduationCap, Lock, ListChecks, Save, Sparkles, Target, Trophy } from "lucide-react";
+import { Award, CheckCircle2, Flame, Lock, PlayCircle, Trophy } from "lucide-react";
 import { useSite } from "@/contexts/SiteContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCatalogFacts } from "@/components/landing/useCatalogFacts";
 import { Greeting } from "./Greeting";
+import { StatTile } from "./StatTile";
 import { StudentCoursesSection } from "./StudentCoursesSection";
 import { ButtonLink } from "@/components/common/Button";
-import { Card } from "@/components/common/Card";
+import { Card, CardBody, CardHeader } from "@/components/common/Card";
+import { ProgressBar } from "@/components/common/ProgressBar";
 
-const STEPS = [
-  { icon: ListChecks, title: "Pick a topic or paper", body: "Choose your class or exam, then a subject and a topic test, mock test or practice paper." },
-  { icon: Clock, title: "Answer {q} questions", body: "{time}. Every answer saves automatically." },
-  { icon: Target, title: "Get your skill score", body: "See your strengths, gap analysis, and what to practise next." },
-];
+/** Reusable locked analytics preview overlay: shows faded structure behind a crisp Lock badge. */
+function LockedCard({
+  title,
+  subtitle,
+  lockTitle,
+  startHref,
+  preview,
+}: {
+  title: string;
+  subtitle?: string;
+  lockTitle: string;
+  startHref: string;
+  preview: ReactNode;
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title={title} subtitle={subtitle} />
+      <CardBody>
+        <div className="relative overflow-hidden rounded-xl border border-navy-100 bg-surface/60 p-4">
+          <div className="pointer-events-none select-none opacity-35 blur-[1.5px]" aria-hidden>
+            {preview}
+          </div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/60 px-4 text-center backdrop-blur-[1px]">
+            <span className="grid h-10 w-10 place-items-center rounded-full border border-navy-200 bg-white text-royal-600 shadow-sm">
+              <Lock className="h-4 w-4" />
+            </span>
+            <p className="text-sm font-semibold text-navy-900">{lockTitle}</p>
+            <Link
+              href={startHref}
+              className="text-xs font-semibold text-royal-700 hover:text-royal-900 hover:underline"
+            >
+              Take your first test →
+            </Link>
+          </div>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
 
-const UNLOCKS = [
-  { icon: Target, title: "Skill score", body: "A 0–1000 score, updated after every test." },
-  { icon: BookOpen, title: "Topic mastery", body: "Which subtopics are strong and which need work." },
-  { icon: Sparkles, title: "10 practice papers", body: "Full-syllabus papers (Set 1–10) for every subject." },
-];
-
-const rise = (delay = 0) => ({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.4 } });
-
-/** Shown until the student completes a first test: everything points at starting that test (no empty charts). */
+/**
+ * Shown until the student completes their first test: renders the exact same dashboard layout
+ * (KPIs, Score over time graph, Topic mastery, Subject performance, Recent test & Enrolled course + Package card)
+ * with clean Lock overlays instead of empty screens.
+ */
 export function FirstTimeDashboard({ name }: { name: string }) {
-  const fill = useFillFacts();
   const { href } = useSite();
   const { profile } = useAuth();
-
-  // The start page presets the student's own class or exam.
+  const facts = useCatalogFacts();
   const startHref = href("/test/start");
+  const activeCourseName = profile?.currentClass
+    ? `Class ${profile.currentClass}`
+    : profile?.targetExam ?? null;
 
   return (
     <div className="space-y-6">
-      {/* Card: only the greeting. Everything else sits below it. */}
-      <Greeting name={name} />
-
-      <motion.section {...rise(0.04)} className="grid items-center gap-6 rounded-2xl border border-navy-100 bg-white p-6 shadow-card sm:p-7 lg:grid-cols-[1.25fr_1fr]">
-        <div>
-          <p className="text-xl font-bold text-navy-900 sm:text-2xl">
-            Ready for your <span className="text-accent-600">first test?</span>
-          </p>
-          <p className="mt-2 max-w-lg text-navy-500">One 50-question test is all it takes. We’ll turn your answers into a skill score, your strong topics and a clear next step.</p>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href={startHref} size="lg" variant="accent" rightIcon={<ArrowRight className="h-4 w-4" />}>
-              Start Your Free Trial
+      <Greeting
+        name={name}
+        courseName={activeCourseName}
+        subtitle={
+          activeCourseName
+            ? `Your ${activeCourseName} workspace is ready. Take your first ${facts.questions}-question test to unlock your scores and analytics.`
+            : "Take your first test to unlock your percentage, rank, subject scores and topic mastery."
+        }
+        action={
+          <>
+            <ButtonLink href={startHref} leftIcon={<PlayCircle />}>
+              Start first test
             </ButtonLink>
-            <ButtonLink href={href("/profile")} size="lg" variant="outline">
-              Complete your profile
+            <ButtonLink href={href("/profile")} variant="outline">
+              Complete profile
             </ButtonLink>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* What the first test unlocks. */}
-        <div data-card className="rounded-2xl border border-navy-100 bg-surface p-5">
-          <div className="flex items-center gap-4">
-            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-[5px] border-navy-100 bg-white">
-              <Lock className="h-5 w-5 text-accent-600" />
-            </div>
+      {/* 4 KPI tiles matching the live dashboard, locked until first submission */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile
+          index={0}
+          label="Overall percentage"
+          value={0}
+          format={() => "—"}
+          icon={<Award />}
+          tone="indigo"
+          footer={
+            <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
+              <Lock className="h-3.5 w-3.5 text-royal-600" /> Unlocks after your first test
+            </p>
+          }
+        />
+        <StatTile
+          index={1}
+          label="Rank"
+          value={0}
+          format={() => "—"}
+          icon={<Trophy />}
+          tone="info"
+          href="/leaderboard"
+          footer={
+            <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
+              <Lock className="h-3.5 w-3.5 text-royal-600" /> Appears after your first test
+            </p>
+          }
+        />
+        <StatTile
+          index={2}
+          label="Tests completed"
+          value={0}
+          icon={<CheckCircle2 />}
+          tone="success"
+          footer={
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">Skill score</p>
-              <p className="mt-0.5 font-display text-base font-semibold text-navy-900">Unlocks after your first test</p>
+              <div className="flex items-baseline justify-between text-[12px]">
+                <span className="text-navy-500">This week</span>
+                <span className="font-semibold tabular-nums text-navy-800">0 / 5</span>
+              </div>
+              <ProgressBar value={0} tone="success" className="mt-1.5" label="Weekly goal progress" />
             </div>
-          </div>
-          <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-            {[
-              ["50", "questions"],
-              ["60", "minutes"],
-              ["Auto", "saved"],
-            ].map(([v, l]) => (
-              <div key={l} className="rounded-xl bg-white px-2 py-2.5 ring-1 ring-inset ring-navy-100">
-                <dt className="sr-only">{l}</dt>
-                <dd className="font-display text-lg font-bold text-navy-900">{v}</dd>
-                <dd className="text-xs text-navy-500">{l}</dd>
+          }
+        />
+        <StatTile
+          index={3}
+          label="Current streak"
+          value={0}
+          format={() => "0 days"}
+          icon={<Flame />}
+          tone="orange"
+          footer={
+            <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-navy-300" aria-hidden />
+              Take a test today to start one
+            </p>
+          }
+        />
+      </div>
+
+      {/* Score over time graph (locked preview) */}
+      <LockedCard
+        title={activeCourseName ? `Score over time · ${activeCourseName}` : "Score over time"}
+        subtitle="Percentage trend across your submitted tests"
+        lockTitle="Score graph unlocks after your first test"
+        startHref={startHref}
+        preview={
+          <svg viewBox="0 0 600 130" className="h-36 w-full">
+            <line x1="20" y1="25" x2="580" y2="25" stroke="#CBD5E1" strokeDasharray="4 4" />
+            <line x1="20" y1="65" x2="580" y2="65" stroke="#CBD5E1" strokeDasharray="4 4" />
+            <line x1="20" y1="105" x2="580" y2="105" stroke="#CBD5E1" strokeDasharray="4 4" />
+            <path
+              d="M25,95 C110,82 175,68 250,58 C340,46 420,52 570,22"
+              fill="none"
+              stroke="#3B5BDB"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            {[25, 160, 295, 430, 570].map((cx, idx) => (
+              <circle key={cx} cx={cx} cy={[95, 74, 56, 48, 22][idx]} r="5" fill="#1C2541" />
+            ))}
+          </svg>
+        }
+      />
+
+      {/* Topic mastery (locked preview) */}
+      <LockedCard
+        title="Topic mastery"
+        subtitle="Weighted by question difficulty"
+        lockTitle="Topic mastery unlocks after your first test"
+        startHref={startHref}
+        preview={
+          <div className="space-y-3 py-1">
+            {[78, 54, 38].map((w, i) => (
+              <div key={i} className="space-y-1.5">
+                <div className="flex justify-between text-xs font-medium text-navy-700">
+                  <span>Topic {i + 1}</span>
+                  <span>{w}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-navy-100">
+                  <div className="h-full rounded-full bg-royal-500" style={{ width: `${w}%` }} />
+                </div>
               </div>
             ))}
-          </dl>
-        </div>
-      </motion.section>
+          </div>
+        }
+      />
 
-      <StudentCoursesSection />
+      {/* Subject performance (locked preview) */}
+      <LockedCard
+        title="Subject performance"
+        subtitle="Average percentage and topic breakdown per subject"
+        lockTitle="Subject performance unlocks after your first test"
+        startHref={startHref}
+        preview={
+          <div className="grid gap-3 sm:grid-cols-3">
+            {["Subject 1", "Subject 2", "Subject 3"].map((lbl, idx) => (
+              <div key={lbl} className="rounded-xl border border-navy-100 bg-white p-3.5">
+                <p className="text-xs font-semibold text-navy-700">{lbl}</p>
+                <p className="mt-1 font-display text-lg font-bold text-navy-900">{[76, 62, 84][idx]}%</p>
+                <div className="mt-2 h-1.5 rounded-full bg-navy-100">
+                  <div className="h-full rounded-full bg-royal-500" style={{ width: `${[76, 62, 84][idx]}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        }
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <motion.div {...rise(0.14)}>
-          <Card className="h-full p-6">
-            <h2 className="font-display text-[15px] font-semibold text-navy-900">How your first test works</h2>
-            <ol className="mt-5 grid gap-5 sm:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <li key={s.title}>
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-full icon-chip font-display text-sm font-bold">{i + 1}</span>
-                    <s.icon className="h-4 w-4 text-navy-400" aria-hidden />
-                  </div>
-                  <p className="mt-3 font-semibold text-navy-900">{fill(s.title)}</p>
-                  <p className="mt-1 text-sm text-navy-500">{fill(s.body)}</p>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-6 flex items-center gap-2 rounded-xl bg-primary-50 px-4 py-3 text-sm text-navy-600">
-              <Save className="h-4 w-4 shrink-0 text-navy-500" /> Lost connection or refreshed the page? You continue exactly where you left off.
+      {/* Recent test result (locked preview) */}
+      <LockedCard
+        title={activeCourseName ? `Recent test result · ${activeCourseName}` : "Recent test result"}
+        lockTitle="Your latest test result will appear here"
+        startHref={startHref}
+        preview={
+          <div className="flex items-center gap-4 py-1">
+            <div className="grid h-12 w-12 place-items-center rounded-full border-4 border-navy-200 text-xs font-bold text-navy-600">
+              —%
             </div>
-          </Card>
-        </motion.div>
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3.5 w-44 rounded bg-navy-100" />
+              <div className="h-2.5 w-28 rounded bg-navy-100" />
+            </div>
+          </div>
+        }
+      />
 
-        <motion.div {...rise(0.2)}>
-          <Card className="h-full p-6">
-            <h2 className="font-display text-[15px] font-semibold text-navy-900">You’ll unlock</h2>
-            <ul className="mt-5 space-y-4">
-              {UNLOCKS.map((u) => (
-                <li key={u.title} className="flex gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
-                    <u.icon className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <p className="font-semibold text-navy-900">{fill(u.title)}</p>
-                    <p className="mt-0.5 text-sm text-navy-500">{fill(u.body)}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <ButtonLink href={startHref} className="mt-6 w-full" rightIcon={<ArrowRight className="h-4 w-4" />}>
-              Take the test
-            </ButtonLink>
-          </Card>
-        </motion.div>
-      </div>
+      {/* Enrolled course card + actual Package Card neatly below */}
+      <StudentCoursesSection />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PublicCatalogController;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
@@ -113,6 +114,7 @@ class SubscriptionController extends Controller
     public function resetDefaults(): JsonResponse
     {
         (new PlanSeeder)->run();
+        $this->flushCaches();
 
         return $this->ok([
             'message' => 'Course plans restored to default configuration.',
@@ -146,6 +148,7 @@ class SubscriptionController extends Controller
                 ]);
             }
         }
+        $this->flushCaches();
 
         return $this->ok($this->subscriptions->plans(false));
     }
@@ -153,7 +156,11 @@ class SubscriptionController extends Controller
     /** POST /admin/plans */
     public function storePlan(Request $request): JsonResponse
     {
-        Plan::query()->create($this->planAttributes($request));
+        $attrs = $this->planAttributes($request);
+        // No order given: the new plan goes last.
+        $attrs['sort_order'] ??= ((int) Plan::query()->max('sort_order')) + 1;
+        Plan::query()->create($attrs);
+        $this->flushCaches();
 
         return $this->ok($this->subscriptions->plans(false), 201);
     }
@@ -161,15 +168,30 @@ class SubscriptionController extends Controller
     /** PUT /admin/plans/{plan} */
     public function updatePlan(Request $request, Plan $plan): JsonResponse
     {
-        $plan->update($this->planAttributes($request));
+        $attrs = $this->planAttributes($request);
+        // No order given: the plan keeps its place.
+        $attrs['sort_order'] ??= $plan->sort_order;
+        $plan->update($attrs);
+        $this->flushCaches();
 
         return $this->ok($this->subscriptions->plans(false));
+    }
+
+    /** PUT /admin/plans/{plan}/status { isActive: bool } */
+    public function updatePlanStatus(Request $request, Plan $plan): JsonResponse
+    {
+        $isActive = $request->validate(['isActive' => ['required', 'boolean']])['isActive'];
+        $plan->forceFill(['is_active' => $isActive])->save();
+        $this->flushCaches();
+
+        return $this->ok(['id' => (string) $plan->id, 'isActive' => (bool) $plan->is_active]);
     }
 
     /** DELETE /admin/plans/{plan} — past subscriptions keep their plan name snapshot. */
     public function destroyPlan(Plan $plan): JsonResponse
     {
         $plan->delete();
+        $this->flushCaches();
 
         return $this->ok($this->subscriptions->plans(false));
     }
@@ -178,8 +200,16 @@ class SubscriptionController extends Controller
     public function updateFreeTests(Request $request): JsonResponse
     {
         $limit = $request->validate(['limit' => ['required', 'integer', 'min:0', 'max:1000']])['limit'];
+        $res = ['freeTestLimit' => $this->subscriptions->setFreeTestLimit($limit, $request->user()->id)];
+        $this->flushCaches();
 
-        return $this->ok(['freeTestLimit' => $this->subscriptions->setFreeTestLimit($limit, $request->user()->id)]);
+        return $this->ok($res);
+    }
+
+    private function flushCaches(): void
+    {
+        PublicCatalogController::flushCache();
+        AdminController::flushAnalyticsCache();
     }
 
     /** @return array<string, mixed> */

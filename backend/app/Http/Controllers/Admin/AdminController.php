@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AdaptiveConfigRequest;
-use App\Http\Requests\Admin\SkillWeightsRequest;
 use App\Models\DifficultySetting;
 use App\Models\EntranceExam;
 use App\Models\PerformanceAnalytic;
@@ -17,77 +16,162 @@ use App\Models\Subtopic;
 use App\Models\TestResult;
 use App\Models\User;
 use App\Services\AdaptiveEngine\AdaptiveConfig;
-use App\Services\Scoring\SkillScoreService;
+use App\Services\Scoring\ProgressService;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** Read/config endpoints for the admin panel. Each route carries its own permission middleware. */
 class AdminController extends Controller
 {
+    public const ANALYTICS_CACHE_KEY = 'admin:analytics';
+
+    public static function flushAnalyticsCache(): void
+    {
+        Cache::forget(self::ANALYTICS_CACHE_KEY);
+    }
+
     /** GET /admin/analytics */
     public function analytics(): JsonResponse
     {
-        $since = LocalTime::now()->subDays(29)->startOfDay();
-        $daily = PerformanceAnalytic::query()->where('dimension', 'platform')->where('date', '>=', $since)->orderBy('date')->get()->keyBy(fn ($r) => $r->date->toDateString());
-        $days = collect(range(0, 29))->map(fn ($i) => $since->copy()->addDays($i))->map(fn ($d) => ['date' => $d->toIso8601String(), 'attempts' => (int) ($daily[$d->toDateString()]->attempts ?? 0)]);
+        return $this->ok(Cache::remember(self::ANALYTICS_CACHE_KEY, 60, function () {
+            $since = LocalTime::now()->subDays(29)->startOfDay();
+            $daily = PerformanceAnalytic::query()->where('dimension', 'platform')->where('date', '>=', $since)->orderBy('date')->get()->keyBy(fn ($r) => $r->date->toDateString());
+            $days = collect(range(0, 29))->map(fn ($i) => $since->copy()->addDays($i))->map(fn ($d) => ['date' => $d->toIso8601String(), 'attempts' => (int) ($daily[$d->toDateString()]->attempts ?? 0)]);
 
-        $subjects = PerformanceAnalytic::query()->where('dimension', 'subject')->where('date', '>=', $since)
-            ->selectRaw('dimension_id, SUM(questions_correct) AS c, SUM(questions_answered) AS a')->groupBy('dimension_id')->get();
-        $names = Subject::query()->pluck('name', 'id');
+            $subjects = PerformanceAnalytic::query()->where('dimension', 'subject')->where('date', '>=', $since)
+                ->selectRaw('dimension_id, SUM(questions_correct) AS c, SUM(questions_answered) AS a')->groupBy('dimension_id')->get();
+            $names = Subject::query()->pluck('name', 'id');
+            $subjectAccuracy = $subjects
+                ->groupBy(fn ($s) => trim((string) ($names[$s->dimension_id] ?? '—')))
+                ->map(function ($rows, $subject) {
+                    $correct = $rows->sum('c');
+                    $answered = $rows->sum('a');
+                    return [
+                        'subject' => $subject,
+                        'accuracy' => $answered ? (int) round($correct / $answered * 100) : 0,
+                    ];
+                })
+                ->sortByDesc('accuracy')
+                ->values();
 
-        return $this->ok([
-            'totals' => [
-                'students' => User::query()->where('role', User::ROLE_STUDENT)->count(),
-                'questions' => Question::query()->count(),
-                'attempts' => $days->sum('attempts'),
-                'avgAccuracy' => (int) round(TestResult::query()->where('created_at', '>=', $since)->avg('accuracy') ?? 0),
-                'activeSubscribers' => Subscription::query()->current()->distinct()->count('user_id'),
-                'pendingRequests' => Subscription::query()->where('status', Subscription::PENDING)->count(),
-            ],
-            'attemptsByDay' => $days->values(),
-            'subjectAccuracy' => $subjects->map(fn ($s) => ['subject' => $names[$s->dimension_id] ?? '—', 'accuracy' => $s->a ? (int) round($s->c / $s->a * 100) : 0])->values(),
-            'difficultyMix' => collect(Question::DIFFICULTIES)->mapWithKeys(fn ($d) => [$d => Question::query()->where('difficulty', $d)->count()]),
-        ]);
+            $questionStats = Question::query()->selectRaw("
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
+                SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) AS inactive_count,
+                SUM(CASE WHEN text_hi IS NOT NULL AND text_hi != '' THEN 1 ELSE 0 END) AS bilingual_count,
+                SUM(CASE WHEN class_id IS NOT NULL THEN 1 ELSE 0 END) AS class_count,
+                SUM(CASE WHEN entrance_exam_id IS NOT NULL THEN 1 ELSE 0 END) AS entrance_count
+            ")->first();
+
+            $topSubjects = Question::query()
+                ->join('subjects', 'subjects.id', '=', 'questions.subject_id')
+                ->selectRaw('subjects.name AS subject, COUNT(*) AS count')
+                ->groupBy('subjects.name')
+                ->orderByDesc('count')
+                ->limit(6)
+                ->get()
+                ->map(fn ($r) => ['subject' => $r->subject, 'count' => (int) $r->count])
+                ->values();
+
+            return [
+                'totals' => [
+                    'students' => User::query()->where('role', User::ROLE_STUDENT)->count(),
+                    'questions' => Question::query()->count(),
+                    'attempts' => TestResult::query()->count(),
+                    'avgAccuracy' => (int) round(TestResult::query()->where('created_at', '>=', $since)->avg('accuracy') ?? 0),
+                    'activeSubscribers' => Subscription::query()->current()->distinct()->count('user_id'),
+                    'pendingRequests' => Subscription::query()->where('status', Subscription::PENDING)->count(),
+                ],
+                'attemptsByDay' => $days->values(),
+                'subjectAccuracy' => $subjectAccuracy,
+                'difficultyMix' => collect(Question::DIFFICULTIES)->mapWithKeys(fn ($d) => [$d => Question::query()->where('difficulty', $d)->count()]),
+                'questionBreakdown' => [
+                    'active' => (int) ($questionStats->active_count ?? 0),
+                    'inactive' => (int) ($questionStats->inactive_count ?? 0),
+                    'bilingual' => (int) ($questionStats->bilingual_count ?? 0),
+                    'classCount' => (int) ($questionStats->class_count ?? 0),
+                    'entranceCount' => (int) ($questionStats->entrance_count ?? 0),
+                    'topSubjects' => $topSubjects,
+                ],
+            ];
+        }));
     }
 
-    /** GET /admin/students */
-    public function students(SubscriptionService $subscriptions): JsonResponse
+    /** GET /admin/students (?page=&per_page=&search=&status=) */
+    public function students(Request $request, SubscriptionService $subscriptions): JsonResponse
     {
-        $scores = SkillScore::query()->where('level', SkillScore::OVERALL)->pluck('score', 'user_id');
-        $active = Subscription::query()->current()->withCount('attempts')->orderBy('id')->get()->filter(fn (Subscription $s) => $s->testsLeft() !== 0)->groupBy('user_id');
-        $pending = Subscription::query()->where('status', Subscription::PENDING)->get()->groupBy('user_id');
+        $search = trim($request->string('search')->toString());
+        $status = $request->string('status')->toString();
+
+        $query = User::query()
+            ->where('role', User::ROLE_STUDENT)
+            ->when($status !== '' && $status !== 'all', fn ($q) => $q->where('status', $status))
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.addcslashes($search, '%_\\').'%';
+                $q->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('mobile', 'like', $like));
+            })
+            ->with(['profile:user_id,current_class,target_exam'])
+            ->withCount(['results', 'attempts'])
+            ->withMax('results', 'created_at')
+            ->latest('id');
+
+        if ($request->filled('page')) {
+            $page = $query->paginate(min(100, max(1, $request->integer('per_page', 50))));
+            $users = collect($page->items());
+            $meta = ['page' => $page->currentPage(), 'perPage' => $page->perPage(), 'total' => $page->total()];
+        } else {
+            $users = $query->limit(2000)->get();
+            $meta = null;
+        }
+
+        $userIds = $users->pluck('id')->all();
+        if ($userIds === []) {
+            return $meta ? response()->json(['data' => [], 'meta' => $meta]) : $this->ok([]);
+        }
+
+        $scores = SkillScore::query()->where('level', SkillScore::OVERALL)->whereIn('user_id', $userIds)->pluck('score', 'user_id');
+        // Overall percentage: the average marks % of each student's tests (a negative total counts as 0).
+        $percents = DB::table('test_results')->where('max_score', '>', 0)->whereIn('user_id', $userIds)->groupBy('user_id')
+            ->selectRaw('user_id, AVG((CASE WHEN score < 0 THEN 0 ELSE score END) * 100.0 / max_score) AS pct')
+            ->pluck('pct', 'user_id');
+        $active = Subscription::query()->current()->whereIn('user_id', $userIds)->withCount('attempts')->orderBy('id')->get()->filter(fn (Subscription $s) => $s->testsLeft() !== 0)->groupBy('user_id');
+        $pending = Subscription::query()->where('status', Subscription::PENDING)->whereIn('user_id', $userIds)->get()->groupBy('user_id');
         $freeLimit = $subscriptions->freeTestLimit();
         $byTrack = DB::table('test_attempts')->join('tests', 'tests.id', '=', 'test_attempts.test_id')
+            ->whereIn('test_attempts.user_id', $userIds)
             ->selectRaw('test_attempts.user_id AS uid, SUM(CASE WHEN tests.class_id IS NOT NULL THEN 1 ELSE 0 END) AS c, SUM(CASE WHEN tests.class_id IS NULL THEN 1 ELSE 0 END) AS e')
             ->groupBy('test_attempts.user_id')->get()->keyBy('uid');
         // Free tests cover only the track of each student's first test.
         $firstTrack = DB::table('test_attempts')->join('tests', 'tests.id', '=', 'test_attempts.test_id')
-            ->whereIn('test_attempts.id', DB::table('test_attempts')->selectRaw('MIN(id)')->groupBy('user_id'))
+            ->whereIn('test_attempts.id', DB::table('test_attempts')->whereIn('user_id', $userIds)->selectRaw('MIN(id)')->groupBy('user_id'))
             ->get(['test_attempts.user_id', 'tests.class_id'])->mapWithKeys(fn ($r) => [$r->user_id => $r->class_id ? 'class' : 'entrance']);
 
-        return $this->ok(User::query()->where('role', User::ROLE_STUDENT)
-            ->withCount(['results', 'attempts'])->withMax('results', 'created_at')->latest('id')->limit(1000)->get()
-            ->map(fn (User $u) => [
-                'id' => (string) $u->id,
-                'name' => $u->name,
-                'email' => $u->email,
-                'mobile' => $u->mobile,
-                'verified' => $u->isVerified(),
-                'testsTaken' => $u->results_count,
-                'testsStarted' => $u->attempts_count,
-                'freeTrack' => $firstTrack[$u->id] ?? null,
-                'freeTestsLeft' => max(0, $freeLimit + (int) $u->bonus_free_tests - (int) (isset($firstTrack[$u->id]) ? ($firstTrack[$u->id] === 'class' ? $byTrack[$u->id]->c : $byTrack[$u->id]->e) : 0)),
-                'plans' => ($active[$u->id] ?? collect())->map(fn (Subscription $s) => ['planName' => $s->plan_name, 'testsLeft' => $s->testsLeft(), 'endsAt' => $s->ends_at?->toIso8601String()])->values(),
-                'pendingPlans' => ($pending[$u->id] ?? collect())->pluck('plan_name')->values(),
-                'skillScore' => (int) ($scores[$u->id] ?? 0),
-                'lastActiveAt' => ($u->results_max_created_at ? Carbon::parse($u->results_max_created_at) : $u->updated_at)->toIso8601String(),
-                'status' => $u->status,
-            ]));
+        $mapped = $users->map(fn (User $u) => [
+            'id' => (string) $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'mobile' => $u->mobile,
+            'verified' => $u->isVerified(),
+            'currentClass' => $u->profile?->current_class ? (int) $u->profile->current_class : null,
+            'targetExam' => $u->profile?->target_exam,
+            'testsTaken' => $u->results_count,
+            'testsStarted' => $u->attempts_count,
+            'freeTrack' => $firstTrack[$u->id] ?? null,
+            'freeTestsLeft' => max(0, $freeLimit + (int) $u->bonus_free_tests - (int) (isset($firstTrack[$u->id]) ? ($firstTrack[$u->id] === 'class' ? $byTrack[$u->id]->c : $byTrack[$u->id]->e) : 0)),
+            'plans' => ($active[$u->id] ?? collect())->map(fn (Subscription $s) => ['planName' => $s->plan_name, 'testsLeft' => $s->testsLeft(), 'endsAt' => $s->ends_at?->toIso8601String()])->values(),
+            'pendingPlans' => ($pending[$u->id] ?? collect())->pluck('plan_name')->values(),
+            'skillScore' => (int) ($scores[$u->id] ?? 0),
+            'overallPercent' => isset($percents[$u->id]) ? round((float) $percents[$u->id], 1) : null,
+            'lastActiveAt' => ($u->results_max_created_at ? Carbon::parse($u->results_max_created_at) : $u->updated_at)->toIso8601String(),
+            'status' => $u->status,
+        ])->values();
+
+        return $meta ? response()->json(['data' => $mapped, 'meta' => $meta]) : $this->ok($mapped);
     }
 
     /** PUT /admin/students/{student}/status { status: active|suspended } — suspending signs the student out. */
@@ -99,38 +183,266 @@ class AdminController extends Controller
         if ($status === 'suspended') {
             $student->tokens()->delete();
         }
+        self::flushAnalyticsCache();
 
         return $this->ok(['id' => (string) $student->id, 'status' => $student->status]);
     }
 
-    /** GET /admin/results */
-    public function results(): JsonResponse
+    /** GET /admin/results (?page=&per_page=) */
+    public function results(Request $request): JsonResponse
     {
-        return $this->ok(TestResult::query()->with(['user', 'attempt.test'])
-            ->latest('id')->limit(500)->get()->map(fn (TestResult $r) => [
-                'attemptId' => $r->attempt->public_id,
-                'student' => $r->user->name,
-                'email' => $r->user->email,
-                'title' => $r->attempt->test->title,
-                'score' => $r->score,
-                'maxScore' => $r->max_score,
-                'accuracy' => $r->accuracy,
-                'status' => $r->attempt->status,
-                'focusLosses' => (int) $r->attempt->focus_losses,
-                'lateAnswers' => (int) $r->attempt->late_answers,
-                'submitReason' => $r->attempt->submit_reason,
-                'submittedAt' => $r->attempt->submitted_at->toIso8601String(),
+        $query = TestResult::query()->with(['user', 'attempt.test'])->latest('id');
+        if ($request->filled('page')) {
+            $page = $query->paginate(min(100, max(1, $request->integer('per_page', 50))));
+
+            return response()->json([
+                'data' => collect($page->items())->map(fn (TestResult $r) => $this->formatResultRow($r))->values(),
+                'meta' => ['page' => $page->currentPage(), 'perPage' => $page->perPage(), 'total' => $page->total()],
+            ]);
+        }
+
+        return $this->ok($query->limit(500)->get()->map(fn (TestResult $r) => $this->formatResultRow($r)));
+    }
+
+    /** GET /admin/results/students — one grouped row per student with submitted results, ordered by rank. */
+    public function resultStudents(): JsonResponse
+    {
+        $grouped = TestResult::query()
+            ->selectRaw('user_id, COUNT(*) AS tests_count, MAX(id) AS latest_result_id')
+            ->whereNotNull('user_id')
+            ->groupBy('user_id')
+            ->orderByDesc('latest_result_id')
+            ->limit(1000)
+            ->get();
+
+        $userIds = $grouped->pluck('user_id')->values();
+        $users = User::query()
+            ->whereIn('id', $userIds)
+            ->with(['profile:user_id,current_class,target_exam,active_track'])
+            ->get(['id', 'name', 'email', 'mobile', 'status', 'role'])
+            ->keyBy('id');
+
+        $activePlans = Subscription::query()->current()->withCount('attempts')->orderBy('id')
+            ->whereIn('user_id', $userIds)->get()
+            ->filter(fn (Subscription $s) => $s->testsLeft() !== 0)
+            ->groupBy('user_id');
+
+        $ranks = $this->courseRanksData($userIds);
+
+        return $this->ok($grouped->map(function ($g) use ($users, $activePlans, $ranks) {
+            $u = $users->get($g->user_id);
+            $plans = ($activePlans->get($g->user_id) ?? collect())->pluck('plan_name')->filter()->unique()->values()->all();
+            $courses = array_values(array_filter([
+                $u?->profile?->current_class ? 'Class '.$u->profile->current_class : null,
+                $u?->profile?->target_exam,
             ]));
+            $rank = $u ? $this->resolveStudentRank($u, $ranks) : null;
+
+            return [
+                'userId' => (string) $g->user_id,
+                'name' => $u?->name ?? 'Deleted student',
+                'email' => $u?->email ?? '',
+                'mobile' => $u?->mobile,
+                'plans' => $plans,
+                'courses' => $courses,
+                'testsCount' => (int) $g->tests_count,
+                'rank' => $rank,
+                'courseRanks' => array_values($ranks['byUserCourse'][(int) $g->user_id] ?? []),
+            ];
+        })->sortBy(fn ($row) => [
+            $row['rank']['position'] ?? PHP_INT_MAX,
+            -($row['rank']['avgPct'] ?? -1),
+            -$row['testsCount'],
+        ])->values());
+    }
+
+    /** GET /admin/results/students/{student} — full test result history for one student. */
+    public function studentResults(User $student, ProgressService $progress): JsonResponse
+    {
+        $student->load('profile:user_id,current_class,target_exam,active_track');
+        $plans = Subscription::query()->current()->withCount('attempts')
+            ->where('user_id', $student->id)->orderBy('id')->get()
+            ->filter(fn (Subscription $s) => $s->testsLeft() !== 0)
+            ->pluck('plan_name')->filter()->unique()->values()->all();
+        $courses = array_values(array_filter([
+            $student->profile?->current_class ? 'Class '.$student->profile->current_class : null,
+            $student->profile?->target_exam,
+        ]));
+
+        $prog = $progress->for($student);
+        $rank = $prog['rank'] ? [
+            'position' => $prog['rank']['position'],
+            'of' => $prog['rank']['of'],
+            'courseName' => $prog['course']['name'] ?? null,
+        ] : $this->resolveStudentRank($student, $this->courseRanksData(collect([$student->id])));
+
+        $results = TestResult::query()
+            ->where('user_id', $student->id)
+            ->with(['user', 'attempt.test'])
+            ->latest('id')
+            ->limit(1000)
+            ->get()
+            ->map(fn (TestResult $r) => $this->formatResultRow($r))
+            ->values();
+
+        return $this->ok([
+            'student' => [
+                'userId' => (string) $student->id,
+                'name' => $student->name,
+                'email' => $student->email,
+                'mobile' => $student->mobile,
+                'plans' => $plans,
+                'courses' => $courses,
+                'rank' => $rank,
+            ],
+            'results' => $results,
+        ]);
+    }
+
+    /**
+     * Compute per-course leaderboard rank for all active students in one batched query.
+     *
+     * @param  \Illuminate\Support\Collection<int, int|string>  $userIds
+     * @return array{byUserCourse: array<int, array<string, array{position: int, of: int, courseName: ?string, avgPct: float}>>, latestCourse: array<int, string>, classIdByLevel: array<int, int>, examIdByName: array<string, int>}
+     */
+    private function courseRanksData($userIds): array
+    {
+        $classNames = SchoolClass::query()->pluck('name', 'id');
+        $classIdByLevel = SchoolClass::query()->pluck('id', 'level')->map(fn ($id) => (int) $id)->all();
+        $exams = EntranceExam::query()->get(['id', 'name', 'short_name']);
+        $examNames = $exams->pluck('short_name', 'id');
+        $examIdByName = [];
+        foreach ($exams as $ex) {
+            $examIdByName[$ex->short_name] = (int) $ex->id;
+            $examIdByName[$ex->name] = (int) $ex->id;
+        }
+
+        $boardRows = DB::table('test_results')
+            ->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
+            ->join('tests', 'tests.id', '=', 'test_attempts.test_id')
+            ->join('users', 'users.id', '=', 'test_results.user_id')
+            ->where('users.role', User::ROLE_STUDENT)
+            ->where('users.status', '!=', 'suspended')
+            ->groupBy('users.id', 'tests.class_id', 'tests.entrance_exam_id')
+            ->selectRaw('users.id AS user_id, tests.class_id, tests.entrance_exam_id, COUNT(*) AS tests, AVG(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS avg_pct')
+            ->get();
+
+        $byCourse = [];
+        foreach ($boardRows as $r) {
+            $key = $r->class_id ? "c:{$r->class_id}" : ($r->entrance_exam_id ? "e:{$r->entrance_exam_id}" : null);
+            if (! $key) {
+                continue;
+            }
+            $byCourse[$key][] = $r;
+        }
+
+        $byUserCourse = [];
+        foreach ($byCourse as $key => $list) {
+            usort($list, function ($a, $b) {
+                $cmp = (float) $b->avg_pct <=> (float) $a->avg_pct;
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+                $cmp2 = (int) $b->tests <=> (int) $a->tests;
+
+                return $cmp2 !== 0 ? $cmp2 : ((int) $a->user_id <=> (int) $b->user_id);
+            });
+            $of = count($list);
+            [$kind, $cid] = explode(':', $key);
+            $courseName = $kind === 'c' ? ($classNames->get((int) $cid) ?? null) : ($examNames->get((int) $cid) ?? null);
+            foreach ($list as $i => $r) {
+                $byUserCourse[(int) $r->user_id][$key] = [
+                    'category' => $kind === 'c' ? 'class' : 'entrance',
+                    'position' => $i + 1,
+                    'of' => $of,
+                    'courseName' => $courseName,
+                    'avgPct' => round((float) $r->avg_pct, 1),
+                ];
+            }
+        }
+
+        $latestCourse = [];
+        if ($userIds->isNotEmpty()) {
+            $latestRows = DB::table('test_results')
+                ->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
+                ->join('tests', 'tests.id', '=', 'test_attempts.test_id')
+                ->whereIn('test_results.user_id', $userIds)
+                ->orderByDesc('test_attempts.submitted_at')
+                ->orderByDesc('test_results.id')
+                ->get(['test_results.user_id', 'tests.class_id', 'tests.entrance_exam_id']);
+            foreach ($latestRows as $r) {
+                $uid = (int) $r->user_id;
+                if (isset($latestCourse[$uid])) {
+                    continue;
+                }
+                if ($r->class_id) {
+                    $latestCourse[$uid] = "c:{$r->class_id}";
+                } elseif ($r->entrance_exam_id) {
+                    $latestCourse[$uid] = "e:{$r->entrance_exam_id}";
+                }
+            }
+        }
+
+        return compact('byUserCourse', 'latestCourse', 'classIdByLevel', 'examIdByName');
+    }
+
+    /** @return array{position: int, of: int, courseName: ?string, avgPct: float}|null */
+    private function resolveStudentRank(User $u, array $ranks): ?array
+    {
+        $userCourses = $ranks['byUserCourse'][$u->id] ?? [];
+        if (! $userCourses) {
+            return null;
+        }
+        $p = $u->profile;
+        $cKey = ($p?->current_class && isset($ranks['classIdByLevel'][(int) $p->current_class])) ? 'c:'.$ranks['classIdByLevel'][(int) $p->current_class] : null;
+        $eKey = ($p?->target_exam && isset($ranks['examIdByName'][$p->target_exam])) ? 'e:'.$ranks['examIdByName'][$p->target_exam] : null;
+
+        $preferred = match (true) {
+            $p?->active_track === 'class' && $cKey !== null => $cKey,
+            $p?->active_track === 'exam' && $eKey !== null => $eKey,
+            $cKey !== null => $cKey,
+            $eKey !== null => $eKey,
+            default => null,
+        };
+
+        if ($preferred && isset($userCourses[$preferred])) {
+            return $userCourses[$preferred];
+        }
+        $fallback = $ranks['latestCourse'][$u->id] ?? array_key_first($userCourses);
+
+        return $fallback ? ($userCourses[$fallback] ?? null) : null;
+    }
+
+    /** @return array<string, mixed> */
+    private function formatResultRow(TestResult $r): array
+    {
+        return [
+            'attemptId' => $r->attempt->public_id,
+            'student' => $r->user->name,
+            'email' => $r->user->email,
+            'title' => $r->attempt->test->title,
+            'score' => $r->score,
+            'maxScore' => $r->max_score,
+            'correct' => (int) $r->correct,
+            'incorrect' => (int) $r->incorrect,
+            'unattempted' => (int) $r->unattempted,
+            'accuracy' => $r->accuracy,
+            'timeTakenSeconds' => (int) $r->time_taken_seconds,
+            'status' => $r->attempt->status,
+            'focusLosses' => (int) $r->attempt->focus_losses,
+            'lateAnswers' => (int) $r->attempt->late_answers,
+            'submitReason' => $r->attempt->submit_reason,
+            'submittedAt' => $r->attempt->submitted_at->toIso8601String(),
+        ];
     }
 
     /** GET /admin/catalog/tree */
     public function catalogTree(): JsonResponse
     {
-        $subjects = fn ($owner, string $prefix) => $owner->subjects()->with('topics.subtopics')->get()->map(fn ($s) => [
+        $subjects = fn ($owner, string $prefix) => $owner->subjects()->with('topics')->get()->map(fn ($s) => [
             'id' => "{$prefix}-s{$s->id}", 'name' => $s->name, 'type' => 'subject',
             'children' => $s->topics->map(fn ($t) => [
-                'id' => "{$prefix}-t{$t->id}", 'name' => $t->name, 'type' => 'topic',
-                'children' => $t->subtopics->map(fn ($st) => ['id' => "{$prefix}-st{$st->id}", 'name' => $st->name, 'type' => 'subtopic', 'questionCount' => $st->questions()->count()])->values()->all(),
+                'id' => "{$prefix}-t{$t->id}", 'name' => $t->name, 'type' => 'topic', 'questionCount' => $t->questions()->count(),
             ])->values()->all(),
         ])->values()->all();
 
@@ -149,7 +461,8 @@ class AdminController extends Controller
 
             return [
                 'scopeKey' => $d->scope_key,
-                'scopeLabel' => "{$scope} · {$sub?->topic->subject->name} · {$sub?->topic->name} · {$sub?->name}",
+                // Shown per topic (the internal group is never named).
+                'scopeLabel' => "{$scope} · {$sub?->topic->subject->name} · {$sub?->topic->name}",
                 'sampleSize' => $d->sample_size,
                 'uniqueStudents' => $d->unique_students,
                 'correctRate' => (float) ($d->correct_rate ?? 0),
@@ -170,18 +483,6 @@ class AdminController extends Controller
     public function updateAdaptiveConfig(AdaptiveConfigRequest $request, AdaptiveConfig $config): JsonResponse
     {
         return $this->ok($this->camel($config->update($request->toConfig(), $request->user()->id)));
-    }
-
-    /** GET /admin/skill-config */
-    public function skillWeights(SkillScoreService $skill): JsonResponse
-    {
-        return $this->ok($skill->weights());
-    }
-
-    /** PUT /admin/skill-config */
-    public function updateSkillWeights(SkillWeightsRequest $request, SkillScoreService $skill): JsonResponse
-    {
-        return $this->ok($skill->updateWeights($request->validated(), $request->user()->id));
     }
 
     private function camel(array $cfg): array

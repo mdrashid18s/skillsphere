@@ -1,0 +1,10 @@
+import type { Metadata } from "next";
+import { RequireAuth } from "@/components/common/RequireAuth";
+import { NOINDEX_ROBOTS } from "@/utils/seo";
+
+export const metadata: Metadata = { title: "Receipt", robots: NOINDEX_ROBOTS };
+
+/** A clean page (no portal chrome) so the receipt prints / saves to PDF on its own. */
+export default function ReceiptLayout({ children }: { children: React.ReactNode }) {
+  return <RequireAuth>{children}</RequireAuth>;
+}

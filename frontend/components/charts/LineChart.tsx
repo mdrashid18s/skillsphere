@@ -4,12 +4,15 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { AXIS_TEXT, GRID, SERIES } from "./palette";
+import { cn } from "@/utils/cn";
 
 export interface LinePoint {
   label: string;
   value: number;
   /** Optional extra line in the tooltip. */
   detail?: string;
+  /** Optional comparison value (e.g. the class average), drawn as a dashed grey line. */
+  compare?: number | null;
 }
 
 interface Props {
@@ -21,10 +24,16 @@ interface Props {
   format?: (v: number) => string;
   ariaLabel: string;
   area?: boolean;
+  /** Name of the comparison line in the tooltip. */
+  compareLabel?: string;
 }
 
-/** Single-series line/area chart with crosshair + tooltip and a hidden data table for screen readers. */
-export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], format = (v) => String(Math.round(v)), ariaLabel, area = true }: Props) {
+/** The comparison (class average) line: solid, as thick as the main line, in a light, low-opacity grey. */
+const COMPARE_COLOR = "#9aa3b2";
+const COMPARE_OPACITY = 0.45;
+
+/** Line/area chart (plus an optional dashed comparison line) with crosshair + tooltip and a hidden data table for screen readers. */
+export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], format = (v) => String(Math.round(v)), ariaLabel, area = true, compareLabel = "Class average" }: Props) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const pad = { t: 16, r: 16, b: 28, l: 40 };
@@ -32,7 +41,7 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
   const h = height - pad.t - pad.b;
 
   const { min, max, ticks } = useMemo(() => {
-    const vals = data.map((d) => d.value);
+    const vals = [...data.map((d) => d.value), ...data.map((d) => d.compare).filter((v): v is number => typeof v === "number")];
     let lo = yMin ?? Math.min(...vals);
     let hi = yMax ?? Math.max(...vals);
     if (lo === hi) {
@@ -50,6 +59,19 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
   const y = (v: number) => pad.t + h - ((v - min) / (max - min || 1)) * h;
   const path = data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join(" ");
   const areaPath = `${path} L${x(data.length - 1)},${pad.t + h} L${x(0)},${pad.t + h} Z`;
+  // The comparison line skips points without a value (e.g. before anyone else had tested).
+  const comparePath = data
+    .map((d, i) => (typeof d.compare === "number" ? { i, v: d.compare } : null))
+    .reduce((acc, p, idx, all) => {
+      if (!p) return acc;
+      const prev = all[idx - 1];
+      return `${acc}${prev ? " L" : " M"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`;
+    }, "")
+    .trim();
+  const hasCompare = data.some((d) => typeof d.compare === "number");
+  // The chart has a comparison series but no values yet (no other students): a light grey placeholder
+  // line runs through the middle until real class averages arrive.
+  const comparePending = !hasCompare && data.some((d) => "compare" in d);
   const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(w / 70))));
 
   const onMove = (clientX: number, rectLeft: number) => {
@@ -94,6 +116,20 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
           ) : null,
         )}
         {area && data.length > 1 && <motion.path d={areaPath} fill={`url(#area-${ariaLabel.length})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.3 }} />}
+        {comparePending && w > 0 && (
+          <g aria-hidden>
+            <line x1={pad.l} x2={pad.l + w} y1={pad.t + h / 2} y2={pad.t + h / 2} stroke={COMPARE_COLOR} strokeOpacity={COMPARE_OPACITY} strokeWidth={2} strokeLinecap="round" />
+            <text x={pad.l + w} y={pad.t + h / 2 - 8} textAnchor="end" fontSize="11" fill={AXIS_TEXT} fillOpacity={0.75}>
+              {compareLabel}
+            </text>
+          </g>
+        )}
+        {hasCompare && (
+          <>
+            <path d={comparePath} fill="none" stroke={COMPARE_COLOR} strokeOpacity={COMPARE_OPACITY} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            {data.map((d, i) => (typeof d.compare === "number" ? <circle key={`c${i}`} cx={x(i)} cy={y(d.compare)} r={2.5} fill={COMPARE_COLOR} fillOpacity={COMPARE_OPACITY} /> : null))}
+          </>
+        )}
         {data.length > 1 && (
           <motion.path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: "easeOut" }} />
         )}
@@ -116,12 +152,21 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
         )}
       </svg>
       {hover !== null && hp && (
+        // Comfortable minimum width (140px) growing up to 280px; near edges opens toward center.
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-navy-100 bg-white px-3 py-2 text-xs shadow-soft"
-          style={{ left: Math.min(Math.max(x(hover), 60), width - 60), top: y(hp.value) - 10 }}
+          className={cn(
+            "pointer-events-none absolute z-10 min-w-[140px] w-max max-w-[280px] -translate-y-full rounded-xl border border-navy-100 bg-white px-4 py-2.5 text-xs shadow-soft",
+            x(hover) > width * 0.65 ? "-translate-x-full" : x(hover) < width * 0.35 ? "translate-x-0" : "-translate-x-1/2",
+          )}
+          style={{ left: x(hover) + (x(hover) > width * 0.65 ? -8 : x(hover) < width * 0.35 ? 8 : 0), top: y(hp.value) - 10 }}
         >
-          <div className="font-medium text-navy-500">{hp.label}</div>
-          <div className="font-display text-sm font-semibold tabular-nums text-navy-900">{format(hp.value)}</div>
+          <div className="whitespace-nowrap font-medium text-navy-500">{hp.label}</div>
+          <div className="whitespace-nowrap font-display text-sm font-semibold tabular-nums text-navy-900">{format(hp.value)}</div>
+          {typeof hp.compare === "number" && (
+            <div className="whitespace-nowrap text-navy-500">
+              {compareLabel}: <b className="tabular-nums text-navy-700">{format(hp.compare)}</b>
+            </div>
+          )}
           {hp.detail && <div className="text-navy-500">{hp.detail}</div>}
         </div>
       )}

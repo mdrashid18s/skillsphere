@@ -3,28 +3,45 @@ import { forwardRef, type ButtonHTMLAttributes, type ComponentProps, type ReactN
 import { Loader2 } from "lucide-react";
 import { cn } from "@/utils/cn";
 
-/** primary = #18202F on light backgrounds · accent = gold #C9A24D with #18202F text, for dark backgrounds */
-type Variant = "primary" | "accent" | "secondary" | "outline" | "ghost" | "danger" | "white" | "glass";
+/*
+ * One button system for the whole site.
+ *   primary / accent → brand navy #1C2541, white text (the main action on a screen)
+ *   secondary        → pale indigo fill, indigo text (a supporting action)
+ *   outline          → white with a hairline border (neutral actions)
+ *   ghost            → text only, tinted on hover (toolbars, inline actions)
+ *   success          → emerald, white text (confirm / completed actions)
+ *   info             → pale blue fill, blue text (copy, data actions)
+ *   violet           → iris, white text (share / invite)
+ *   danger           → destructive actions
+ *   white / glass    → for dark surfaces
+ * Focus: a 2px ring with an offset. Pressed: moves down 1px. Disabled: 50% opacity, no pointer.
+ */
+type Variant = "primary" | "accent" | "secondary" | "outline" | "ghost" | "success" | "info" | "violet" | "danger" | "white" | "glass";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]";
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold tracking-[-0.005em] transition-[background-color,border-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 active:translate-y-px [&_svg]:shrink-0";
+
+const solid = "bg-accent-400 text-white shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-[#28335A] active:bg-accent-500 focus-visible:ring-royal-500/60";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-primary-700 text-white shadow-[0_1px_0_rgba(255,255,255,0.15)_inset,0_6px_16px_-6px_rgba(24,32,47,0.45)] hover:bg-primary-800 focus-visible:ring-primary-200",
-  accent: "bg-gradient-to-b from-[#DCBC6E] to-[#C29A43] text-navy-900 shadow-[0_1px_0_rgba(255,255,255,0.45)_inset,0_8px_22px_-10px_rgba(201,162,77,0.7)] hover:from-[#E4C77E] hover:to-[#CBA54E] focus-visible:ring-accent-400/40",
-  secondary: "bg-primary-100 text-primary-800 hover:bg-primary-200 focus-visible:ring-primary-200",
-  outline: "border border-navy-200 bg-white text-navy-800 hover:border-navy-300 hover:bg-navy-50 focus-visible:ring-primary-100",
-  ghost: "text-navy-600 hover:bg-navy-100/70 hover:text-navy-900 focus-visible:ring-primary-100",
-  danger: "bg-danger-600 text-white hover:bg-danger-700 focus-visible:ring-danger-50",
-  white: "bg-white text-primary-800 shadow-soft hover:bg-primary-50 focus-visible:ring-white/40",
-  glass: "border border-white/20 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20 hover:border-white/30 focus-visible:ring-white/40",
+  primary: solid,
+  accent: solid,
+  secondary: "bg-royal-50 text-royal-700 ring-1 ring-inset ring-royal-100 hover:bg-royal-100 hover:text-royal-800 focus-visible:ring-royal-500/60",
+  outline: "border border-navy-200 bg-white text-navy-800 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-navy-300 hover:bg-navy-50 hover:text-navy-900 focus-visible:ring-royal-500/50",
+  ghost: "text-navy-600 hover:bg-navy-100/70 hover:text-navy-900 focus-visible:ring-royal-500/50",
+  success: "bg-success-600 text-white shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-success-700 focus-visible:ring-success-500/50",
+  info: "bg-info-50 text-info-700 ring-1 ring-inset ring-info-200 hover:bg-info-100 hover:text-info-800 focus-visible:ring-info-500/50",
+  violet: "bg-iris-600 text-white shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.1)] hover:bg-iris-700 focus-visible:ring-iris-500/50",
+  danger: "bg-danger-600 text-white shadow-[0_1px_2px_rgba(16,24,40,0.14)] hover:bg-danger-700 focus-visible:ring-danger-500/50",
+  white: "bg-white text-navy-900 shadow-soft hover:bg-navy-50 focus-visible:ring-white/60 focus-visible:ring-offset-navy-900",
+  glass: "border border-white/20 bg-white/10 text-white backdrop-blur-sm hover:border-white/30 hover:bg-white/20 focus-visible:ring-white/60 focus-visible:ring-offset-navy-900",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3.5 text-sm",
-  md: "h-11 px-5 text-sm",
-  lg: "h-12 px-6 text-[15px]",
+  sm: "h-8 rounded-lg px-3 text-[13px] [&_svg]:h-3.5 [&_svg]:w-3.5",
+  md: "h-10 px-4 text-sm [&_svg]:h-4 [&_svg]:w-4",
+  lg: "h-11 px-5 text-[15px] [&_svg]:h-[18px] [&_svg]:w-[18px]",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

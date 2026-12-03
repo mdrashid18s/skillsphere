@@ -5,9 +5,11 @@ import { Check, Clock, Inbox, Mail, MapPin, MessageCircle, Phone, Reply, RotateC
 import { useAsync } from "@/hooks/useAsync";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { PageHeader } from "@/components/dashboard/StudentShell";
+import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
-import { Field } from "@/components/common/Input";
+import { EmailField, Field, MobileField } from "@/components/common/Input";
+import { cleanMobile, emailError, mobileError } from "@/utils/validation";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/types/api";
@@ -33,7 +35,8 @@ function ContactDetailsCard() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (data) setForm(data);
+    // Older saves may hold "+91 98765 43210": show just the 10 digits.
+    if (data) setForm({ ...data, phone: data.phone ? cleanMobile(data.phone) : null, whatsapp: data.whatsapp ? cleanMobile(data.whatsapp) : null });
   }, [data]);
 
   const set = (k: keyof ContactDetails, v: string) => {
@@ -43,6 +46,9 @@ function ContactDetailsCard() {
 
   const save = async (ev: FormEvent) => {
     ev.preventDefault();
+    const invalid = { email: emailError(form.email ?? "", false), phone: mobileError(form.phone ?? "", false), whatsapp: mobileError(form.whatsapp ?? "", false) };
+    setErrors(invalid);
+    if (Object.values(invalid).some(Boolean)) return;
     setSaving(true);
     try {
       setForm(await adminContactService.saveDetails(form));
@@ -64,9 +70,9 @@ function ContactDetailsCard() {
         <CardSkeleton lines={4} />
       ) : (
         <div className="mt-5 space-y-4">
-          <Field label="Support email" type="email" value={form.email ?? ""} onChange={(e) => set("email", e.target.value)} error={errors.email} icon={<Mail className="h-4 w-4" />} />
-          <Field label="Phone" value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value)} error={errors.phone} icon={<Phone className="h-4 w-4" />} placeholder="+91 98765 43210" />
-          <Field label="WhatsApp" value={form.whatsapp ?? ""} onChange={(e) => set("whatsapp", e.target.value)} error={errors.whatsapp} icon={<MessageCircle className="h-4 w-4" />} placeholder="+91 98765 43210" />
+          <EmailField label="Support email" required={false} value={form.email ?? ""} onValueChange={(v) => set("email", v)} error={errors.email} />
+          <MobileField label="Phone" required={false} value={form.phone ?? ""} onValueChange={(v) => set("phone", v)} error={errors.phone} hint="10-digit Indian mobile number. Shown with +91." />
+          <MobileField label="WhatsApp" required={false} value={form.whatsapp ?? ""} onValueChange={(v) => set("whatsapp", v)} error={errors.whatsapp} icon={<MessageCircle className="h-4 w-4" />} />
           <Field label="Hours" value={form.hours ?? ""} onChange={(e) => set("hours", e.target.value)} error={errors.hours} icon={<Clock className="h-4 w-4" />} placeholder="Mon–Sat, 10 am – 6 pm" />
           <Field label="Address" value={form.address ?? ""} onChange={(e) => set("address", e.target.value)} error={errors.address} icon={<MapPin className="h-4 w-4" />} />
           <Button type="submit" loading={saving} leftIcon={<Save className="h-4 w-4" />} className="w-full">
@@ -83,6 +89,7 @@ export default function MessagesPage() {
   const toast = useToast();
   const [status, setStatus] = useState<(typeof TABS)[number]["k"]>("new");
   const { data, loading, error, reload, setData } = useAsync(() => adminContactService.messages(status), [status]);
+  const pager = usePagination(data?.items ?? [], 10);
 
   const update = async (m: ContactMessageItem, next: ContactStatus) => {
     try {
@@ -99,7 +106,7 @@ export default function MessagesPage() {
 
   return (
     <RequirePermission perm="students.manage">
-      <PageHeader title="Messages" description="Messages from the Contact us page. Reply by email, then mark them as replied." />
+      <PageHeader title="Messages" description="Messages sent from the Contact us page." />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
           <div className="mb-5 inline-flex rounded-xl border border-navy-100 bg-white p-1">
@@ -119,12 +126,12 @@ export default function MessagesPage() {
             <EmptyState icon={<Inbox className="h-5 w-5" />} title={status === "new" ? "No new messages" : "Nothing here"} description="Messages from the Contact us page will appear here." />
           ) : (
             <div className="space-y-3">
-              {data.items.map((m) => (
+              {pager.items.map((m) => (
                 <article key={m.id} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card no-hover">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-navy-500">
                     <Badge tone={m.topic === "payment" ? "warning" : m.topic === "technical" ? "danger" : "neutral"}>{TOPIC[m.topic] ?? m.topic}</Badge>
                     <span className="font-semibold text-navy-800">{m.name}</span>
-                    {m.studentId && <span className="rounded-full bg-accent-50 px-2 py-0.5 font-semibold text-accent-700">Student</span>}
+                    {m.studentId && <span className="rounded-full bg-accent-50 px-2 py-0.5 font-semibold text-royal-700">Student</span>}
                     <span>· {formatDate(m.createdAt, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
                     {m.status !== "new" && (
                       <Badge tone={m.status === "replied" ? "success" : "neutral"} className="ml-auto">
@@ -167,6 +174,17 @@ export default function MessagesPage() {
                   </div>
                 </article>
               ))}
+              <div className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
+                <PaginationBar
+                  page={pager.page}
+                  pageSize={pager.pageSize}
+                  total={pager.total}
+                  onPageChange={pager.setPage}
+                  onPageSizeChange={pager.setPageSize}
+                  pageSizeOptions={[10, 25, 50]}
+                  className="border-t-0"
+                />
+              </div>
             </div>
           )}
         </div>

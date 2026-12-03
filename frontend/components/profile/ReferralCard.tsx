@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Gift, Share2 } from "lucide-react";
-import { Card, CardBody, CardHeader } from "@/components/common/Card";
+import { Card, CardBody } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
 import { Skeleton } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
@@ -9,12 +9,12 @@ import { useAsync } from "@/hooks/useAsync";
 import { referralService } from "@/services/features.service";
 import { track } from "@/utils/tracker";
 
-/** Invite friends: both get extra free tests once the friend verifies their email. */
+/** Invite friends (compact, for the My profile side column): the inviter gets extra free tests once the friend verifies their email. */
 export function ReferralCard() {
   const toast = useToast();
   const { data } = useAsync(() => referralService.summary(), []);
 
-  const message = data ? `I practise for my exams on SkillSphere. Sign up with my code ${data.code} and we both get ${data.bonusPerFriend} extra free tests: ${data.link}` : "";
+  const message = data ? `I practise for my exams on SkillSphere. Sign up with my code ${data.code}: ${data.link}` : "";
 
   const copy = async (text: string, what: string) => {
     try {
@@ -39,36 +39,55 @@ export function ReferralCard() {
   };
 
   return (
-    <Card>
-      <CardHeader title="Invite friends, get free tests" subtitle={data ? `You and your friend each get ${data.bonusPerFriend} extra free tests when they sign up with your code and verify their email.` : "Share your code with friends."} action={<Gift className="h-5 w-5 text-accent-600" />} />
-      <CardBody className="space-y-4">
+    <Card id="invite" className="no-hover scroll-mt-24">
+      <CardBody className="space-y-3">
+        <div className="flex items-start gap-2.5">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-iris-50 text-iris-600 ring-1 ring-inset ring-iris-200">
+            <Gift className="h-3.5 w-3.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-navy-900">Invite friends</p>
+            <p className="mt-0.5 text-[12.5px] leading-snug text-navy-500">
+              {data ? (
+                <>
+                  You get <span className="font-semibold text-iris-600">{data.bonusPerFriend} free tests</span> for every friend who signs up with your code.
+                </>
+              ) : (
+                "Share your code with friends."
+              )}
+            </p>
+          </div>
+        </div>
+
         {!data ? (
-          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-10 rounded-lg" />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-3">
-              <span translate="no" className="rounded-xl border-2 border-dashed border-accent-300 bg-accent-50 px-4 py-2 font-display text-xl font-bold tracking-widest text-navy-900">
-                {data.code}
-              </span>
-              <Button size="sm" variant="outline" leftIcon={<Copy className="h-4 w-4" />} onClick={() => void copy(data.link, "Invite link")}>
-                Copy link
-              </Button>
-              <Button size="sm" variant="accent" leftIcon={<Share2 className="h-4 w-4" />} onClick={() => void share()}>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void copy(data.code, "Code")}
+                title="Copy code"
+                className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-dashed border-iris-300 bg-iris-50/70 px-3 py-1.5 transition-colors hover:border-iris-400 hover:bg-iris-100/70"
+              >
+                <span translate="no" className="truncate font-display text-[15px] font-bold tracking-[0.16em] text-navy-900">
+                  {data.code}
+                </span>
+                <Copy className="h-3.5 w-3.5 shrink-0 text-iris-600" />
+              </button>
+              <Button size="sm" variant="primary" className="bg-iris-600 text-white hover:bg-iris-700 hover:text-white" leftIcon={<Share2 />} onClick={() => void share()}>
                 Share
               </Button>
             </div>
-            <dl className="grid grid-cols-3 gap-3 text-center">
-              {[
-                { k: "Friends joined", v: data.joined },
-                { k: "Verified", v: data.rewarded },
-                { k: "Extra free tests", v: data.bonusTests },
-              ].map((x) => (
-                <div key={x.k} className="rounded-xl bg-surface p-3">
-                  <dd className="font-display text-2xl font-bold text-navy-900">{x.v}</dd>
-                  <dt className="text-xs text-navy-500">{x.k}</dt>
-                </div>
-              ))}
-            </dl>
+            <div className="flex items-center justify-between gap-2 text-[12px] text-navy-500">
+              <span>
+                <span className="font-semibold tabular-nums text-navy-800">{data.joined}</span> joined ·{" "}
+                <span className="font-semibold tabular-nums text-navy-800">{data.bonusTests}</span> extra tests earned
+              </span>
+              <button type="button" onClick={() => void copy(data.link, "Invite link")} className="font-medium text-royal-600 hover:underline">
+                Copy link
+              </button>
+            </div>
           </>
         )}
       </CardBody>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, ChevronDown, Menu, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, Menu, Pin, PinOff, X, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/common/Avatar";
 import { DemoNotice } from "@/components/common/DemoNotice";
 import { cn } from "@/utils/cn";
@@ -12,10 +12,34 @@ import { FontSizeControl, LanguageMenu } from "./PreferenceControls";
 import { LogoMark } from "./Logo";
 
 /*
- * Shared "portal chrome" for the student portal, the school admin and the super admin:
- * a white sidebar with the two-tone brand, grouped navigation (gold pill on the active item) and a white top bar
- * with the current page name, today's date and the account menu. Same look in every portal.
+ * Shared "portal chrome" for the student portal and the super admin:
+ * a white sidebar (brand, grouped navigation with a tinted active item and an indigo marker) and a
+ * white top bar (portal name and date on the left; preferences, notifications and the account on the right).
+ *
+ * On desktop the sidebar is a slim icon rail that opens while hovered; the pin button keeps it open
+ * (and moves the page over). The choice is remembered on this device.
+ * The brand block and the top bar share one height (64px), so their bottom borders line up.
  */
+
+interface SidebarState {
+  /** Icons only (the rail). */
+  collapsed: boolean;
+  /** Pinned open (desktop); null in the mobile drawer, which has no pin. */
+  pinned: boolean | null;
+  togglePin: () => void;
+}
+const SidebarContext = createContext<SidebarState>({ collapsed: false, pinned: null, togglePin: () => {} });
+const useSidebar = () => useContext(SidebarContext);
+
+/** Shown only while the sidebar is open (hidden on the icon rail). */
+export function SidebarExpandedOnly({ children }: { children: ReactNode }) {
+  return useSidebar().collapsed ? null : <>{children}</>;
+}
+
+/** A label that hides on the icon rail. */
+export function SidebarLabel({ children }: { children: ReactNode }) {
+  return useSidebar().collapsed ? <span className="sr-only">{children}</span> : <span className="truncate">{children}</span>;
+}
 
 export interface NavItem {
   to: string;
@@ -28,70 +52,161 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+/** Which nav groups the person opened or closed, remembered on this device (keyed by the group's first link). */
+const GROUPS_KEY = "sidebar.groups";
+const groupKey = (g: NavGroup) => g.items[0]?.to ?? g.label;
+
+/**
+ * Grouped navigation. To keep the menu short enough that it rarely needs a scrollbar, every group after the first
+ * is a dropdown: open when the person opened it or (until they choose) when it holds the page they are on.
+ * On the icon rail a scrollbar would squeeze the icons, so it is hidden there (the wheel and touch still scroll).
+ */
 export function SidebarNav({ groups, onNavigate, label }: { groups: NavGroup[]; onNavigate?: () => void; label: string }) {
+  const { collapsed } = useSidebar();
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+
+  // Read after mount so the server and first client render match.
+  useEffect(() => {
+    try {
+      setChosen(JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "{}"));
+    } catch {
+      /* storage unavailable: everything follows the defaults */
+    }
+  }, []);
+
+  const flip = (key: string, open: boolean) =>
+    setChosen((prev) => {
+      const next = { ...prev, [key]: !open };
+      try {
+        localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        /* not remembered, still works for this visit */
+      }
+      return next;
+    });
+
   return (
-    <nav className="scrollbar-thin -mx-1 flex-1 overflow-y-auto px-1 pb-2" aria-label={label}>
-      {groups.map((g) => (
-        <div key={g.label} className="mt-5 first:mt-1">
-          <p className="px-4 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-navy-400">{g.label}</p>
-          <ul className="mt-1.5 space-y-1">
+    <nav
+      className={cn("-mx-1 mt-1 flex-1 overflow-y-auto px-1 pb-3 pt-2", collapsed ? "no-scrollbar overflow-x-hidden" : "scrollbar-thin")}
+      aria-label={label}
+    >
+      {groups.map((g, gi) => {
+        const key = groupKey(g);
+        const first = gi === 0;
+        const open = first || (chosen[key] ?? g.items.some((n) => n.active));
+        const panelId = `nav-group-${key.replace(/[^a-z0-9]+/gi, "-")}`;
+        return (
+        <div key={key} className={cn(first ? "" : collapsed ? "mt-3" : "mt-2")}>
+          {collapsed ? (
+            !first && <span className="mx-auto mb-2 block h-px w-6 bg-navy-100" aria-hidden />
+          ) : first ? (
+            <p className="mb-1.5 whitespace-nowrap px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-500">{g.label}</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => flip(key, open)}
+              aria-expanded={open}
+              aria-controls={panelId}
+              className="mb-1 flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-500 transition-colors hover:bg-navy-50 hover:text-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
+            >
+              <span className="truncate whitespace-nowrap">{g.label}</span>
+              <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200", open && "rotate-180")} aria-hidden />
+            </button>
+          )}
+          {/* On the icon rail every group's icons stay visible; open the menu to fold groups. */}
+          {(open || collapsed) && (
+          <ul id={panelId} className="space-y-0.5">
             {g.items.map((n) => (
               <li key={n.to}>
                 <Link
                   href={n.to}
                   onClick={onNavigate}
+                  title={collapsed ? n.label : undefined}
                   aria-current={n.active ? "page" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-[14.5px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400/60",
-                    n.active ? "font-semibold text-navy-950" : "font-medium text-navy-600 hover:bg-[#FFF8E9] hover:text-navy-900",
+                    "group relative flex h-10 items-center rounded-lg text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+                    collapsed ? "mx-auto w-10 justify-center" : "gap-3 px-3",
+                    n.active ? "font-semibold text-white" : "font-medium text-navy-600 hover:bg-navy-50 hover:text-navy-900",
                   )}
                 >
-                  {/* Gold pill behind the active item; it slides to the new item on navigation. */}
+                  {/* Brand navy pill on the active item (the same fill as the primary button); it glides to the new item on navigation. */}
                   {n.active && (
                     <motion.span
                       layoutId={`pill-${label}`}
-                      className="absolute inset-0 rounded-xl bg-[linear-gradient(135deg,#EDD089_0%,#D4AE58_55%,#C29B47_100%)] shadow-[0_8px_18px_-10px_rgba(169,132,58,0.85),inset_0_1px_0_rgba(255,255,255,0.45)]"
-                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                      className="absolute inset-0 rounded-lg bg-accent-400 shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                      transition={{ type: "spring", stiffness: 480, damping: 40 }}
                     />
                   )}
-                  <n.icon className={cn("relative h-5 w-5 shrink-0", n.active ? "text-navy-950" : "text-navy-500 group-hover:text-navy-800")} />
-                  <span className="relative truncate">{n.label}</span>
+                  <n.icon className={cn("relative h-[18px] w-[18px] shrink-0 transition-colors", n.active ? "text-white" : "text-navy-400 group-hover:text-navy-700")} strokeWidth={n.active ? 2.2 : 1.9} />
+                  <span className={collapsed ? "sr-only" : "relative truncate whitespace-nowrap"}>{n.label}</span>
                 </Link>
               </li>
             ))}
           </ul>
+          )}
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 }
 
-/** Brand block at the top of the sidebar: logo, two-tone name, portal name and version. */
-export function SidebarBrand({ href, subtitle, version = "V2.0" }: { href: string; subtitle: string; version?: string }) {
+/** Brand block at the top of the sidebar: logo, two-tone name, optional subtitle, version and (desktop) the pin. */
+export function SidebarBrand({ href, subtitle, version = "V2.0" }: { href: string; subtitle?: string; version?: string }) {
+  const { collapsed, pinned, togglePin } = useSidebar();
   return (
-    <div className="-mx-4 -mt-5 mb-4 flex items-center gap-3 border-b border-navy-100 px-5 py-4">
-      <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400/60" aria-label="SkillSphere home">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-navy-900 shadow-[0_6px_14px_-6px_rgba(24,32,47,0.6)] ring-2 ring-accent-300/60">
-          <LogoMark className="h-7 w-7" />
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-display text-[19px] font-extrabold leading-tight tracking-tight">
-            <span className="text-navy-900">Skill</span>
-            <span className="text-accent-500">Sphere</span>
+    <div className={cn("-mx-3 flex h-16 shrink-0 items-center gap-2.5 border-b border-navy-100", collapsed ? "justify-center px-0" : "px-4")}>
+      <Link href={href} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60", !collapsed && "flex-1")} aria-label="SkillSphere home">
+        <LogoMark className="h-10 w-10" />
+        {!collapsed && (
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate whitespace-nowrap font-display text-[16px] font-bold tracking-[-0.01em]">
+              <span className="text-accent-400">Skill</span>
+              <span className="text-accent-400">Sphere</span>
+            </span>
+            {subtitle && <span className="block truncate whitespace-nowrap text-[12px] font-medium text-navy-500">{subtitle}</span>}
           </span>
-          <span className="block truncate text-xs font-medium text-navy-500">{subtitle}</span>
-        </span>
+        )}
       </Link>
-      <span className="shrink-0 rounded-md border border-success-500/30 bg-success-50 px-1.5 py-0.5 text-[11px] font-bold text-success-700">{version}</span>
+      {!collapsed &&
+        (pinned === null ? (
+          <span className="mr-8 shrink-0 rounded-md bg-navy-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-navy-500 ring-1 ring-inset ring-navy-100">{version}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={togglePin}
+            aria-pressed={pinned}
+            aria-label={pinned ? "Unpin the menu" : "Pin the menu open"}
+            title={pinned ? "Unpin: open the menu only on hover" : "Pin the menu open"}
+            className={cn(
+              "grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+              pinned ? "bg-royal-50 text-royal-700 ring-1 ring-inset ring-royal-100 hover:bg-royal-100" : "text-navy-400 hover:bg-navy-50 hover:text-navy-800",
+            )}
+          >
+            {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+          </button>
+        ))}
     </div>
   );
 }
 
 /** Identity block under the brand: who is signed in to this portal. */
 export function SidebarIdentity({ title, subtitle }: { title: string; subtitle: string }) {
+  const { collapsed } = useSidebar();
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-xl border border-navy-100 bg-surface p-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[linear-gradient(135deg,#EDD089,#C9A24D)] font-display text-sm font-bold text-navy-950">
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-3",
+        collapsed ? "justify-center border-b border-navy-100 py-3" : "mt-3 mb-1 rounded-xl border border-navy-100 bg-surface p-2.5",
+      )}
+    >
+      <span
+        className={cn(
+          "grid h-8 w-8 shrink-0 place-items-center font-display text-[12px] font-bold",
+          collapsed ? "rounded-full bg-navy-100 text-navy-800 ring-1 ring-inset ring-navy-200" : "rounded-lg bg-accent-400 text-white",
+        )}
+        title={collapsed ? title : undefined}
+      >
         {title
           .split(/\s+/)
           .slice(0, 2)
@@ -99,26 +214,79 @@ export function SidebarIdentity({ title, subtitle }: { title: string; subtitle: 
           .join("")
           .toUpperCase()}
       </span>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-navy-900">{title}</p>
-        <p className="truncate text-[11px] text-navy-500">{subtitle}</p>
-      </div>
+      {!collapsed && (
+        <div className="min-w-0">
+          <p className="truncate whitespace-nowrap text-[13px] font-semibold text-navy-900">{title}</p>
+          <p className="truncate whitespace-nowrap text-[11.5px] text-navy-500">{subtitle}</p>
+        </div>
+      )}
     </div>
   );
 }
 
-const SIDEBAR_BG = "bg-white border-r border-navy-100 shadow-[4px_0_24px_-18px_rgba(24,32,47,0.25)]";
-/** Fixed sidebar on desktop + slide-in drawer on mobile. */
+const SIDEBAR_BG = "bg-white border-r border-navy-100";
+const PIN_KEY = "ss.sidebarPinned";
+const RAIL = 72;
+const OPEN = 260;
+
+/** Desktop: an icon rail that opens on hover, or stays open when pinned. Mobile: a slide-in drawer. */
 export function PortalFrame({ sidebar, header, children, drawer, setDrawer }: { sidebar: ReactNode; header: ReactNode; children: ReactNode; drawer: boolean; setDrawer: (o: boolean) => void }) {
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    try {
+      setPinned(localStorage.getItem(PIN_KEY) === "1");
+    } catch {
+      /* storage blocked: start unpinned */
+    }
+  }, []);
+
+  const togglePin = () =>
+    setPinned((p) => {
+      try {
+        localStorage.setItem(PIN_KEY, p ? "0" : "1");
+      } catch {
+        /* storage blocked: the choice lasts this visit */
+      }
+      return !p;
+    });
+
+  const open = pinned || hover;
+  const enter = () => {
+    clearTimeout(leaveTimer.current);
+    setHover(true);
+  };
+  const leave = () => {
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => setHover(false), 120);
+  };
+
   return (
-    <div className="min-h-screen lg:pl-[264px] print:pl-0">
-      <aside className={cn("fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col px-4 py-5 lg:flex print:!hidden", SIDEBAR_BG)}>{sidebar}</aside>
+    <div className={cn("min-h-screen transition-[padding] duration-200 print:pl-0", pinned ? "lg:pl-[260px]" : "lg:pl-[72px]")}>
+      <SidebarContext.Provider value={{ collapsed: !open, pinned, togglePin }}>
+        <aside
+          onMouseEnter={enter}
+          onMouseLeave={leave}
+          onFocus={enter}
+          onBlur={leave}
+          style={{ width: open ? OPEN : RAIL }}
+          className={cn(
+            "fixed inset-y-0 left-0 z-40 hidden flex-col overflow-hidden px-3 pb-4 transition-[width,box-shadow] duration-200 ease-out lg:flex print:!hidden",
+            SIDEBAR_BG,
+            open && !pinned && "shadow-[16px_0_40px_-20px_rgba(16,24,40,0.28)]",
+          )}
+        >
+          {sidebar}
+        </aside>
+      </SidebarContext.Provider>
       <AnimatePresence>
         {drawer && (
           <div className="fixed inset-0 z-50 lg:hidden">
-            <motion.div className="absolute inset-0 bg-navy-950/50 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
-            <motion.aside initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 380, damping: 38 }} className={cn("absolute inset-y-0 left-0 flex w-[280px] flex-col px-4 py-5 shadow-2xl", SIDEBAR_BG)}>
-              <button onClick={() => setDrawer(false)} className="absolute right-3 top-5 z-10 rounded-lg p-1.5 text-navy-500 hover:bg-navy-50 hover:text-navy-900" aria-label="Close menu">
+            <motion.div className="absolute inset-0 bg-navy-950/40 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
+            <motion.aside initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ type: "spring", stiffness: 380, damping: 38 }} className={cn("absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col px-3 pb-4 shadow-2xl", SIDEBAR_BG)}>
+              <button onClick={() => setDrawer(false)} className="absolute right-3 top-4 z-10 grid h-8 w-8 place-items-center rounded-lg text-navy-500 hover:bg-navy-50 hover:text-navy-900" aria-label="Close menu">
                 <X className="h-5 w-5" />
               </button>
               {sidebar}
@@ -133,37 +301,37 @@ export function PortalFrame({ sidebar, header, children, drawer, setDrawer }: { 
 }
 
 function today(locale: string) {
-  return new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date());
+  return new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 }
 
-/** Top bar: menu button (mobile), section › page, date, extras and the account menu. */
-export function TopBar({ section, page, onMenu, right }: { section: string; page: string; onMenu: () => void; right?: ReactNode }) {
+/** Thin vertical divider between groups of top-bar controls. */
+function BarDivider({ className }: { className?: string }) {
+  return <span className={cn("h-6 w-px bg-navy-100", className)} aria-hidden />;
+}
+
+/** Top bar: menu button (mobile), today's date, preferences, extras and the account menu. */
+export function TopBar({ section, page, onMenu, right }: { section?: string; page: string; onMenu: () => void; right?: ReactNode }) {
   const { t, locale } = usePrefs();
   const [date, setDate] = useState("");
   useEffect(() => setDate(today(locale)), [locale]); // client only (avoids a server/client date mismatch)
   return (
-    <header className="sticky top-0 z-30 border-b border-navy-100 bg-white/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-navy-100 bg-white/85 backdrop-blur-xl backdrop-saturate-150">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <button onClick={onMenu} className="-ml-1 rounded-lg p-2 text-navy-600 hover:bg-navy-50 lg:hidden" aria-label={t("nav.openMenu")}>
+          <button onClick={onMenu} className="-ml-1 grid h-9 w-9 place-items-center rounded-lg text-navy-600 hover:bg-navy-50 hover:text-navy-900 lg:hidden" aria-label={t("nav.openMenu")}>
             <Menu className="h-5 w-5" />
           </button>
-          {/* Only the portal name here: each page shows its own title once, in its page header.
-              The current page stays highlighted in the sidebar. */}
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-navy-400">{section}</p>
+          <div className="min-w-0 leading-tight">
+            {section && <p className="truncate text-[14px] font-semibold text-navy-900">{section}</p>}
+            {date && <p className={cn("hidden truncate sm:block", section ? "text-[12px] text-navy-500" : "text-[13px] font-medium text-navy-600")}>{date}</p>}
             <span className="sr-only">{page}</span>
           </div>
         </div>
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <DemoNotice compact className="hidden sm:inline-flex" />
-          {date && (
-            <span className="hidden items-center gap-1.5 rounded-lg border border-navy-100 bg-surface px-2.5 py-1.5 text-xs font-medium text-navy-600 xl:inline-flex">
-              <CalendarDays className="h-3.5 w-3.5 text-navy-400" /> {date}
-            </span>
-          )}
           <FontSizeControl />
           <LanguageMenu />
+          <BarDivider className="mx-1 hidden sm:block" />
           {right}
         </div>
       </div>
@@ -205,61 +373,63 @@ export function AccountMenu({
       document.removeEventListener("keydown", k);
     };
   }, []);
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition";
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors";
   return (
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl border p-1 pr-2.5 transition",
-          dark
-            ? "border-white/20 bg-white/5 text-white hover:border-white/30 hover:bg-white/10"
-            : "border-transparent hover:border-navy-100 hover:bg-surface text-navy-900"
+          "flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+          dark ? "text-white hover:bg-white/10" : "text-navy-900 hover:bg-navy-50",
+          open && (dark ? "bg-white/10" : "bg-navy-50"),
         )}
         aria-haspopup="menu"
         aria-expanded={open}
       >
         <Avatar name={name} size="sm" />
-        <span className="hidden text-left leading-tight sm:block">
-          <span className={cn("block max-w-[140px] truncate text-sm font-semibold", dark ? "text-white" : "text-navy-900")}>{name}</span>
-          <span className={cn("block text-[11px] font-medium", dark ? "text-accent-300" : "text-navy-500")}>{role}</span>
+        <span className="hidden text-left leading-tight md:block">
+          <span className={cn("block max-w-[150px] truncate text-[13.5px] font-semibold", dark ? "text-white" : "text-navy-900")}>{name}</span>
+          <span className={cn("block text-[11.5px]", dark ? "text-navy-200" : "text-navy-500")}>{role}</span>
         </span>
-        <ChevronDown className={cn("h-4 w-4 transition", dark ? "text-white/70" : "text-navy-400", open && "rotate-180")} />
+        <ChevronDown className={cn("h-4 w-4 transition-transform", dark ? "text-white/70" : "text-navy-400", open && "rotate-180")} />
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }} className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-soft">
-            <div className="flex items-center gap-3 border-b border-navy-100 bg-surface px-4 py-3.5">
+          <motion.div role="menu" initial={{ opacity: 0, y: -4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.98 }} transition={{ duration: 0.14 }} className="absolute right-0 z-40 mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-navy-100 bg-white shadow-lift">
+            <div className="flex items-center gap-3 border-b border-navy-100 px-3.5 py-3">
               <Avatar name={name} size="sm" />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-navy-900">{name}</p>
-                {email && <p className="truncate text-xs text-navy-500">{email}</p>}
+                <p className="truncate text-[13.5px] font-semibold text-navy-900">{name}</p>
+                {email && <p className="truncate text-[12px] text-navy-500">{email}</p>}
               </div>
             </div>
             <div className="p-1.5">
-              {entries.map((e) =>
-                e.href ? (
-                  <Link key={e.label} role="menuitem" href={e.href} onClick={() => setOpen(false)} className={cn(item, "text-navy-700 hover:bg-navy-50")}>
-                    <e.icon className="h-4 w-4 text-navy-400" /> {e.label}
-                  </Link>
-                ) : (
-                  <button
-                    key={e.label}
-                    role="menuitem"
-                    onClick={() => {
-                      setOpen(false);
-                      e.onSelect?.();
-                    }}
-                    className={cn(item, e.danger ? "text-danger-600 hover:bg-danger-50" : "text-navy-700 hover:bg-navy-50")}
-                  >
-                    <e.icon className={cn("h-4 w-4", e.danger ? "text-danger-500" : "text-navy-400")} /> {e.label}
-                  </button>
-                ),
-              )}
+              {entries.map((e) => (
+                <Fragment key={e.label}>
+                  {/* Destructive actions (sign out) sit below a divider. */}
+                  {e.danger && <div className="-mx-1.5 my-1.5 h-px bg-navy-100" role="separator" />}
+                  {e.href ? (
+                    <Link role="menuitem" href={e.href} onClick={() => setOpen(false)} className={cn(item, "text-navy-700 hover:bg-navy-50 hover:text-navy-900")}>
+                      <e.icon className="h-4 w-4 text-navy-400" /> {e.label}
+                    </Link>
+                  ) : (
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false);
+                        e.onSelect?.();
+                      }}
+                      className={cn(item, e.danger ? "text-danger-600 hover:bg-danger-50" : "text-navy-700 hover:bg-navy-50 hover:text-navy-900")}
+                    >
+                      <e.icon className={cn("h-4 w-4", e.danger ? "text-danger-500" : "text-navy-400")} /> {e.label}
+                    </button>
+                  )}
+                </Fragment>
+              ))}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+      </div>
   );
 }

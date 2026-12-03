@@ -3,20 +3,23 @@
 import { useEffect } from "react";
 import { usePrefs } from "@/contexts/PreferencesContext";
 import { HI_PATTERNS, HI_PHRASES } from "@/utils/hiPhrases";
+import { HI_PATTERNS_MORE, HI_PHRASES_MORE } from "@/utils/hiPhrases.more";
 
 /** Straight and curly apostrophes / quotes are matched the same; spaces are collapsed. */
 const norm = (s: string) => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
-const DICT = new Map<string, string>(Object.entries(HI_PHRASES).map(([k, v]) => [norm(k), v]));
+const ALL = Object.entries({ ...HI_PHRASES, ...HI_PHRASES_MORE });
+const PATTERNS = [...HI_PATTERNS, ...HI_PATTERNS_MORE];
+const DICT = new Map<string, string>(ALL.map(([k, v]) => [norm(k), v]));
 /** "Sign In" and "Sign in" are the same text: second lookup ignores case. */
-const DICT_CI = new Map<string, string>(Object.entries(HI_PHRASES).map(([k, v]) => [norm(k).toLowerCase(), v]));
+const DICT_CI = new Map<string, string>(ALL.map(([k, v]) => [norm(k).toLowerCase(), v]));
 
 function toHindi(text: string): string | null {
   const key = norm(text);
   if (!key || !/[A-Za-z]/.test(key)) return null;
   const hit = DICT.get(key) ?? DICT_CI.get(key.toLowerCase());
   if (hit !== undefined) return hit;
-  for (const [re, out] of HI_PATTERNS) if (re.test(key)) return key.replace(re, out);
+  for (const [re, out] of PATTERNS) if (re.test(key)) return key.replace(re, out);
   // "· Class tests", "Subject:", "(optional)": translate the words and keep the punctuation around them.
   const m = key.match(/^([·•—–:(\s]*)(.*?)([·•—–:).,\s]*)$/);
   if (m && (m[1] || m[3]) && m[2] && m[2] !== key) {
@@ -73,15 +76,30 @@ function translateAttrs(el: Element) {
   }
 }
 
+/** A text box: its placeholder / title are translated, never what the person typed. */
+const isTextBox = (el: Element) => el.tagName === "TEXTAREA";
+
 function walk(root: Node) {
   if (root.nodeType === Node.TEXT_NODE) {
     if (!skipped(root.parentElement)) translateText(root as Text);
     return;
   }
-  if (root.nodeType !== Node.ELEMENT_NODE || skipped(root as Element)) return;
+  if (root.nodeType !== Node.ELEMENT_NODE) return;
+  if (isTextBox(root as Element)) {
+    if (!skipped((root as Element).parentElement)) translateAttrs(root as Element);
+    return;
+  }
+  if (skipped(root as Element)) return;
   translateAttrs(root as Element);
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-    acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && skipped(n as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => {
+      if (n.nodeType !== Node.ELEMENT_NODE) return NodeFilter.FILTER_ACCEPT;
+      if (isTextBox(n as Element)) {
+        translateAttrs(n as Element);
+        return NodeFilter.FILTER_REJECT;
+      }
+      return skipped(n as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
   });
   for (let n = tw.nextNode(); n; n = tw.nextNode()) {
     if (n.nodeType === Node.TEXT_NODE) translateText(n as Text);

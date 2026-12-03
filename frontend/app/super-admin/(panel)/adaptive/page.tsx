@@ -81,7 +81,7 @@ export default function AdminAdaptivePage() {
 
   return (
     <RequirePermission perm="adaptive.manage">
-      <PageHeader title="Adaptive engine" description="Difficulty statistics per Class/Exam + Subject + Topic + Subtopic, and the rules that move them." />
+      <PageHeader title="Adaptive engine" description="Difficulty statistics per topic and the rules that adjust them." />
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Card>
           <CardHeader title="Scope monitor" subtitle="Changes happen only after the minimum sample is reached" />

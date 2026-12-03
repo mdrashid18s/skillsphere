@@ -310,7 +310,7 @@ export function StudentCompanion() {
                       className={cn(
                         "flex-1 rounded-xl py-2 text-xs font-bold transition sm:text-sm",
                         filterGender === tab.key
-                          ? "bg-accent-400 text-navy-950 shadow-md"
+                          ? "bg-accent-400 text-white shadow-md"
                           : "text-navy-300 hover:text-white"
                       )}
                     >
@@ -340,7 +340,7 @@ export function StudentCompanion() {
                     >
                       {/* Active check indicator */}
                       {isCurrent && (
-                        <span className="absolute right-2 top-2 z-20 grid h-6 w-6 place-items-center rounded-full bg-accent-400 text-navy-950 shadow-md">
+                        <span className="absolute right-2 top-2 z-20 grid h-6 w-6 place-items-center rounded-full bg-accent-400 text-white shadow-md">
                           <Check className="h-4 w-4 stroke-[3]" />
                         </span>
                       )}
@@ -361,7 +361,7 @@ export function StudentCompanion() {
                       <p className="mt-2 font-display text-sm font-bold text-white">
                         {item.name}
                       </p>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-royal-300">
                         {item.gender === "male" ? "Boy" : "Girl"} · {item.title}
                       </span>
                       <p className="mt-0.5 line-clamp-1 text-[11px] text-navy-300">
@@ -380,7 +380,7 @@ export function StudentCompanion() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl bg-accent-400 px-5 py-2 text-xs font-bold text-navy-950 shadow transition hover:bg-accent-300"
+                  className="rounded-xl bg-accent-400 px-5 py-2 text-xs font-bold text-white shadow transition hover:bg-accent-300"
                 >
                   Done
                 </button>

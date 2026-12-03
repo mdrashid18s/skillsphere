@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\StudentAnswer;
 use App\Models\TestAttempt;
 use App\Models\User;
+use App\Services\Scoring\ProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -48,7 +49,7 @@ class PracticeController extends Controller
             ->select('student_answers.*')->limit(600)->get()
             ->unique('question_id')->take(200)->values();
 
-        $answers->load('question.options', 'question.subject', 'question.subtopic.topic');
+        $answers->load('question.options', 'question.subject', 'question.topic');
 
         $items = $answers->filter(fn (StudentAnswer $a) => $a->question !== null)->map(fn (StudentAnswer $a) => [
             'questionId' => (string) $a->question_id,
@@ -56,14 +57,13 @@ class PracticeController extends Controller
             'textHi' => $a->question->text_hi,
             'imageUrl' => $a->question->imageUrl(),
             // Canonical order A–D here (not the shuffled order of the attempt).
-            'options' => $a->question->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'textHi' => $o->text_hi])->values()->all(),
+            'options' => $a->question->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'textHi' => $o->text_hi, 'imageUrl' => $o->imageUrl()])->values()->all(),
             'selected' => $a->selected_label,
             'correctOption' => $a->question->correctLabel(),
             'explanation' => $a->question->explanation,
             'explanationHi' => $a->question->explanation_hi,
             'subject' => $a->question->subject?->name,
-            'topic' => $a->question->subtopic?->topic?->name,
-            'subtopic' => $a->question->subtopic?->name,
+            'topic' => $a->question->topic?->name,
             'difficulty' => $a->question->difficulty,
             'answeredAt' => $a->answered_at?->toIso8601String(),
         ])->values()->all();
@@ -86,9 +86,13 @@ class PracticeController extends Controller
         $period = $f['period'] ?? '30';
 
         $owners = $this->leaderboardOwners($user);
-        $chosen = isset($f['category'], $f['ownerId'])
-            ? ['category' => $f['category'], 'id' => (string) $f['ownerId'], 'name' => $this->ownerName($f['category'], (int) $f['ownerId'])]
-            : $owners->first();
+        // Default: the course chosen in My Profile (the same one the Performance rank uses).
+        $profileCourse = app(ProgressService::class)->courseFor($user);
+        $chosen = match (true) {
+            isset($f['category'], $f['ownerId']) => ['category' => $f['category'], 'id' => (string) $f['ownerId'], 'name' => $this->ownerName($f['category'], (int) $f['ownerId'])],
+            $profileCourse !== null => ['category' => $profileCourse[0] ? 'class' : 'entrance', 'id' => (string) $profileCourse[1], 'name' => $this->ownerName($profileCourse[0] ? 'class' : 'entrance', $profileCourse[1])],
+            default => $owners->first(),
+        };
 
         if (! $chosen || $chosen['name'] === null) {
             return $this->ok(['owners' => $owners->all(), 'selected' => null, 'period' => $period, 'rows' => [], 'me' => null, 'totalStudents' => 0]);
@@ -104,13 +108,14 @@ class PracticeController extends Controller
             ->where('users.role', User::ROLE_STUDENT)->where('users.status', '!=', 'suspended')
             ->when($period !== 'all', fn ($q) => $q->where('test_attempts.submitted_at', '>=', now()->subDays((int) $period)))
             ->groupBy('users.id', 'users.name', 'profiles.city')
-            ->selectRaw('users.id AS user_id, users.name, profiles.city, COUNT(*) AS tests, AVG(test_results.score * 100.0 / NULLIF(test_results.max_score, 0)) AS avg_pct, MAX(test_results.score * 100.0 / NULLIF(test_results.max_score, 0)) AS best_pct, AVG(test_results.accuracy) AS accuracy')
+            // A negative total (negative marking) counts as 0%, the same as on the Performance page.
+            ->selectRaw('users.id AS user_id, users.name, profiles.city, COUNT(*) AS tests, AVG(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS avg_pct, MAX(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS best_pct, AVG(test_results.accuracy) AS accuracy')
             ->orderByDesc('avg_pct')->orderByDesc('tests')->orderBy('users.id')
             ->get();
 
         $ranked = $rows->values()->map(fn ($r, $i) => [
             'rank' => $i + 1,
-            'name' => $this->publicName($r->name),
+            'name' => $this->displayName($r->name),
             'city' => $r->city,
             'tests' => (int) $r->tests,
             'avgScore' => round((float) $r->avg_pct, 1),
@@ -173,12 +178,11 @@ class PracticeController extends Controller
         return $category === 'class' ? SchoolClass::query()->whereKey($id)->value('name') : EntranceExam::query()->whereKey($id)->value('short_name');
     }
 
-    /** "Aarav Sharma" → "Aarav S." (other students' full names are not shown). */
-    private function publicName(string $name): string
+    /** The student's full name, tidied: extra spaces removed and each word capitalised ("md rashid" → "Md Rashid"). */
+    private function displayName(string $name): string
     {
-        $parts = preg_split('/\s+/u', trim($name)) ?: [$name];
-        $first = $parts[0];
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $name));
 
-        return count($parts) > 1 ? $first.' '.mb_strtoupper(mb_substr(end($parts), 0, 1)).'.' : $first;
+        return mb_convert_case($clean, MB_CASE_TITLE, 'UTF-8');
     }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, ChevronRight, FileQuestion, GraduationCap, Layers, Pencil, Plus, School, Trash2, Trophy } from "lucide-react";
-import type { AdminBoard, AdminClass, AdminExam, AdminSubject, AdminSubtopic, AdminTopic, CatalogPayloads, CatalogType } from "@/types/admin";
+import type { AdminBoard, AdminClass, AdminExam, AdminSubject, AdminTopic, CatalogPayloads, CatalogType } from "@/types/admin";
 import { ApiError } from "@/types/api";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
@@ -26,10 +26,9 @@ type Dialog =
   | { kind: "exams"; item?: AdminExam }
   | { kind: "boards"; item?: AdminBoard }
   | { kind: "subjects"; item?: AdminSubject }
-  | { kind: "topics"; item?: AdminTopic; subject: AdminSubject }
-  | { kind: "subtopics"; item?: AdminSubtopic; topic: AdminTopic };
+  | { kind: "topics"; item?: AdminTopic; subject: AdminSubject };
 
-const LABEL: Record<CatalogType, string> = { classes: "Class", exams: "Entrance exam", boards: "Board", subjects: "Subject", topics: "Topic", subtopics: "Subtopic" };
+const LABEL: Record<CatalogType, string> = { classes: "Class", exams: "Entrance exam", boards: "Board", subjects: "Subject", topics: "Topic" };
 
 function IconButton({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: React.ReactNode }) {
   return (
@@ -66,7 +65,6 @@ export default function AdminCatalogPage() {
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [subjectId, setSubjectId] = useState<string | null>(null);
-  const [openTopics, setOpenTopics] = useState<Record<string, boolean>>({});
 
   // Subjects belong to one class or exam: the Subjects tab shows one owner at a time.
   const [owner, setOwner] = useState("");
@@ -131,7 +129,7 @@ export default function AdminCatalogPage() {
     <RequirePermission perm="catalog.manage">
       <PageHeader
         title="Catalog"
-        description="Manage classes, boards, entrance exams, subjects, topics and subtopics. Changes appear in the student test wizard straight away."
+        description="Classes, boards, entrance exams, subjects and topics."
         action={
           data && (
             <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => openDialog({ kind: tab })}>
@@ -214,7 +212,7 @@ export default function AdminCatalogPage() {
                     <Card key={e.id} className={cn("p-5", !e.isActive && "opacity-70")}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-400 text-navy-900">
+                          <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-400 text-white">
                             <Trophy className="h-5 w-5" />
                           </span>
                           <div>
@@ -329,12 +327,12 @@ export default function AdminCatalogPage() {
                   <div>
                     <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-5">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-accent-600">{subject.ownerName}</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-royal-600">{subject.ownerName}</p>
                         <p className="font-display text-lg font-bold text-navy-900">
                           {subject.name} {subject.isActive === false && <span className="ml-1 rounded-full bg-navy-100 px-2 py-0.5 align-middle text-[11px] font-semibold text-navy-500">Hidden</span>}
                         </p>
                         <p className="text-sm text-navy-500">
-                          {subject.topics.length} topics · {subject.topics.reduce((n, t) => n + t.subtopics.length, 0)} subtopics · {subject.questionCount} questions
+                          {`${subject.topics.length} topics · ${subject.questionCount} questions`}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -352,56 +350,29 @@ export default function AdminCatalogPage() {
 
                     {subject.topics.length === 0 ? (
                       <Card>
-                        <EmptyState icon={<Layers className="h-5 w-5" />} title="No topics yet" description="Add a topic, then subtopics inside it." action={<Button onClick={() => openDialog({ kind: "topics", subject })}>Add topic</Button>} />
+                        <EmptyState icon={<Layers className="h-5 w-5" />} title="No topics yet" description="Add a topic. Questions and tests are per topic." action={<Button onClick={() => openDialog({ kind: "topics", subject })}>Add topic</Button>} />
                       </Card>
                     ) : (
-                      <div className="space-y-3">
-                        {subject.topics.map((t) => {
-                          const open = openTopics[t.id] ?? true;
-                          return (
-                            <Card key={t.id} className="overflow-hidden">
-                              <div className="flex items-center gap-2 px-4 py-3">
-                                <button onClick={() => setOpenTopics((o) => ({ ...o, [t.id]: !open }))} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                                  <ChevronRight className={cn("h-4 w-4 shrink-0 text-navy-400 transition", open && "rotate-90")} />
-                                  <span className="truncate font-semibold text-navy-900">{t.name}</span>
-                                  <span className="shrink-0 text-xs text-navy-400">
-                                    {t.subtopics.length} subtopics · {t.questionCount} questions
-                                  </span>
-                                </button>
-                                <Button size="sm" variant="ghost" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => openDialog({ kind: "subtopics", topic: t })}>
-                                  <span className="hidden sm:inline">Subtopic</span>
-                                </Button>
-                                <IconButton label={`Rename ${t.name}`} onClick={() => openDialog({ kind: "topics", item: t, subject })}>
-                                  <Pencil className="h-4 w-4" />
-                                </IconButton>
-                                <IconButton label={`Delete ${t.name}`} danger onClick={() => setDeleting({ type: "topics", id: t.id, name: t.name })}>
-                                  <Trash2 className="h-4 w-4" />
-                                </IconButton>
-                              </div>
-                              {open && (
-                                <ul className="border-t border-navy-100 bg-navy-50/40">
-                                  {t.subtopics.length === 0 && <li className="px-11 py-3 text-sm text-navy-500">No subtopics yet.</li>}
-                                  {t.subtopics.map((st) => (
-                                    <li key={st.id} className="group flex items-center gap-2 py-2 pl-11 pr-4">
-                                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-400" />
-                                      <span className="min-w-0 flex-1 truncate text-sm text-navy-800">{st.name}</span>
-                                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums", st.questionCount ? "bg-success-50 text-success-700" : "bg-warning-50 text-warning-700")}>
-                                        {st.questionCount} questions
-                                      </span>
-                                      <IconButton label={`Rename ${st.name}`} onClick={() => openDialog({ kind: "subtopics", item: st, topic: t })}>
-                                        <Pencil className="h-3.5 w-3.5" />
-                                      </IconButton>
-                                      <IconButton label={`Delete ${st.name}`} danger onClick={() => setDeleting({ type: "subtopics", id: st.id, name: st.name })}>
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </IconButton>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                            </Card>
-                          );
-                        })}
-                      </div>
+                      // One row per topic: questions and tests are per topic (no subtopics).
+                      <Card className="overflow-hidden">
+                        <ul className="divide-y divide-navy-100">
+                          {subject.topics.map((t) => (
+                            <li key={t.id} className="flex items-center gap-3 px-4 py-3">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-royal-500" />
+                              <span className="min-w-0 flex-1 truncate font-semibold text-navy-900">{t.name}</span>
+                              <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums", t.questionCount ? "bg-success-50 text-success-700" : "bg-warning-50 text-warning-700")}>
+                                {`${t.questionCount} ${t.questionCount === 1 ? "question" : "questions"}`}
+                              </span>
+                              <IconButton label={`Rename ${t.name}`} onClick={() => openDialog({ kind: "topics", item: t, subject })}>
+                                <Pencil className="h-4 w-4" />
+                              </IconButton>
+                              <IconButton label={`Delete ${t.name}`} danger onClick={() => setDeleting({ type: "topics", id: t.id, name: t.name })}>
+                                <Trash2 className="h-4 w-4" />
+                              </IconButton>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
                     )}
                   </div>
                 ) : (
@@ -440,18 +411,6 @@ export default function AdminCatalogPage() {
               onSubmit={(name) => save("topics", dialog.item ? { name } : { name, subjectId: dialog.subject.id }, dialog.item?.id)}
             />
           )}
-          {dialog?.kind === "subtopics" && (
-            <NameForm
-              label="Subtopic name"
-              placeholder="e.g. First Law"
-              initial={dialog.item?.name}
-              context={<p className="text-sm text-navy-500">Topic: <span className="font-semibold text-navy-800">{dialog.topic.name}</span></p>}
-              saving={saving}
-              errors={formErrors}
-              onCancel={() => setDialog(null)}
-              onSubmit={(name) => save("subtopics", dialog.item ? { name } : { name, topicId: dialog.topic.id }, dialog.item?.id)}
-            />
-          )}
         </Modal>
       )}
 
@@ -461,7 +420,7 @@ export default function AdminCatalogPage() {
         locked={saving}
         size="sm"
         title={deleting ? `Delete “${deleting.name}”?` : ""}
-        description={deleting?.type === "subjects" ? "Its topics and subtopics are deleted too. Items used by questions or tests can’t be deleted — mark them inactive instead." : deleting?.type === "topics" ? "Its subtopics are deleted too. Items used by questions or tests can’t be deleted." : "Items used by questions or tests can’t be deleted."}
+        description={deleting?.type === "subjects" ? "Its topics are deleted too. Items used by questions or tests can’t be deleted — mark them inactive instead." : "Items used by questions or tests can’t be deleted."}
         footer={
           <>
             <Button variant="outline" onClick={() => setDeleting(null)} disabled={saving}>

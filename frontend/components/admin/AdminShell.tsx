@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BarChart3, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, Inbox, IndianRupee, KeyRound, Lock, LogOut, SlidersHorizontal, Timer, Upload, Users } from "lucide-react";
+import { Activity, BarChart3, Footprints, HeartPulse, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, Inbox, IndianRupee, KeyRound, Lock, LogOut, ScrollText, Timer, Upload, Users } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
-import { AccountMenu, PortalFrame, SidebarBrand, SidebarIdentity, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
+import { AccountMenu, PortalFrame, SidebarBrand, SidebarIdentity, SidebarLabel, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { useAuth } from "@/contexts/AuthContext";
 import { can, type Permission } from "@/utils/rbac";
 import { usePrefs } from "@/contexts/PreferencesContext";
@@ -23,7 +23,6 @@ const NAV: Group[] = [
     label: "nav.group.overview",
     items: [
       { path: "", label: "nav.dashboard", icon: BarChart3, perm: "analytics.view", exact: true },
-      { path: "/audit", label: "nav.audit", icon: History, perm: "audit.view" },
     ],
   },
   {
@@ -31,6 +30,7 @@ const NAV: Group[] = [
     items: [
       { path: "/students", label: "nav.students", icon: Users, perm: "students.manage" },
       { path: "/results", label: "nav.results", icon: ClipboardCheck, perm: "results.view" },
+      { path: "/test-logs", label: "nav.testLogs", icon: ScrollText, perm: "results.view" },
       { path: "/activity", label: "nav.activity", icon: Footprints, perm: "students.manage" },
       { path: "/messages", label: "nav.messages", icon: Inbox, perm: "students.manage" },
       { path: "/subscriptions", label: "nav.subscriptions", icon: CreditCard, perm: "subscriptions.manage" },
@@ -54,7 +54,6 @@ const NAV: Group[] = [
     items: [
       { path: "/test-settings", label: "nav.testSettings", icon: Timer, perm: "tests.configure" },
       { path: "/adaptive", label: "nav.adaptive", icon: Activity, perm: "adaptive.manage" },
-      { path: "/skill-config", label: "nav.skillConfig", icon: SlidersHorizontal, perm: "skill.configure" },
     ],
   },
 ];
@@ -110,14 +109,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <>
-      <SidebarBrand href={base} subtitle="Control Hub" />
+      <SidebarBrand href={base} />
       <SidebarIdentity title={user?.name ?? "SkillSphere HQ"} subtitle={roleLabel} />
       <div className="flex min-h-0 flex-1 flex-col">
         <SidebarNav groups={groups} label="Admin" onNavigate={() => setDrawer(false)} />
       </div>
-      <div className="-mx-4 mt-3 border-t border-navy-100 px-4 pt-3">
-        <button onClick={() => void signOut()} className="flex w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-[14.5px] font-medium text-navy-600 transition hover:bg-danger-50 hover:text-danger-700">
-          <LogOut className="h-5 w-5" /> {t("nav.signOut")}
+      <div className="-mx-3 mt-3 border-t border-navy-100 px-3 pt-3">
+        <button onClick={() => void signOut()} title={t("nav.signOut")} className="flex h-10 w-full items-center justify-center gap-3 whitespace-nowrap rounded-lg text-[14px] font-medium text-navy-600 transition-colors hover:bg-danger-50 hover:text-danger-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500/50 [&:has(.truncate)]:justify-start [&:has(.truncate)]:px-3">
+          <LogOut className="h-[18px] w-[18px] shrink-0" /> <SidebarLabel>{t("nav.signOut")}</SidebarLabel>
         </button>
       </div>
     </>
@@ -129,10 +128,26 @@ export function AdminShell({ children }: { children: ReactNode }) {
         drawer={drawer}
         setDrawer={setDrawer}
         sidebar={sidebar}
-        header={<TopBar section={t("section.admin")} page={page} onMenu={() => setDrawer(true)} right={user && <AccountMenu name={user.name} email={user.email} role={roleLabel} entries={entries} />} />}
+        header={<TopBar page={page} onMenu={() => setDrawer(true)} right={user && <AccountMenu name={user.name} email={user.email} role={roleLabel} entries={entries} />} />}
       >
-        <main id="main" className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {children}
+        <main id="main" className="flex min-h-[calc(100vh-4rem)] flex-col justify-between w-full px-4 pb-8 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+          <div>{children}</div>
+          <footer className="mt-12 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-navy-100 pt-6 text-center text-xs text-navy-500">
+            <span>© {new Date().getFullYear()} SkillSphere. All rights reserved.</span>
+            <span className="hidden text-navy-300 sm:inline" aria-hidden>·</span>
+            <span>
+              Designed & Developed by{" "}
+              <a
+                href="http://areezsoftware.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#1C2541] hover:text-[#28335A] visited:text-[#1C2541] active:text-[#1C2541] focus:text-[#1C2541] no-underline hover:no-underline visited:no-underline active:no-underline transition-colors"
+                style={{ color: "#1C2541", textDecoration: "none" }}
+              >
+                Areez Software
+              </a>
+            </span>
+          </footer>
         </main>
       </PortalFrame>
     </RequireAuth>

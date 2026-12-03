@@ -7,7 +7,7 @@ use App\Models\EntranceExam;
 use App\Models\Question;
 use App\Models\SchoolClass;
 use App\Models\Subject;
-use App\Models\Subtopic;
+use App\Models\Topic;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -18,13 +18,18 @@ class QuestionBankService
     {
         return DB::transaction(function () use ($v, $question, $userId) {
             $isClass = $v['category'] === 'class';
+            // Questions are added per topic; internally they go to the topic's hidden group
+            // (an edited question that stays in the same topic keeps its group).
+            $subtopicId = $question && (int) $question->topic_id === (int) $v['topicId'] && $question->subtopic_id
+                ? $question->subtopic_id
+                : Topic::query()->findOrFail($v['topicId'])->defaultSubtopic()->id;
             $attrs = [
                 'category_id' => Category::idFor($v['category']),
                 'class_id' => $isClass ? $v['classId'] : null,
                 'entrance_exam_id' => $isClass ? null : $v['examId'],
                 'subject_id' => $v['subjectId'],
                 'topic_id' => $v['topicId'],
-                'subtopic_id' => $v['subtopicId'],
+                'subtopic_id' => $subtopicId,
                 'difficulty' => $v['difficulty'],
                 'text' => $v['text'],
                 'text_hi' => filled($v['textHi'] ?? null) ? $v['textHi'] : null,
@@ -38,7 +43,7 @@ class QuestionBankService
             $question->fill($attrs)->save();
 
             foreach (['A', 'B', 'C', 'D'] as $label) {
-                $question->options()->updateOrCreate(['label' => $label], ['text' => $v['options'][$label], 'text_hi' => filled($v['optionsHi'][$label] ?? null) ? $v['optionsHi'][$label] : null, 'is_correct' => $label === $v['correctOption']]);
+                $question->options()->updateOrCreate(['label' => $label], ['text' => trim((string) ($v['options'][$label] ?? '')), 'text_hi' => filled($v['optionsHi'][$label] ?? null) ? $v['optionsHi'][$label] : null, 'is_correct' => $label === $v['correctOption']]);
             }
 
             return $question->load('options');
@@ -72,8 +77,8 @@ class QuestionBankService
                 ? SchoolClass::query()->where('name', $r['scope'] ?? '')->first()
                 : EntranceExam::query()->where('short_name', $r['scope'] ?? '')->orWhere('name', $r['scope'] ?? '')->first();
             $subject = Subject::query()->where('name', $r['subject'] ?? '')->first();
-            $subtopic = $subject ? Subtopic::query()->where('name', $r['subtopic'] ?? '')
-                ->whereHas('topic', fn ($q) => $q->where('subject_id', $subject->id)->where('name', $r['topic'] ?? ''))->with('topic')->first() : null;
+            // Questions go to a topic (a "subtopic" column in older sheets is ignored).
+            $topic = $subject ? Topic::query()->where('subject_id', $subject->id)->where('name', $r['topic'] ?? '')->first() : null;
 
             if (! in_array(strtolower($r['category'] ?? ''), ['class', 'entrance'], true)) {
                 $rowErrors[] = 'category must be class or entrance';
@@ -84,8 +89,8 @@ class QuestionBankService
             if (! $subject) {
                 $rowErrors[] = 'unknown subject';
             }
-            if (! $subtopic) {
-                $rowErrors[] = 'unknown topic/subtopic';
+            if (! $topic) {
+                $rowErrors[] = 'unknown topic';
             }
             if (! in_array(strtolower($r['difficulty'] ?? ''), Question::DIFFICULTIES, true)) {
                 $rowErrors[] = 'invalid difficulty';
@@ -110,8 +115,7 @@ class QuestionBankService
                 'classId' => $isClass ? $scope->id : null,
                 'examId' => $isClass ? null : $scope->id,
                 'subjectId' => $subject->id,
-                'topicId' => $subtopic->topic_id,
-                'subtopicId' => $subtopic->id,
+                'topicId' => $topic->id,
                 'difficulty' => strtolower($r['difficulty']),
                 'text' => trim($r['question']),
                 'options' => ['A' => trim($r['option_a']), 'B' => trim($r['option_b']), 'C' => trim($r['option_c']), 'D' => trim($r['option_d'])],
@@ -134,7 +138,7 @@ class QuestionBankService
     /** Admin list representation (includes the answer key — admin only). */
     public function present(Question $q): array
     {
-        $q->loadMissing(['options', 'subject', 'topic', 'subtopic', 'schoolClass', 'entranceExam']);
+        $q->loadMissing(['options', 'subject', 'topic', 'schoolClass', 'entranceExam']);
 
         return [
             'id' => (string) $q->id,
@@ -144,15 +148,14 @@ class QuestionBankService
             'examId' => $q->entrance_exam_id ? (string) $q->entrance_exam_id : null,
             'subjectId' => (string) $q->subject_id,
             'topicId' => (string) $q->topic_id,
-            'subtopicId' => (string) $q->subtopic_id,
             'subject' => $q->subject->name,
             'topic' => $q->topic->name,
-            'subtopic' => $q->subtopic->name,
             'difficulty' => $q->difficulty,
             'text' => $q->text,
             'imageUrl' => $q->imageUrl(),
             'openReports' => (int) ($q->open_reports_count ?? 0),
             'options' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text])->all(),
+            'optionImages' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->imageUrl()])->all(),
             'correctOption' => $q->correctLabel(),
             'explanation' => $q->explanation,
             'textHi' => $q->text_hi,
