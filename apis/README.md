@@ -7,7 +7,7 @@ REST API served by the Laravel app in `backend/`, consumed by the Next.js app in
 | Base URL | `{APP_URL}/api/v1` (frontend: `NEXT_PUBLIC_API_URL`) |
 | Format | JSON, UTF-8. Keys in responses are **camelCase** and match `frontend/types/*.ts`. |
 | Auth | Laravel Sanctum personal access token: `Authorization: Bearer <token>` |
-| School | `X-School: <code>` on every request made from a school's pages (e.g. `/ero` → `ero`). Omitted for the super-admin panel. See [admin/schools.md](admin/schools.md). |
+| School | `—` | Global platform (students sign up directly and pick their class or entrance exam). |
 | IDs | Strings. Attempts use a UUID (`public_id`); catalog/question ids are numeric strings. |
 | Time | ISO 8601 with offset, server clock. |
 
@@ -38,17 +38,12 @@ Error:
 | 403 | `email_unverified` | Account exists but email not verified |
 | 403 | `account_suspended` | Suspended by an admin |
 | 403 | `forbidden` | Role lacks the permission |
-| 403 | `wrong_school` | Account belongs to a different school than the `X-School` in use |
-| 403 | `use_platform_login` | Super admin / content team signing in through a school URL |
-| 403 | `school_inactive` | The school has been deactivated |
-| 404 | `school_not_found` | Unknown school code |
-| 422 | `school_required` | Sign-up without a school |
-| 404 | `not_found` | Resource missing, or not owned by caller |
 | 409 | `attempt_in_progress` | Starting a test while another is running (`errors.attemptId[0]` = running attempt) / reading results before submission |
 | 409 | `already_verified` | Verifying an already verified email |
 | 410 | `otp_missing` / `otp_expired` | No pending code / code expired |
 | 422 | `validation_failed` | Request validation; see `errors` |
 | 422 | `otp_invalid` | Wrong code (message says attempts left) |
+| 422 | `already_registered` | Pre-signup OTP requested for an already verified email |
 | 422 | `insufficient_questions` | Not enough active questions for the selection |
 | 422 | `invalid_question` | Question not part of this attempt |
 | 429 | `otp_locked` / `otp_throttled` / `rate_limited` | Too many attempts / resend cooldown / route rate limit |
@@ -66,23 +61,23 @@ Error:
 
 | Method | Path | Doc |
 |---|---|---|
-| POST | `/auth/signup` | [authentication/signup.md](authentication/signup.md) |
-| POST | `/auth/email/verify`, `/auth/email/resend` | [authentication/email-verification.md](authentication/email-verification.md) |
-| POST | `/auth/signin`, `/auth/signout` · GET `/auth/me` | [authentication/signin.md](authentication/signin.md) |
-| PATCH | `/profile` | [students/profile.md](students/profile.md) |
-| GET | `/dashboard` | [students/dashboard.md](students/dashboard.md) |
-| GET | `/catalog/*` | [testing/categories.md](testing/categories.md) |
-| GET | `/tests/config` | [testing/test-configuration.md](testing/test-configuration.md) |
-| POST | `/attempts` · GET `/attempts/active` | [testing/start-test.md](testing/start-test.md) |
+| POST | `/auth/signup`, `/auth/check-email` | [authentication/signup.md](authentication/signup.md) |
+| POST | `/auth/email/send-otp`, `/auth/email/verify-code`, `/auth/email/verify`, `/auth/email/resend` | [authentication/email-verification.md](authentication/email-verification.md) |
+| POST | `/auth/signin`, `/auth/signout`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/2fa/*` · PUT `/auth/password` · GET `/auth/me` | [authentication/signin.md](authentication/signin.md) |
+| PATCH | `/profile` · GET `/profile/courses` · PUT `/profile/course` | [students/profile.md](students/profile.md) |
+| GET | `/dashboard`, `/streak`, `/progress`, `/progress/subjects/{subject}`, `/progress/topics/{topic}/mistakes` | [students/dashboard.md](students/dashboard.md) |
+| GET | `/catalog/*`, `/public/catalog`, `/public/catalog/{category}/{slug}` | [testing/categories.md](testing/categories.md) |
+| GET | `/tests/config`, `/tests/modes` | [testing/test-configuration.md](testing/test-configuration.md) |
+| POST | `/attempts` · GET `/attempts/active` · POST `/attempts/{id}/continue-here`, `focus-lost`, `events` | [testing/start-test.md](testing/start-test.md) |
 | GET | `/attempts/{id}` · GET `/attempts` | [testing/questions.md](testing/questions.md) |
 | PUT | `/attempts/{id}/answers/{questionId}` | [testing/save-answer.md](testing/save-answer.md) |
 | POST | `/attempts/{id}/submit` | [testing/submit-test.md](testing/submit-test.md) |
-| GET | `/results/{id}`, `/results/{id}/review` | [testing/results.md](testing/results.md) |
-| GET | `/skill-score` | [performance/skill-score.md](performance/skill-score.md) |
+| GET | `/results/{id}`, `/results/{id}/review`, `/results/{id}/compare` | [testing/results.md](testing/results.md) |
+| GET | `/plans`, `/subscription`, `/subscription/receipts/*` · POST `/subscription/requests`, `/subscription/checkout*`, `/subscription/coupon`, `/subscription/cart` | Subscriptions & cart |
+| GET | `/notes/*`, `/bookmarks*`, `/leaderboard`, `/mistakes`, `/referrals`, `/notifications` · GET/POST `/public/contact`, `/public/captcha` | Student tools & content |
 | — | Adaptive engine design | [performance/adaptive-engine.md](performance/adaptive-engine.md) |
-| GET | `/admin/analytics` | [performance/analytics.md](performance/analytics.md) |
-| * | `/admin/*` | [admin/README.md](admin/README.md) |
-| GET | `/schools/{code}` · `*` `/super/schools…` | [admin/schools.md](admin/schools.md) |
+| GET | `/admin/analytics`, `/admin/revenue`, `/admin/activity/*`, `/admin/test-logs/*` | [performance/analytics.md](performance/analytics.md) |
+| * | `/admin/*` (students, parent-report, catalog, notes, questions, subscriptions, coupons, plans, test-rules, adaptive) | [admin/README.md](admin/README.md) |
 
 ## Security rules the API guarantees
 
