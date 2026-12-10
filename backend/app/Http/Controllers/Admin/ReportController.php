@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Plan;
 use App\Models\QuestionReport;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Notifications\StudentMessage;
+use App\Services\Subscriptions\RevenueService;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Support\LocalTime;
 use Illuminate\Http\JsonResponse;
@@ -19,48 +19,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Super admin reports: revenue, student export and question reports. */
 class ReportController extends Controller
 {
-    /** GET /admin/revenue — packages sold (activated), by month, plan and track. */
-    public function revenue(): JsonResponse
+    /** GET /admin/revenue — delegates to RevenueService (integer-paise verified payment ledger). */
+    public function revenue(RevenueService $revenue): JsonResponse
     {
-        $sold = Subscription::query()->whereNotNull('starts_at')->whereIn('status', [Subscription::ACTIVE, Subscription::CANCELLED])
-            ->get(['id', 'plan_name', 'class_id', 'entrance_exam_id', 'amount', 'starts_at', 'paid_at']);
-
-        $months = collect(range(11, 0))->map(fn ($i) => LocalTime::now()->startOfMonth()->subMonths($i));
-        $byMonth = $months->map(function (Carbon $m) use ($sold) {
-            $in = $sold->filter(fn ($s) => LocalTime::of($s->starts_at)->isSameMonth($m));
-
-            return ['month' => $m->format('Y-m'), 'label' => $m->format('M y'), 'amount' => (int) $in->sum('amount'), 'count' => $in->count()];
-        })->values();
-
-        $byPlan = $sold->groupBy('plan_name')->map(fn ($g, $name) => [
-            'plan' => $name,
-            'category' => $g->first()->class_id ? Plan::CLASS_WISE : Plan::ENTRANCE,
-            'count' => $g->count(),
-            'amount' => (int) $g->sum('amount'),
-        ])->sortByDesc('amount')->values();
-
-        $pending = Subscription::query()->where('status', Subscription::PENDING);
-
-        return $this->ok([
-            'totals' => [
-                'allTime' => (int) $sold->sum('amount'),
-                'thisMonth' => (int) $sold->filter(fn ($s) => LocalTime::of($s->starts_at)->isSameMonth(LocalTime::now()))->sum('amount'),
-                'last30Days' => (int) $sold->filter(fn ($s) => $s->starts_at->gte(now()->subDays(30)))->sum('amount'),
-                'packagesSold' => $sold->count(),
-                'online' => (int) $sold->whereNotNull('paid_at')->sum('amount'),
-                'manual' => (int) $sold->whereNull('paid_at')->sum('amount'),
-                'refunded' => (int) Subscription::query()->whereNotNull('refunded_at')->sum('refund_amount'),
-                'refundCount' => Subscription::query()->whereNotNull('refunded_at')->count(),
-                'pendingCount' => (clone $pending)->count(),
-                'pendingAmount' => (int) (clone $pending)->sum('amount'),
-                'byTrack' => [
-                    'class' => (int) $sold->whereNotNull('class_id')->sum('amount'),
-                    'entrance' => (int) $sold->whereNull('class_id')->sum('amount'),
-                ],
-            ],
-            'byMonth' => $byMonth->all(),
-            'byPlan' => $byPlan->all(),
-        ]);
+        return $this->ok($revenue->summary());
     }
 
     /** GET /admin/students/export — every student as a CSV file (opens in Excel). */

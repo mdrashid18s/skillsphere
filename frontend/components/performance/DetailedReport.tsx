@@ -11,9 +11,12 @@ import type { Difficulty } from "@/types/test";
 import { ScoreRing } from "@/components/charts/ScoreRing";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
-import { OptionImage, QuestionImage, RichText } from "@/components/common/RichText";
+import { OptionImage, QuestionImage } from "@/components/common/RichText";
+import { QuestionContent } from "@/components/common/QuestionHtml";
 import { formatDate, formatDuration } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { shortOptions } from "@/utils/optionLayout";
+import { answerStatus, formatKeys, hasKey } from "@/utils/answerKeys";
 
 /*
  * Detailed report for one test (Performance → Detailed report):
@@ -25,9 +28,10 @@ import { cn } from "@/utils/cn";
  */
 
 type Status = "correct" | "wrong" | "blank";
-type Filter = "all" | Status;
+export type ReportFilter = "all" | Status;
+type Filter = ReportFilter;
 
-const MODE_LABEL: Record<ProgressTest["mode"], string> = { topic: "Topic test", practice: "Practice test", mock: "Mock test", pattern: "Exam-pattern", paper: "Practice paper" };
+export const MODE_LABEL: Record<ProgressTest["mode"] | "pyq" | "curated", string> = { topic: "Topic test", practice: "Practice test", mock: "Mock test", pattern: "Exam-pattern", paper: "Practice paper", pyq: "PYQ paper", curated: "Curated test" };
 const DIFF_LABEL: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 const DIFF_CLASS: Record<Difficulty, string> = { easy: "text-navy-500", medium: "font-semibold text-navy-700", hard: "font-semibold text-danger-600" };
 
@@ -39,22 +43,44 @@ function band(pct: number) {
   return { label: "Needs attention", text: "text-danger-600", ring: "#DC2626" };
 }
 
-const statusOf = (q: ReviewedQuestion): Status => (q.selected === null ? "blank" : q.selected === q.correctOption ? "correct" : "wrong");
+/** Partly right (multiple correct) counts with the wrong ones, as in the result. */
+const statusOf = (q: ReviewedQuestion): Status => {
+  const s = answerStatus(q);
+  return s === "skipped" ? "blank" : s === "correct" ? "correct" : "wrong";
+};
 const shortDate = (iso: string | null) => (iso ? formatDate(iso, { day: "numeric", month: "short" }) : "");
 
 /* ================================================================== picker + report */
 
-export function DetailedReport({ tests }: { tests: ProgressTest[] }) {
+export function DetailedReport({
+  tests,
+  initialAttemptId,
+  initialFilter,
+}: {
+  tests: ProgressTest[];
+  initialAttemptId?: string;
+  initialFilter?: ReportFilter;
+}) {
+  const initialTest = useMemo(
+    () => (initialAttemptId ? tests.find((t) => t.id === initialAttemptId) : undefined),
+    [tests, initialAttemptId],
+  );
   const modes = useMemo(() => Array.from(new Set(tests.map((t) => t.mode))), [tests]);
-  // No "All tests": the type of the test taken last is picked, and the student can switch type.
-  const lastMode = tests[tests.length - 1]?.mode ?? "topic";
+  // No "All tests": the type of the requested (or last taken) test is picked, and the student can switch type.
+  const lastMode = initialTest?.mode ?? tests[tests.length - 1]?.mode ?? "topic";
   const [mode, setMode] = useState<ProgressTest["mode"]>(lastMode);
+  const [id, setId] = useState(() => initialTest?.id ?? tests[tests.length - 1]?.id ?? "");
+  useEffect(() => {
+    if (initialTest) {
+      setMode(initialTest.mode);
+      setId(initialTest.id);
+    }
+  }, [initialTest]);
   useEffect(() => {
     if (!modes.includes(mode)) setMode(lastMode);
   }, [modes, mode, lastMode]);
   // Newest first in the picker.
   const list = useMemo(() => tests.filter((t) => t.mode === mode).reverse(), [tests, mode]);
-  const [id, setId] = useState(() => tests[tests.length - 1]?.id ?? "");
   useEffect(() => {
     if (list.length && !list.some((t) => t.id === id)) setId(list[0].id);
   }, [list, id]);
@@ -89,10 +115,10 @@ export function DetailedReport({ tests }: { tests: ProgressTest[] }) {
     </div>
   );
 
-  return id ? <ReportBody key={id} attemptId={id} picker={picker} /> : null;
+  return id ? <ReportBody key={id} attemptId={id} picker={picker} initialFilter={initialFilter} /> : null;
 }
 
-function ReportBody({ attemptId, picker }: { attemptId: string; picker: React.ReactNode }) {
+function ReportBody({ attemptId, picker, initialFilter }: { attemptId: string; picker: React.ReactNode; initialFilter?: ReportFilter }) {
   const { data, loading, error, reload } = useAsync(
     () => Promise.all([resultService.get(attemptId), insightsService.compare(attemptId), resultService.review(attemptId)]),
     [attemptId],
@@ -126,7 +152,7 @@ function ReportBody({ attemptId, picker }: { attemptId: string; picker: React.Re
       {ready ? (
         <>
           <TopicBreakdown compare={data[1]} questions={questions} />
-          <QuestionDetail compare={data[1]} questions={questions} />
+          <QuestionDetail compare={data[1]} questions={questions} initialFilter={initialFilter} />
         </>
       ) : (
         loading && <CardSkeleton lines={6} />
@@ -237,7 +263,7 @@ function TopicBreakdown({ compare, questions }: { compare: TestCompare; question
   const topics = compare.topics ?? [];
   if (!topics.length) return null;
   return (
-    <section className="no-hover rounded-2xl border border-navy-100 bg-white shadow-card">
+    <section id="question-detail" className="no-hover scroll-mt-20 rounded-2xl border border-navy-100 bg-white shadow-card">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left">
         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500">
           Topic breakdown <span className="ml-1.5 font-normal normal-case tracking-normal text-navy-400">weakest first · target from the course average</span>
@@ -322,8 +348,19 @@ const NUM_BOX: Record<Status, string> = {
   blank: "border-warning-300 text-warning-700",
 };
 
-function QuestionDetail({ compare, questions }: { compare: TestCompare; questions: ReviewedQuestion[] }) {
-  const [filter, setFilter] = useState<Filter>("all");
+function QuestionDetail({
+  compare,
+  questions,
+  initialFilter,
+}: {
+  compare: TestCompare;
+  questions: ReviewedQuestion[];
+  initialFilter?: ReportFilter;
+}) {
+  const [filter, setFilter] = useState<Filter>(initialFilter ?? "all");
+  useEffect(() => {
+    if (initialFilter) setFilter(initialFilter);
+  }, [initialFilter]);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const stats = useMemo(() => new Map((compare.questionStats ?? []).map((s) => [s.id, s.cohort])), [compare]);
   const counts = useMemo(() => {
@@ -340,14 +377,22 @@ function QuestionDetail({ compare, questions }: { compare: TestCompare; question
     return Array.from(map, ([topic, qs]) => ({ topic, qs }));
   }, [questions]);
 
-  // The whole section is a dropdown (open at first), and so is each topic inside it: the first topic starts open.
+  // The whole section is a dropdown (open at first), and so is each topic inside it: the first topic starts open (or all matching topics when filtered).
   const [sectionOpen, setSectionOpen] = useState(true);
-  const firstOpen = () => new Set(groups[0] ? [groups[0].topic] : []);
-  const [openTopics, setOpenTopics] = useState<Set<string>>(firstOpen);
+  const defaultOpen = (activeFilter: Filter) =>
+    activeFilter === "all"
+      ? new Set(groups[0] ? [groups[0].topic] : [])
+      : new Set(groups.filter((g) => g.qs.some((q) => statusOf(q) === activeFilter)).map((g) => g.topic));
+  const [openTopics, setOpenTopics] = useState<Set<string>>(() => defaultOpen(filter));
   useEffect(() => {
-    setOpenTopics(firstOpen());
+    setOpenTopics(defaultOpen(filter));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups]);
+  }, [groups, filter]);
+  useEffect(() => {
+    if (initialFilter && initialFilter !== "all" && questions.length) {
+      setTimeout(() => document.getElementById("question-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    }
+  }, [initialFilter, questions.length]);
   const allOpen = groups.length > 0 && groups.every((g) => openTopics.has(g.topic));
   const toggleTopic = (topic: string) =>
     setOpenTopics((s) => {
@@ -380,7 +425,7 @@ function QuestionDetail({ compare, questions }: { compare: TestCompare; question
   ];
 
   return (
-    <section className="no-hover rounded-2xl border border-navy-100 bg-white shadow-card">
+    <section id="question-detail" className="no-hover scroll-mt-20 rounded-2xl border border-navy-100 bg-white shadow-card">
       {/* Dropdown header, like Topic breakdown */}
       <div className="flex items-center gap-2 px-5 py-4">
         <button type="button" onClick={() => setSectionOpen((o) => !o)} aria-expanded={sectionOpen} className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left">
@@ -505,7 +550,7 @@ function QuestionDetail({ compare, questions }: { compare: TestCompare; question
                 </span>
                 <span className="flex w-16 shrink-0 items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-navy-100">
-                    <span className={cn("block h-full rounded-full", pct >= 70 ? "bg-success-500" : pct >= 40 ? "bg-warning-400" : "bg-danger-500")} style={{ width: `${pct}%` }} />
+                    <span className={cn("block h-full rounded-full", pct >= 70 ? "bg-success-500" : pct >= 40 ? "bg-warning-500" : "bg-danger-500")} style={{ width: `${pct}%` }} />
                   </span>
                 </span>
                 <span className="w-9 shrink-0 text-right text-[12.5px] font-semibold tabular-nums text-navy-700">{pct}%</span>
@@ -545,7 +590,7 @@ function AnswerBoxes({ q, s }: { q: ReviewedQuestion; s: Status }) {
     <span className="flex items-center justify-end gap-1.5">
       {s === "wrong" && (
         <span className={cn(box, "border-danger-200 bg-danger-50 text-danger-600")} title="Your answer">
-          {q.selected}
+          {formatKeys(q.selected)}
         </span>
       )}
       {s === "blank" && (
@@ -554,7 +599,7 @@ function AnswerBoxes({ q, s }: { q: ReviewedQuestion; s: Status }) {
         </span>
       )}
       <span className={cn(box, "border-success-200 bg-success-50 text-success-700")} title="Correct answer">
-        {q.correctOption}
+        {formatKeys(q.correctOption)}
       </span>
     </span>
   );
@@ -574,96 +619,103 @@ const STATUS_LOOK: Record<Status, { bar: string; chip: string; icon: React.React
 function QuestionCard({ q, s, cohort }: { q: ReviewedQuestion; s: Status; cohort: QuestionCohort | null }) {
   const look = STATUS_LOOK[s];
   return (
-    <div className="px-3 pb-5 sm:px-5 lg:pl-[76px] lg:pr-10">
-      <div className="relative overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-[0_10px_30px_-18px_rgba(28,37,65,0.35)]">
-        <span className={cn("absolute inset-y-0 left-0 w-1.5", look.bar)} aria-hidden />
+    <div className="px-3 pb-3 sm:px-4 lg:pl-[68px] lg:pr-6">
+      <div className="relative overflow-hidden rounded-xl border border-navy-100 bg-white shadow-[0_6px_18px_-14px_rgba(28,37,65,0.28)]">
+        <span className={cn("absolute inset-y-0 left-0 w-1", look.bar)} aria-hidden />
 
-        {/* Result and details */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-navy-100 bg-surface/60 py-3 pl-6 pr-4">
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ring-inset", look.chip)}>
+        {/* Result, inline answer summary and details */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-navy-100 bg-surface/60 py-2 pl-4 pr-3">
+          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset", look.chip)}>
             {look.icon} {look.title}
           </span>
-          <span className="text-[12.5px] font-semibold text-navy-800">Question {q.number}</span>
-          <span className="ml-auto flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-navy-600">
-            <span className="rounded-md bg-white px-2 py-0.5 ring-1 ring-inset ring-navy-100">{q.topic}</span>
-            <span className={cn("rounded-md bg-white px-2 py-0.5 ring-1 ring-inset ring-navy-100", DIFF_CLASS[q.difficulty])}>{DIFF_LABEL[q.difficulty]}</span>
-            <span className="rounded-md bg-white px-2 py-0.5 ring-1 ring-inset ring-navy-100">
+          <span className="text-[12px] font-semibold text-navy-800">Q{q.number}</span>
+          <span className="inline-flex flex-wrap items-center gap-1 text-[11.5px] text-navy-500">
+            <span>·</span>
+            {q.selected ? (
+              <span>
+                Chose{" "}
+                <b className={cn("font-semibold", s === "correct" ? "text-success-700" : "text-danger-600")}>{formatKeys(q.selected)}</b>
+              </span>
+            ) : (
+              <span className="font-medium text-warning-800">Blank</span>
+            )}
+            {s !== "correct" && (
+              <>
+                <span>·</span>
+                <span>
+                  Ans <b className="font-semibold text-success-700">{formatKeys(q.correctOption)}</b>
+                </span>
+              </>
+            )}
+            {cohort && (
+              <>
+                <span>·</span>
+                <span>{Math.round(cohort.right)}% right</span>
+              </>
+            )}
+          </span>
+          <span className="ml-auto flex flex-wrap items-center gap-1 text-[11px] font-medium text-navy-600">
+            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">{q.topic}</span>
+            <span className={cn("rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100", DIFF_CLASS[q.difficulty])}>{DIFF_LABEL[q.difficulty]}</span>
+            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">
               {q.marks} {q.marks === 1 ? "mark" : "marks"}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 ring-1 ring-inset ring-navy-100">
+            <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">
               <Clock className="h-3 w-3 text-navy-400" /> {formatDuration(q.timeSpent)}
             </span>
           </span>
         </div>
 
-        <div className="space-y-4 py-5 pl-6 pr-4 sm:pr-6">
+        <div className="space-y-2.5 py-3 pl-4 pr-3 sm:pr-4">
           {/* Question */}
-          <div className="flex gap-3">
-            <span className="mt-0.5 grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-accent-400 px-1.5 text-[12.5px] font-bold text-white">Q{q.number}</span>
+          <div className="flex items-start gap-2.5">
+            <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-md bg-accent-400 px-1 text-[11.5px] font-bold leading-none text-white">Q{q.number}</span>
             <div className="min-w-0 flex-1">
-              <RichText as="p" text={q.text} className="text-[15px] font-semibold leading-relaxed text-navy-900" />
-              <QuestionImage src={q.imageUrl} className="mt-3" />
+              <QuestionContent compact html={q.textHtml} text={q.text} className="text-[14px] font-semibold leading-6 text-navy-900" />
+              <QuestionImage compact src={q.imageUrl} className="mt-2" />
             </div>
           </div>
 
-          {/* Your answer → correct answer, in one line */}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-navy-600">
-            {q.selected ? (
-              <>
-                You chose
-                <b className={cn("grid h-6 w-6 place-items-center rounded-md text-[12px] text-white", s === "correct" ? "bg-success-600" : "bg-danger-600")}>{q.selected}</b>
-              </>
-            ) : (
-              <span className="font-medium text-warning-800">You left this blank</span>
-            )}
-            {s !== "correct" && (
-              <>
-                <span className="text-navy-300">·</span> Correct answer
-                <b className="grid h-6 w-6 place-items-center rounded-md bg-success-600 text-[12px] text-white">{q.correctOption}</b>
-              </>
-            )}
-            {cohort && (
-              <>
-                <span className="text-navy-300">·</span>
-                <span>{Math.round(cohort.right)}% of others got it right</span>
-              </>
-            )}
-          </p>
-
-          {/* Options as tiles */}
-          <ul className="grid gap-2.5 md:grid-cols-2">
+          {/* Options as compact tiles */}
+          <ul className={cn("grid gap-2 md:grid-cols-2", shortOptions(q.options) && "min-[360px]:grid-cols-2")}>
             {q.options.map((o) => {
-              const isRight = o.key === q.correctOption;
-              const isMine = o.key === q.selected;
+              const isRight = hasKey(q.correctOption, o.key);
+              const isMine = hasKey(q.selected, o.key);
               return (
                 <li
                   key={o.key}
                   className={cn(
-                    "relative flex items-start gap-3 rounded-xl border-2 px-3.5 py-3 text-[14px] leading-snug transition",
+                    "relative flex min-w-0 items-start gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-5 transition",
                     isRight ? "border-success-500 bg-success-50/70 text-navy-900" : isMine ? "border-danger-400 bg-danger-50/70 text-navy-900" : "border-navy-100 bg-white text-navy-600",
                   )}
                 >
                   <span
                     className={cn(
-                      "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold",
+                      "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11.5px] font-bold",
                       isRight ? "bg-success-600 text-white" : isMine ? "bg-danger-600 text-white" : "bg-navy-50 text-navy-500 ring-1 ring-inset ring-navy-100",
                     )}
                   >
-                    {isRight ? <Check className="h-4 w-4" strokeWidth={3} /> : isMine ? <X className="h-4 w-4" strokeWidth={3} /> : o.key}
+                    {isRight ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : isMine ? <X className="h-3.5 w-3.5" strokeWidth={3} /> : o.key}
                   </span>
-                  <span className="min-w-0 flex-1 pt-1">
-                    <RichText text={o.text} />
-                    <OptionImage src={o.imageUrl} label={o.key} />
-                    {(isRight || isMine) && (
-                      <span className="mt-2 flex flex-wrap gap-1.5">
-                        {isMine && (
-                          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", isRight ? "bg-success-600 text-white" : "bg-danger-600 text-white")}>
-                            Your answer · {o.key}
-                          </span>
-                        )}
-                        {isRight && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-success-700 ring-1 ring-inset ring-success-500/40">Correct answer · {o.key}</span>}
-                      </span>
-                    )}
+                  <span className="mt-0.5 min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <QuestionContent as="span" compact html={o.html} text={o.text} className="min-w-0" />
+                      {(isRight || isMine) && (
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          {isMine && (
+                            <span className={cn("rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none", isRight ? "bg-success-600 text-white" : "bg-danger-600 text-white")}>
+                              Your answer<span className="hidden sm:inline"> · {o.key}</span>
+                            </span>
+                          )}
+                          {isRight && (
+                            <span className="rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-success-700 ring-1 ring-inset ring-success-500/40">
+                              Correct<span className="hidden sm:inline"> · {o.key}</span>
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    <OptionImage compact src={o.imageUrl} label={o.key} />
                   </span>
                 </li>
               );
@@ -671,15 +723,15 @@ function QuestionCard({ q, s, cohort }: { q: ReviewedQuestion; s: Status; cohort
           </ul>
 
           {/* Explanation */}
-          {q.explanation && (
-            <div className="rounded-xl border border-royal-100 bg-gradient-to-br from-royal-50 to-white p-4">
-              <p className="flex items-center gap-2 text-[13.5px] font-bold text-navy-900">
-                <span className="grid h-7 w-7 place-items-center rounded-lg bg-royal-600 text-white">
-                  <Lightbulb className="h-4 w-4" />
+          {(q.explanation || q.explanationHtml) && (
+            <div className="rounded-lg border border-royal-100 bg-gradient-to-br from-royal-50/80 to-white px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-navy-900">
+                <span className="grid h-5 w-5 place-items-center rounded-md bg-royal-600 text-white">
+                  <Lightbulb className="h-3 w-3" />
                 </span>
-                Why {q.correctOption} is correct
+                Why {formatKeys(q.correctOption)} {q.correctOption.length > 1 ? "are" : "is"} correct
               </p>
-              <RichText as="div" text={q.explanation} className="mt-2 text-[13.5px] leading-relaxed text-navy-700" />
+              <QuestionContent html={q.explanationHtml} text={q.explanation} className="mt-1 text-[12.5px] leading-snug text-navy-700" />
             </div>
           )}
         </div>

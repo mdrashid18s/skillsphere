@@ -8,6 +8,8 @@
  * The libraries load only when a report is made (they are large).
  */
 
+import { loadAllImages } from "./pagePdf";
+
 const A4 = { w: 595.28, h: 841.89 }; // points
 
 /** The PDF, and a 1200×630 picture of the report's top for link previews (WhatsApp shows it under the message). */
@@ -37,9 +39,7 @@ export async function reportToPdf(el: HTMLElement, fileName: string): Promise<Re
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   // Fonts and the logo must be loaded, or the picture is taken with fallbacks.
   await document.fonts?.ready;
-  await Promise.all(
-    Array.from(el.querySelectorAll("img")).map((img) => (img.complete ? null : new Promise((r) => ((img.onload = r), (img.onerror = r))))),
-  );
+  await loadAllImages(el);
 
   const canvas = await html2canvas(el, { scale: 2, useCORS: true, logging: false, backgroundColor: "#ffffff", windowWidth: el.scrollWidth });
   const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait", compress: true });

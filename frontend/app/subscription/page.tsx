@@ -106,7 +106,7 @@ function Plans() {
           <section id="packages" className="scroll-mt-24">
             <div className="mb-4 text-center">
               {hasCourse && (
-                <div role="tablist" aria-label="Which packages" className="mb-4 inline-flex rounded-xl bg-navy-100/70 p-1">
+                <div role="tablist" aria-label="Which packages" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl bg-navy-100/70 p-1">
                   {[
                     { all: false, label: "My course" },
                     { all: true, label: "All packages" },
@@ -155,11 +155,11 @@ function Plans() {
             </div>
             <PlanPicker plans={relevantPlans} active={data.active} pending={data.pending} highlightId={params.get("plan")} actionLabel="Add to cart" onRequest={addToCart} />
           </section>
-          <section className="rounded-2xl border border-navy-100 bg-white p-6 shadow-card">
+          <section className="rounded-2xl border border-navy-100 bg-white p-4 shadow-card sm:p-6">
             <h2 className="font-display text-[15px] font-semibold text-navy-900">How it works</h2>
-            <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+            <ol className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {(data.onlinePayment ? ONLINE_STEPS : STEPS).map((s, i) => (
-                <li key={s.title} className="flex gap-3">
+                <li key={s.title} className="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg icon-chip">
                     <s.icon className="h-[18px] w-[18px]" />
                   </span>
@@ -167,7 +167,7 @@ function Plans() {
                     <span className="block text-sm font-semibold text-navy-900">
                       {i + 1}. {s.title}
                     </span>
-                    <span className="mt-0.5 block text-sm text-navy-500">{s.body}</span>
+                    <span className="mt-0.5 block text-[13px] text-navy-500 sm:text-sm">{s.body}</span>
                   </span>
                 </li>
               ))}

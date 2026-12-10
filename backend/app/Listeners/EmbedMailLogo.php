@@ -16,8 +16,9 @@ class EmbedMailLogo
     {
         $email = $event->message;
         $html = $email->getHtmlBody();
+        $mailLogo = resource_path('images/mail-logo.png');
         $frontendLogo = base_path('../frontend/public/logo.png');
-        $path = is_file($frontendLogo) ? $frontendLogo : resource_path('images/mail-logo.png');
+        $path = is_file($mailLogo) ? $mailLogo : $frontendLogo;
         if (! is_file($path)) {
             $path = public_path('logo.png');
         }

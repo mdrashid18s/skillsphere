@@ -9,10 +9,10 @@ class StudentAnswer extends Model
 {
     protected $fillable = [
         'test_attempt_id', 'question_id', 'position', 'option_order', 'selected_label',
-        'marked_for_review', 'visited', 'time_spent', 'is_correct', 'answered_at',
+        'marked_for_review', 'visited', 'time_spent', 'is_correct', 'score', 'answered_at',
     ];
 
-    protected $hidden = ['is_correct'];
+    protected $hidden = ['is_correct', 'score'];
 
     protected function casts(): array
     {
@@ -21,6 +21,7 @@ class StudentAnswer extends Model
             'marked_for_review' => 'boolean',
             'visited' => 'boolean',
             'is_correct' => 'boolean',
+            'score' => 'integer',
             'answered_at' => 'datetime',
         ];
     }
@@ -35,25 +36,52 @@ class StudentAnswer extends Model
         return $this->belongsTo(Question::class)->withTrashed();
     }
 
-    /** Displayed key (A–D in shuffled order) → stored canonical label. */
-    public function storedLabelFor(?string $displayKey): ?string
+    /**
+     * Displayed keys (A, B, C… in the shuffled order the student saw) → stored labels. One key ("B") or several
+     * for a multiple-correct question ("AC"); the result is sorted ("BD"). Null when nothing is chosen, or
+     * when a key is not one of this question's options.
+     */
+    public function storedLabelFor(?string $displayKeys): ?string
     {
-        if ($displayKey === null) {
-            return null;
-        }
-        $index = array_search($displayKey, ['A', 'B', 'C', 'D'], true);
-
-        return $index === false ? null : ($this->option_order[$index] ?? null);
+        return $this->mapLabels($displayKeys, $this->displayKeys(), $this->option_order);
     }
 
-    /** Stored canonical label → displayed key. */
-    public function displayKeyFor(?string $storedLabel): ?string
+    /** Stored labels ("B" or "AC") → the keys the student saw, sorted. */
+    public function displayKeyFor(?string $storedLabels): ?string
     {
-        if ($storedLabel === null) {
+        return $this->mapLabels($storedLabels, $this->option_order, $this->displayKeys());
+    }
+
+    /**
+     * The keys the student sees, one per option of this question: A, B, C… (2 to 6 options).
+     *
+     * @return list<string>
+     */
+    public function displayKeys(): array
+    {
+        return Question::labelsFor(count($this->option_order ?? []));
+    }
+
+    /**
+     * @param  list<string>  $from
+     * @param  list<string>  $to
+     */
+    private function mapLabels(?string $labels, array $from, array $to): ?string
+    {
+        if ($labels === null || $labels === '') {
             return null;
         }
-        $index = array_search($storedLabel, $this->option_order, true);
+        $out = [];
+        foreach (str_split($labels) as $label) {
+            $index = array_search($label, $from, true);
+            if ($index === false || ! isset($to[$index])) {
+                return null;
+            }
+            $out[] = $to[$index];
+        }
+        $out = array_unique($out);
+        sort($out);
 
-        return $index === false ? null : ['A', 'B', 'C', 'D'][$index];
+        return implode('', $out);
     }
 }

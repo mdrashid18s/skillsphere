@@ -24,7 +24,7 @@ export default function PrivacyPage() {
             <ul>
               <li>Account details: your name, mobile number, email address and password (stored only as a secure hash).</li>
               <li>Profile details you add: class, board or target exam, city, date of birth and, if you choose, a parent’s name, WhatsApp number and email.</li>
-              <li>Test activity: the tests you take, your answers, time spent, scores, percentages and saved questions.</li>
+              <li>Test activity: the tests you take, your answers, time spent, scores and percentages.</li>
               <li>During a test: whether you left the test screen (switched tab or app, or exited full screen), used for the screen lock and shown to the admin with your result.</li>
               <li>Payments: the package bought and the payment reference. Card, UPI and bank details are handled by our payment partner (Razorpay) and never reach our servers.</li>
               <li>Messages you send through the Contact us page.</li>

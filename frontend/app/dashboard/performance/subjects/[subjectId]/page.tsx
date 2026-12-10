@@ -159,7 +159,7 @@ function TopicRow({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate font-semibold text-navy-900">{t.name}</p>
+            <p className="break-words font-semibold text-navy-900 sm:truncate">{t.name}</p>
             <p className="text-xs text-navy-400">
               {t.tests} {t.tests === 1 ? "test" : "tests"} · {t.questions}{" "}
               {t.questions === 1 ? "question" : "questions"}
@@ -310,7 +310,7 @@ export default function SubjectProgressPage() {
           {/* Topics by band */}
           {d.topics.length ? (
             <div className="overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card no-hover">
-              <div className="grid lg:grid-cols-3">
+              <div className="grid grid-cols-1 lg:grid-cols-3">
                 {COLUMNS.map((c, i) => (
                   <BandColumn
                     key={c.band}

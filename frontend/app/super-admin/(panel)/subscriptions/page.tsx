@@ -1,30 +1,29 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   BookOpen,
   Check,
   CheckCircle2,
-  Clock,
+  ChevronDown,
   Crown,
   FileText,
   GraduationCap,
-  Layers,
-  ListChecks,
   Pencil,
   Plus,
   RotateCcw,
-  Sliders,
-  Sparkles,
   Trash2,
   Trophy,
+  Users,
   X,
 } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminSubscriptionService, inr } from "@/services/subscription.service";
-import { adminGapsService } from "@/services/gaps.service";
 import { catalogService } from "@/services/catalog.service";
-import type { AdminSubscription, Plan, PlanInput, PlanMeta, SubscriptionStatus } from "@/types/subscription";
+import type { AdminSubscription, Plan, PlanCategory, PlanInput, PlanMeta, PlanResetPreview, SubscriptionStatus } from "@/types/subscription";
+import { PlanResetDialog } from "@/components/admin/PlanResetDialog";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
 import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
@@ -33,13 +32,15 @@ import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Badge } from "@/components/common/Badge";
 import { Avatar } from "@/components/common/Avatar";
-import { Button, ButtonLink } from "@/components/common/Button";
+import { Button } from "@/components/common/Button";
 import { Field } from "@/components/common/Input";
 import { Modal } from "@/components/common/Modal";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
-import { formatMinutes, formatRelative } from "@/utils/format";
+import { useAuth } from "@/contexts/AuthContext";
+import { can } from "@/utils/rbac";
+import { formatRelative } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
 const STATUS_BADGE: Record<SubscriptionStatus, { tone: "warning" | "success" | "neutral" | "danger"; label: string }> = {
@@ -52,40 +53,124 @@ const STATUS_BADGE: Record<SubscriptionStatus, { tone: "warning" | "success" | "
   refunded: { tone: "danger", label: "Refunded" },
 };
 
-type ViewTab = "subscribers" | "plans" | "rules";
+type ViewTab = "subscribers" | "plans";
+
+interface SubscriberGroup {
+  key: string;
+  student: AdminSubscription["student"];
+  items: AdminSubscription[];
+}
+
+const STATUS_PRIORITY: SubscriptionStatus[] = ["active", "pending", "used_up", "expired", "cancelled", "rejected", "refunded"];
+
+function groupStatus(items: AdminSubscription[]): SubscriptionStatus {
+  for (const s of STATUS_PRIORITY) {
+    if (items.some((it) => it.status === s)) return s;
+  }
+  return items[0]?.status ?? "active";
+}
+
+function summarizeTestsLeft(items: AdminSubscription[]): string {
+  const countable = items.filter((it) => it.status !== "pending" && it.status !== "rejected");
+  if (!countable.length) return "—";
+  if (countable.some((it) => it.testsLeft === null)) return "Unlimited";
+  const left = countable.reduce((sum, it) => sum + (it.testsLeft ?? 0), 0);
+  const total = countable.reduce((sum, it) => sum + (it.testCount ?? 0), 0);
+  return `${left} of ${total}`;
+}
 
 export default function SubscriptionsPage() {
   const toast = useToast();
   const confirm = useConfirm();
-  const [activeTab, setActiveTab] = useState<ViewTab>("subscribers");
-  const { data, loading, error, reload } = useAsync(() => adminSubscriptionService.list("all"), []);
+  // One page for two sidebar items (Payments → Plans, Payments → Subscribers): the address decides which section shows.
+  const onPlansRoute = usePathname().endsWith("/plans");
+  const activeTab: ViewTab = onPlansRoute ? "plans" : "subscribers";
+  // Plans and Subscribers are separate sections in a member's access. The subscriber list is needed on
+  // Subscribers, and on Plans only for each card's student count, so it loads there only for whoever may see it.
+  const { user } = useAuth();
+  const seesSubscribers = can(user, "subscriptions");
+  const subs = useAsync(() => adminSubscriptionService.list("all"), [], !onPlansRoute || seesSubscribers);
+  const data = subs.data;
   const plans = useAsync(() => adminSubscriptionService.plans(), []);
-  const meta = useAsync(() => adminSubscriptionService.meta(), []);
+  // What the page waits for and reports: the plans on Plans, the subscribers on Subscribers.
+  const main = onPlansRoute ? plans : subs;
+  const { loading, error, reload } = main;
+  const meta = useAsync(() => adminSubscriptionService.meta(), [], onPlansRoute);
 
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | SubscriptionStatus>("all");
+  // Only active plans are listed; narrow them to classes or entrance exams, then to one class / exam.
+  const [track, setTrack] = useState<"all" | PlanCategory>("all");
+  const [course, setCourse] = useState("");
+  // Set from a plan card's student count (?plan=): only that plan's students.
+  const [planFilter, setPlanFilter] = useState("");
 
+  // A plan card links here with ?track=&course=&plan= so the list opens already filtered.
   useEffect(() => {
-    const status = new URLSearchParams(window.location.search).get("status");
-    if (status && status in STATUS_BADGE) {
-      setActiveTab("subscribers");
-      setFilter(status as SubscriptionStatus);
+    const qs = new URLSearchParams(window.location.search);
+    const t = qs.get("track");
+    if (t === "class" || t === "entrance") {
+      setTrack(t);
+      setCourse(qs.get("course") ?? "");
     }
+    setPlanFilter(qs.get("plan") ?? "");
   }, []);
   const [busy, setBusy] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [planDialog, setPlanDialog] = useState<{ plan?: Plan } | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [checkingReset, setCheckingReset] = useState(false);
+  const [resetPreview, setResetPreview] = useState<PlanResetPreview | null>(null);
 
-  // Filter subscriptions
-  const rows = useMemo(() => {
+  /** The classes or exams of the chosen track, named from the plans (one option per course, classes by level). */
+  const courseOptions = useMemo(() => {
+    if (track === "all") return [];
+    const seen = new Map<string, { id: string; name: string; order: number }>();
+    for (const p of plans.data ?? []) {
+      const id = p.category === "class" ? p.classId : p.examId;
+      if (p.category !== track || !id || seen.has(id)) continue;
+      seen.set(id, { id, name: p.scopeName ?? p.name, order: p.classLevel ?? 0 });
+    }
+    return [...seen.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  }, [plans.data, track]);
+
+  // Active plans that match the filters, grouped by student so 2 subscribers = 2 top-level rows.
+  const rows = useMemo<SubscriberGroup[]>(() => {
     const t = q.trim().toLowerCase();
-    return (data?.subscriptions ?? []).filter(
-      (s) => (filter === "all" || s.status === filter) && (!t || (s.student.name ?? "").toLowerCase().includes(t) || (s.student.email ?? "").toLowerCase().includes(t))
+    const filtered = (data?.subscriptions ?? []).filter(
+      (s) =>
+        s.status === "active" &&
+        (track === "all" || s.category === track) &&
+        (!course || (s.category === "class" ? s.classId : s.examId) === course) &&
+        (!planFilter || s.planId === planFilter) &&
+        (!t || (s.student.name ?? "").toLowerCase().includes(t) || (s.student.email ?? "").toLowerCase().includes(t))
     );
-  }, [data, q, filter]);
+    const byStudent = new Map<string, SubscriberGroup>();
+    for (const s of filtered) {
+      const key = s.student.id || s.student.email || s.id;
+      const group = byStudent.get(key);
+      if (group) group.items.push(s);
+      else byStudent.set(key, { key, student: s.student, items: [s] });
+    }
+    return Array.from(byStudent.values());
+  }, [data, q, track, course, planFilter]);
+
+  /** Students with an active subscription to each plan (a student counted once per plan). */
+  const studentsByPlan = useMemo(() => {
+    const sets = new Map<string, Set<string>>();
+    for (const s of data?.subscriptions ?? []) {
+      if (s.status !== "active" || !s.planId) continue;
+      const set = sets.get(s.planId) ?? new Set<string>();
+      set.add(s.student.id || s.student.email || s.id);
+      sets.set(s.planId, set);
+    }
+    return new Map([...sets].map(([id, set]) => [id, set.size]));
+  }, [data]);
+  const filteredPlanName = planFilter ? (plans.data?.find((p) => p.id === planFilter)?.name ?? "This plan") : null;
+
+  const toggleGroup = (key: string) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
   const pending = (data?.subscriptions ?? []).filter((s) => s.status === "pending");
 
-  const act = async (s: AdminSubscription, action: "approve" | "reject" | "cancel") => {
+  const act = async (s: AdminSubscription, action: "approve" | "reject") => {
     const ask = {
       approve: {
         title: `Approve ${s.student.name}'s ${s.planName} plan?`,
@@ -99,18 +184,12 @@ export default function SubscriptionsPage() {
         confirmLabel: "Reject",
         tone: "danger" as const,
       },
-      cancel: {
-        title: `Cancel ${s.student.name}'s ${s.planName} plan?`,
-        message: "The plan ends now and those tests lock again.",
-        confirmLabel: "Cancel plan",
-        tone: "danger" as const,
-      },
     }[action];
     if (!(await confirm(ask))) return;
     setBusy(`${action}-${s.id}`);
     try {
       await adminSubscriptionService[action](s.id);
-      toast.success(action === "approve" ? `${s.student.name}'s ${s.planName} plan is active` : action === "reject" ? "Request rejected" : "Subscription cancelled");
+      toast.success(action === "approve" ? `${s.student.name}'s ${s.planName} plan is active` : "Request rejected");
       reload();
     } catch (e) {
       toast.error("Action failed", e instanceof Error ? e.message : undefined);
@@ -119,40 +198,26 @@ export default function SubscriptionsPage() {
     }
   };
 
-  /** Record money returned */
-  const refund = async (s: AdminSubscription) => {
-    const ok = await confirm({
-      title: `Refund ${s.student.name}'s ${s.planName} package?`,
-      message: `Record that ${inr(s.amount)} was paid back (do the actual refund in Razorpay or by UPI). The package closes at once and leaves the revenue figures.`,
-      confirmLabel: "Mark refunded",
-      tone: "danger",
-    });
-    if (!ok) return;
-    setBusy(`refund-${s.id}`);
+
+  /** "Reset": first show what would change (or that the plans are already on default), then reset on confirm. */
+  const openReset = async () => {
+    setCheckingReset(true);
     try {
-      await adminGapsService.refund(s.id);
-      toast.success("Refund recorded", `${s.planName} for ${s.student.name} is closed.`);
-      reload();
+      setResetPreview(await adminSubscriptionService.resetPreview());
     } catch (e) {
-      toast.error("Couldn't record the refund", e instanceof Error ? e.message : undefined);
+      toast.error("Couldn't check the plans", e instanceof Error ? e.message : undefined);
     } finally {
-      setBusy(null);
+      setCheckingReset(false);
     }
   };
 
   const handleResetDefaults = async () => {
-    const ok = await confirm({
-      title: "Reset course plans & pricing to defaults?",
-      message: "This will sync all entrance exams and class plans to the baseline configuration defined in backend/config/course_settings.php. Existing student subscriptions will not be affected.",
-      confirmLabel: "Reset to defaults",
-      tone: "danger",
-    });
-    if (!ok) return;
     setResetting(true);
     try {
       const res = await adminSubscriptionService.resetDefaults();
       plans.setData(res.plans);
-      toast.success("Reset complete", res.message);
+      setResetPreview(null);
+      toast.success("Plans reset to default");
     } catch (e) {
       toast.error("Reset failed", e instanceof Error ? e.message : undefined);
     } finally {
@@ -161,74 +226,37 @@ export default function SubscriptionsPage() {
   };
 
   return (
-    <RequirePermission perm="subscriptions.manage">
+    <RequirePermission perm={onPlansRoute ? "plans" : "subscriptions"}>
       <PageHeader
-        title="Courses, Pricing & Subscriptions"
-        description="Student subscriptions, package pricing and test counts."
+        title={onPlansRoute ? "Plans" : "Subscribers"}
+        description={onPlansRoute ? `${plans.data?.length ?? 0} plans. Each card: price, discount, test count and features. Add, edit, turn on/off or delete a plan.` : "Students with a plan, and plan requests waiting for approval."}
         action={
+          onPlansRoute && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
               leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-              loading={resetting}
-              onClick={handleResetDefaults}
-              title="Sync all course prices, test counts, and features from config/course_settings.php"
+              loading={checkingReset}
+              onClick={openReset}
+              title="Put every plan's price, tests and features back to the default"
             >
-              Sync from Config
+              Reset
             </Button>
             <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setPlanDialog({})}>
               Add Course Plan
             </Button>
           </div>
+          )
         }
       />
 
-      {loading && !data ? (
+      {loading && !main.data ? (
         <CardSkeleton lines={4} />
-      ) : error || !data ? (
-        <ErrorState message={error?.message ?? "Couldn't load subscriptions."} onRetry={reload} />
+      ) : error || !main.data ? (
+        <ErrorState message={error?.message ?? (onPlansRoute ? "Couldn't load the plans." : "Couldn't load subscriptions.")} onRetry={reload} />
       ) : (
         <div className="space-y-6">
-          {/* Navigation Tabs */}
-          <div className="flex border-b border-navy-200">
-            <nav className="-mb-px flex space-x-6">
-              <button
-                onClick={() => setActiveTab("subscribers")}
-                className={cn(
-                  "flex items-center gap-2 border-b-2 py-3 text-sm font-semibold transition-colors",
-                  activeTab === "subscribers" ? "border-primary-600 text-primary-600" : "border-transparent text-navy-500 hover:border-navy-300 hover:text-navy-700"
-                )}
-              >
-                <Crown className="h-4 w-4" />
-                Subscribers & Requests
-                {pending.length > 0 && (
-                  <span className="rounded-full bg-accent-500/15 px-2 py-0.5 text-xs font-bold text-royal-700">{pending.length}</span>
-                )}
-              </button>
-              <button
-                onClick={() => setActiveTab("plans")}
-                className={cn(
-                  "flex items-center gap-2 border-b-2 py-3 text-sm font-semibold transition-colors",
-                  activeTab === "plans" ? "border-primary-600 text-primary-600" : "border-transparent text-navy-500 hover:border-navy-300 hover:text-navy-700"
-                )}
-              >
-                <Layers className="h-4 w-4" />
-                Course Pricing & Features ({plans.data?.length ?? 0})
-              </button>
-              <button
-                onClick={() => setActiveTab("rules")}
-                className={cn(
-                  "flex items-center gap-2 border-b-2 py-3 text-sm font-semibold transition-colors",
-                  activeTab === "rules" ? "border-primary-600 text-primary-600" : "border-transparent text-navy-500 hover:border-navy-300 hover:text-navy-700"
-                )}
-              >
-                <Sliders className="h-4 w-4" />
-                Global Test Setup & Rules
-              </button>
-            </nav>
-          </div>
-
           {/* TAB 1: SUBSCRIBERS */}
           {activeTab === "subscribers" && (
             <div className="space-y-6">
@@ -277,57 +305,182 @@ export default function SubscriptionsPage() {
 
               {/* All subscriptions */}
               <Card>
-                <div className="flex flex-col gap-3 border-b border-navy-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center">
                   <SearchInput value={q} onChange={setQ} placeholder="Search student by name or email" />
-                  <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className={selectSm} aria-label="Filter by status">
-                    <option value="all">All subscriptions</option>
-                    <option value="active">Active</option>
-                    <option value="pending">Pending</option>
-                    <option value="used_up">Used up</option>
-                    <option value="expired">Expired</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="rejected">Rejected</option>
-                    <option value="refunded">Refunded</option>
-                  </select>
+                  <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+                    <select
+                      value={track}
+                      onChange={(e) => {
+                        setTrack(e.target.value as typeof track);
+                        setCourse("");
+                        setPlanFilter("");
+                      }}
+                      className={selectSm}
+                      aria-label="Class or entrance"
+                    >
+                      <option value="all">Class & Entrance</option>
+                      <option value="class">Class</option>
+                      <option value="entrance">Entrance</option>
+                    </select>
+                    {/* The second list appears once Class or Entrance is chosen. */}
+                    {track !== "all" && (
+                      <select
+                        value={course}
+                        onChange={(e) => {
+                          setCourse(e.target.value);
+                          setPlanFilter("");
+                        }}
+                        className={selectSm} aria-label={track === "class" ? "Class" : "Entrance exam"}>
+                        <option value="">{track === "class" ? "All classes" : "All entrance exams"}</option>
+                        {courseOptions.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {filteredPlanName && (
+                      <span className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-navy-200 bg-white pl-3 pr-1.5 text-sm font-semibold text-navy-800">
+                        Plan: {filteredPlanName}
+                        <button type="button" onClick={() => setPlanFilter("")} className="grid h-7 w-7 place-items-center rounded-lg text-navy-400 hover:bg-navy-100 hover:text-navy-900" aria-label="Show every plan">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                    )}
+                    <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-royal-50 px-3 text-sm font-semibold text-royal-700" title="Students with an active plan that matches the filters">
+                      <Crown className="h-4 w-4" />
+                      {rows.length} {rows.length === 1 ? "subscriber" : "subscribers"}
+                    </span>
+                  </div>
                 </div>
                 <DataTable
                   rows={rows}
-                  rowKey={(r) => r.id}
+                  rowKey={(g) => g.key}
                   pageSize={10}
-                  empty={<EmptyState icon={<Crown className="h-5 w-5" />} title="No subscriptions yet" description="Requests from students appear here." />}
+                  isRowClickable={(g) => g.items.length > 1}
+                  onRowClick={(g) => toggleGroup(g.key)}
+                  empty={<EmptyState icon={<Crown className="h-5 w-5" />} title={track === "all" && !q ? "No active subscribers yet" : "No subscribers match"} description={track === "all" && !q ? "Students appear here once their plan is active." : "Try another class, exam or search."} />}
+                  renderExpanded={(g) =>
+                    g.items.length > 1 && expanded[g.key] ? (
+                      <div className="border-t border-navy-100/80 px-5 py-3">
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-navy-400">
+                          {g.items.length} courses for {g.student.name}
+                        </p>
+                        <div className="divide-y divide-navy-100 rounded-xl border border-navy-100 bg-white">
+                          {g.items.map((item) => {
+                            const b = STATUS_BADGE[item.status] ?? { tone: "neutral" as const, label: String(item.status).replace(/_/g, " ") };
+                            return (
+                              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:flex-nowrap">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold text-navy-900">
+                                    {item.planName} · {inr(item.amount)}
+                                    {item.couponCode && <span className="ml-1.5 text-royal-700">({item.couponCode})</span>}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] text-navy-400">
+                                    {formatRelative(item.createdAt)}
+                                    {item.refundAmount != null && <span className="ml-2 font-medium text-danger-600">· Refunded {inr(item.refundAmount)}</span>}
+                                  </p>
+                                </div>
+                                <div className="w-24 text-navy-700 tabular-nums">
+                                  {item.status === "pending" || item.status === "rejected" ? "—" : item.testsLeft === null ? "Unlimited" : `${item.testsLeft} of ${item.testCount}`}
+                                </div>
+                                <div className="w-24">
+                                  <Badge tone={b.tone}>{b.label}</Badge>
+                                </div>
+                                <div className="flex min-w-[110px] justify-end gap-3">
+                                  {item.status === "pending" && (
+                                    <>
+                                      <button className="font-semibold text-primary-700 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(item, "approve")}>
+                                        Approve
+                                      </button>
+                                      <button className="font-semibold text-danger-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(item, "reject")}>
+                                        Reject
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null
+                  }
                   columns={[
                     {
                       key: "student",
                       header: "Student",
-                      cell: (r) => (
+                      cell: (g) => (
                         <div className="min-w-0">
-                          <p className="truncate font-medium text-navy-900">{r.student.name}</p>
-                          <p className="truncate text-xs text-navy-500">{r.student.email}</p>
+                          <p className="flex items-center gap-1.5 font-medium text-navy-900">
+                            <span className="truncate">{g.student.name}</span>
+                            {g.items.length > 1 && (
+                              <ChevronDown
+                                className={cn(
+                                  "h-4 w-4 shrink-0 text-navy-500 transition-transform",
+                                  expanded[g.key] && "rotate-180 text-primary-700",
+                                )}
+                                aria-hidden
+                              />
+                            )}
+                          </p>
+                          <p className="truncate text-xs text-navy-500">{g.student.email}</p>
                         </div>
                       ),
                     },
                     {
                       key: "plan",
                       header: "Plan & Price",
-                      cell: (r) => (
-                        <span>
-                          {r.planName} · {inr(r.amount)}
-                          {r.couponCode && <span className="ml-1 text-xs text-royal-700">({r.couponCode})</span>}
-                          {r.refundAmount != null && <span className="block text-xs text-danger-600">Refunded {inr(r.refundAmount)}</span>}
-                        </span>
-                      ),
+                      cell: (g) => {
+                        if (g.items.length === 1) {
+                          const r = g.items[0];
+                          return (
+                            <span>
+                              {r.planName} · {inr(r.amount)}
+                              {r.couponCode && <span className="ml-1 text-xs text-royal-700">({r.couponCode})</span>}
+                              {r.refundAmount != null && <span className="block text-xs text-danger-600">Refunded {inr(r.refundAmount)}</span>}
+                            </span>
+                          );
+                        }
+                        const totalAmount = g.items.reduce((sum, it) => sum + (it.amount ?? 0), 0);
+                        // The same plan bought again is listed once, e.g. "Class 2 Intermediate ×3".
+                        const counts = new Map<string, number>();
+                        for (const it of g.items) counts.set(it.planName, (counts.get(it.planName) ?? 0) + 1);
+                        const names = [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(", ");
+                        return (
+                          // A fixed width: a long course list is cut with "…" instead of stretching the table sideways.
+                          <div className="min-w-0 md:w-[min(320px,40vw)] md:min-w-[200px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center rounded-full bg-royal-50 px-2 py-0.5 text-xs font-semibold text-royal-700">
+                                {g.items.length} courses
+                              </span>
+                              <span className="font-medium text-navy-900 tabular-nums">· {inr(totalAmount)}</span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 break-words text-xs text-navy-500" title={names}>
+                              {names}
+                            </p>
+                          </div>
+                        );
+                      },
                     },
                     {
                       key: "period",
                       header: "Tests Left",
-                      cell: (r) => (r.status === "pending" || r.status === "rejected" ? "—" : r.testsLeft === null ? "Unlimited" : `${r.testsLeft} of ${r.testCount}`),
+                      cell: (g) => {
+                        if (g.items.length === 1) {
+                          const r = g.items[0];
+                          return r.status === "pending" || r.status === "rejected" ? "—" : r.testsLeft === null ? "Unlimited" : `${r.testsLeft} of ${r.testCount}`;
+                        }
+                        return summarizeTestsLeft(g.items);
+                      },
                     },
                     {
                       key: "status",
                       header: "Status",
-                      cell: (r) => {
+                      cell: (g) => {
+                        const status = g.items.length === 1 ? g.items[0].status : groupStatus(g.items);
                         // A status the page doesn't know (e.g. edited by hand in the database) shows as-is instead of crashing.
-                        const b = STATUS_BADGE[r.status] ?? { tone: "neutral" as const, label: String(r.status).replace(/_/g, " ") };
+                        const b = STATUS_BADGE[status] ?? { tone: "neutral" as const, label: String(status).replace(/_/g, " ") };
                         return <Badge tone={b.tone}>{b.label}</Badge>;
                       },
                     },
@@ -335,20 +488,28 @@ export default function SubscriptionsPage() {
                       key: "x",
                       header: "",
                       align: "right",
-                      cell: (r) => (
-                        <span className="flex justify-end gap-3">
-                          {(r.status === "active" || r.status === "used_up" || r.status === "expired" || r.status === "cancelled") && r.startsAt && !r.refundedAt && r.amount > 0 && (
-                            <button className="text-xs font-semibold text-navy-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void refund(r)}>
-                              Refund
+                      // On phones the toggle sits under the card, so the name and email keep the full width.
+                      mobile: "footer",
+                      cell: (g) => {
+                        if (g.items.length > 1) {
+                          const isOpen = !!expanded[g.key];
+                          return (
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleGroup(g.key);
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-royal-700 hover:underline"
+                            >
+                              {isOpen ? "Hide courses" : `View ${g.items.length} courses`}
                             </button>
-                          )}
-                          {r.status === "active" && (
-                            <button className="text-xs font-semibold text-danger-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(r, "cancel")}>
-                              Cancel
-                            </button>
-                          )}
-                        </span>
-                      ),
+                          );
+                        }
+                        // No refund or cancel from this list: a single plan has no actions here.
+                        return null;
+                      },
                     },
                   ]}
                 />
@@ -360,6 +521,7 @@ export default function SubscriptionsPage() {
           {activeTab === "plans" && (
             <CoursePlansManager
               plans={plans.data ?? []}
+              studentsByPlan={studentsByPlan}
               presets={meta.data?.featurePresets ?? []}
               onTogglePlan={async (plan) => {
                 const res = await adminSubscriptionService.setPlanStatus(plan.id, !plan.isActive);
@@ -379,66 +541,6 @@ export default function SubscriptionsPage() {
             />
           )}
 
-          {/* TAB 3: GLOBAL TEST SETUP & RULES */}
-          {activeTab === "rules" && (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <FreeTestsCard current={data.freeTestLimit} onSaved={reload} />
-              <Card>
-                <CardHeader
-                  title="Test rules"
-                  subtitle="Default questions, time and marking. Each class or exam can have its own rules in Test settings."
-                  action={
-                    <ButtonLink size="sm" variant="outline" href="/super-admin/test-settings">
-                      Open Test Rules Editor
-                    </ButtonLink>
-                  }
-                />
-                <CardBody className="space-y-4">
-                  {meta.data?.testRules ? (
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="rounded-xl border border-navy-100 bg-surface p-4">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-navy-500 uppercase tracking-wider">
-                          <ListChecks className="h-4 w-4 text-primary-600" />
-                          Questions per Test
-                        </div>
-                        <p className="mt-1 font-display text-2xl font-bold text-navy-900">{meta.data.testRules.totalQuestions}</p>
-                        <p className="mt-1 text-xs text-navy-400">Questions selected per attempt</p>
-                      </div>
-                      <div className="rounded-xl border border-navy-100 bg-surface p-4">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-navy-500 uppercase tracking-wider">
-                          <Clock className="h-4 w-4 text-royal-600" />
-                          Duration Limit
-                        </div>
-                        <p className="mt-1 font-display text-2xl font-bold text-navy-900">{formatMinutes(meta.data.testRules.durationMinutes)}</p>
-                        <p className="mt-1 text-xs text-navy-400">Server-enforced timer countdown</p>
-                      </div>
-                      <div className="rounded-xl border border-navy-100 bg-surface p-4">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-navy-500 uppercase tracking-wider">
-                          <Sparkles className="h-4 w-4 text-emerald-600" />
-                          Correct Answer
-                        </div>
-                        <p className="mt-1 font-display text-2xl font-bold text-navy-900">+{meta.data.testRules.marksPerQuestion}</p>
-                        <p className="mt-1 text-xs text-navy-400">Marks awarded</p>
-                      </div>
-                      <div className="rounded-xl border border-navy-100 bg-surface p-4">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-navy-500 uppercase tracking-wider">
-                          <X className="h-4 w-4 text-danger-600" />
-                          Negative Marking
-                        </div>
-                        <p className="mt-1 font-display text-2xl font-bold text-navy-900">−{meta.data.testRules.negativeMarks}</p>
-                        <p className="mt-1 text-xs text-navy-400">Marks deducted for wrong answer</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-navy-500">Loading test rules...</p>
-                  )}
-                  <p className="text-xs text-navy-500">
-                    Test rules apply dynamically to every new test attempt. To adjust question limits, durations, or marking weights, click &ldquo;Open Test Rules Editor&rdquo;.
-                  </p>
-                </CardBody>
-              </Card>
-            </div>
-          )}
         </div>
       )}
 
@@ -462,6 +564,8 @@ export default function SubscriptionsPage() {
           />
         )}
       </Modal>
+
+      <PlanResetDialog preview={resetPreview} resetting={resetting} onClose={() => setResetPreview(null)} onConfirm={handleResetDefaults} />
     </RequirePermission>
   );
 }
@@ -469,12 +573,15 @@ export default function SubscriptionsPage() {
 /** Course Plans Manager: Entrance exams & School classes */
 function CoursePlansManager({
   plans,
+  studentsByPlan,
   presets,
   onTogglePlan,
   onEditPlan,
   onDeletePlan,
 }: {
   plans: Plan[];
+  /** Plan id → students with an active subscription to it. */
+  studentsByPlan: Map<string, number>;
   presets: string[];
   onTogglePlan: (p: Plan) => Promise<void>;
   onEditPlan: (p: Plan) => void;
@@ -489,50 +596,57 @@ function CoursePlansManager({
   return (
     <div className="space-y-6">
       {/* Category selector */}
-      <div className="flex items-center justify-between">
-        <div className="inline-flex rounded-2xl border border-navy-200 bg-white p-1 shadow-sm">
+      {/* Phones: the two tabs share the full width (shorter labels) and the note goes below them. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="grid grid-cols-2 rounded-2xl border border-navy-200 bg-white p-1 shadow-sm sm:inline-flex">
           <button
+            type="button"
             onClick={() => { setCategory("entrance"); pager.setPage(1); }}
             className={cn(
-              "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+              "flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-all sm:px-4",
               category === "entrance" ? "bg-navy-900 text-white shadow-sm" : "text-navy-600 hover:text-navy-900"
             )}
           >
-            <Trophy className="h-4 w-4 text-accent-400" />
-            Entrance Exams ({plans.filter((p) => p.category === "entrance").length})
+            <Trophy className={cn("h-4 w-4 shrink-0", category === "entrance" ? "text-royal-300" : "text-navy-400")} />
+            <span className="sm:hidden">Entrance</span>
+            <span className="hidden sm:inline">Entrance Exams</span> ({plans.filter((p) => p.category === "entrance").length})
           </button>
           <button
+            type="button"
             onClick={() => { setCategory("class"); pager.setPage(1); }}
             className={cn(
-              "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+              "flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-all sm:px-4",
               category === "class" ? "bg-navy-900 text-white shadow-sm" : "text-navy-600 hover:text-navy-900"
             )}
           >
-            <GraduationCap className="h-4 w-4 text-accent-400" />
-            Class-wise Plans 1–12 ({plans.filter((p) => p.category === "class").length})
+            <GraduationCap className={cn("h-4 w-4 shrink-0", category === "class" ? "text-royal-300" : "text-navy-400")} />
+            <span className="sm:hidden">Class 1–12</span>
+            <span className="hidden sm:inline">Class-wise Plans 1–12</span> ({plans.filter((p) => p.category === "class").length})
           </button>
         </div>
-        <p className="text-xs text-navy-500">
+        <p className="text-xs text-navy-500 sm:text-right">
           Edits apply immediately across landing page, test catalog, and checkout.
         </p>
       </div>
 
       {/* Grid of Course Plans */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {pager.items.map((p) => (
           <Card key={p.id} className={cn("group flex flex-col justify-between border-navy-200 transition-all hover:border-navy-300 hover:shadow-card", !p.isActive && "opacity-75 bg-navy-50/50")}>
-            <CardBody className="space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
+            {/* Phones: tighter padding and type; the description is hidden and the features fold into a tap-to-open line. */}
+            <CardBody className="space-y-3 px-4 pb-4 pt-3.5 sm:space-y-4 sm:px-6 sm:pb-6 sm:pt-4">
+              <div className="flex items-start justify-between gap-2 sm:gap-3">
+                {/* The name takes the room that is left; the icon is dropped on small phones so it never gets squeezed. */}
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip sm:grid">
                     {category === "entrance" ? <Trophy className="h-5 w-5" /> : <GraduationCap className="h-5 w-5" />}
                   </span>
-                  <div>
-                    <h3 className="font-bold text-navy-900">{p.name}</h3>
+                  <div className="min-w-0">
+                    <h3 className="break-words text-[15px] font-bold leading-snug text-navy-900 sm:text-base">{p.name}</h3>
                     <p className="text-xs text-navy-500">{p.scopeName || p.category}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
                   <StatusToggleButton
                     active={p.isActive}
                     busy={togglingId === p.id}
@@ -546,6 +660,8 @@ function CoursePlansManager({
                     }}
                   />
                   <button
+                    type="button"
+                    aria-label={`Edit ${p.name}`}
                     onClick={() => onEditPlan(p)}
                     className="grid h-8 w-8 place-items-center rounded-lg text-navy-400 hover:bg-navy-100 hover:text-navy-900"
                     title={`Edit ${p.name}`}
@@ -553,6 +669,8 @@ function CoursePlansManager({
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
+                    type="button"
+                    aria-label={`Delete ${p.name}`}
                     onClick={() => onDeletePlan(p)}
                     className="grid h-8 w-8 place-items-center rounded-lg text-navy-400 hover:bg-danger-50 hover:text-danger-600"
                     title={`Delete ${p.name}`}
@@ -563,23 +681,85 @@ function CoursePlansManager({
               </div>
 
               {/* Price & Tests count */}
-              <div className="rounded-xl bg-surface p-3 border border-navy-100">
-                <div className="flex items-baseline justify-between">
-                  <span className="font-display text-[26px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">{inr(p.price)}</span>
+              <div className="rounded-xl border border-navy-100 bg-surface px-3 py-2.5 sm:p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-display text-[22px] font-bold leading-none tracking-tight text-navy-900 tabular-nums sm:text-[26px]">{inr(p.price)}</span>
                   <span className="text-xs font-bold text-royal-700 bg-accent-100/60 px-2 py-0.5 rounded-full">
-                    {p.testCount ? `${p.testCount} Tests Included` : "Unlimited Tests"}
+                    <span className="sm:hidden">{p.testCount ? `${p.testCount} tests` : "Unlimited"}</span>
+                    <span className="hidden sm:inline">{p.testCount ? `${p.testCount} Tests Included` : "Unlimited Tests"}</span>
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-navy-500">
-                  {p.durationDays ? `Valid for ${p.durationDays} days` : "No expiry · Valid until all tests used"}
-                </p>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <p className="text-[11.5px] text-navy-500 sm:text-xs">
+                    {p.durationDays ? `Valid for ${p.durationDays} days` : (
+                      <>
+                        <span className="sm:hidden">No expiry</span>
+                        <span className="hidden sm:inline">No expiry · Valid until all tests used</span>
+                      </>
+                    )}
+                  </p>
+                  <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-semibold", p.includesPyq === false ? "bg-navy-100 text-navy-500" : "bg-emerald-50 text-emerald-700")}>
+                    {p.includesPyq === false ? "No PYQ" : "Includes PYQ"}
+                  </span>
+                </div>
               </div>
 
+              {/* Students with this plan: opens Subscribers filtered to this course and plan. */}
+              {(() => {
+                const n = studentsByPlan.get(p.id) ?? 0;
+                const body = (
+                  <>
+                    <span className="inline-flex items-center gap-2">
+                      <span className={cn("grid h-6 w-6 place-items-center rounded-lg sm:h-7 sm:w-7", n ? "bg-royal-600 text-white" : "bg-navy-100 text-navy-400")}>
+                        <Users className="h-3.5 w-3.5" />
+                      </span>
+                      <span className={cn("text-[13px] sm:text-sm", n ? "text-navy-800" : "text-navy-500")}>
+                        <b className="tabular-nums">{n}</b> {n === 1 ? "student has" : "students have"} this plan
+                      </span>
+                    </span>
+                    {n > 0 && <span className="text-xs font-semibold text-royal-700 group-hover/count:underline">View →</span>}
+                  </>
+                );
+                const courseId = p.category === "class" ? p.classId : p.examId;
+                return n > 0 ? (
+                  <Link
+                    href={`/super-admin/subscriptions?track=${p.category}${courseId ? `&course=${courseId}` : ""}&plan=${p.id}`}
+                    className="group/count flex items-center justify-between gap-2 rounded-xl border border-royal-100 bg-royal-50/50 px-3 py-1.5 transition sm:py-2 hover:border-royal-300 hover:bg-royal-50"
+                    title={`See the students who have ${p.name}`}
+                  >
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-navy-100 px-3 py-1.5 sm:py-2">{body}</div>
+                );
+              })()}
+
               {/* Description */}
-              {p.description && <p className="text-xs text-navy-600 line-clamp-2">{p.description}</p>}
+              {p.description && <p className="hidden text-xs text-navy-600 line-clamp-2 sm:block">{p.description}</p>}
+
+              {/* Phones: the features fold into one line that opens on tap. */}
+              {(p.features?.length ?? 0) > 0 && (
+                <details className="group/feat sm:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-0.5 text-[12.5px] font-semibold text-navy-600 [&::-webkit-details-marker]:hidden">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      {`${p.features!.length} ${p.features!.length === 1 ? "feature" : "features"}`}
+                    </span>
+                    <ChevronDown className="h-4 w-4 text-navy-400 transition group-open/feat:rotate-180" />
+                  </summary>
+                  <ul className="mt-2 space-y-1 text-[12px] text-navy-700">
+                    {p.features!.map((feat, idx) => (
+                      <li key={idx} className="flex gap-1.5">
+                        <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
+                        {feat}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
 
               {/* Features list */}
-              <div className="space-y-1.5 pt-1">
+              <div className="hidden space-y-1.5 pt-1 sm:block">
                 <p className="text-[11px] font-bold text-navy-400 uppercase tracking-wider">Features & Perks</p>
                 <div className="flex flex-wrap gap-1.5">
                   {(p.features ?? []).map((feat, idx) => (
@@ -619,61 +799,6 @@ function CoursePlansManager({
   );
 }
 
-/** Free tests limit card */
-function FreeTestsCard({ current, onSaved }: { current: number; onSaved: () => void }) {
-  const toast = useToast();
-  const [value, setValue] = useState(String(current));
-  const [saving, setSaving] = useState(false);
-  const n = Number(value);
-  const valid = Number.isInteger(n) && n >= 0 && n <= 1000;
-  return (
-    <Card>
-      <CardHeader
-        title="Free Mock Tests Allowance"
-        subtitle="Universal free mock tests unlocked for every new student on their first track (class or entrance)."
-      />
-      <CardBody className="space-y-4">
-        <form
-          className="flex items-end gap-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!valid) return;
-            setSaving(true);
-            try {
-              await adminSubscriptionService.setFreeTests(n);
-              toast.success(`Free mock tests limit set to ${n}`);
-              onSaved();
-            } catch (err) {
-              toast.error("Couldn't save", err instanceof Error ? err.message : undefined);
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          <div className="flex-1">
-            <Field
-              label="Free tests per student"
-              type="number"
-              min={0}
-              max={1000}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              error={valid ? undefined : "Enter 0–1000"}
-              hint="Controls the free trial badge on the Landing Page and Test Catalog"
-            />
-          </div>
-          <Button type="submit" loading={saving} disabled={!valid || n === current}>
-            Save Quota
-          </Button>
-        </form>
-        <p className="text-xs text-navy-500">
-          Once updated, students see the updated free test count immediately across the Landing Page Hero, Highlights Bar, and Test Catalog pages.
-        </p>
-      </CardBody>
-    </Card>
-  );
-}
-
 /** Enhanced PlanForm with Preset Feature Chips */
 function PlanForm({
   initial,
@@ -703,6 +828,7 @@ function PlanForm({
       "Overall percentage & topic mastery",
     ],
     durationDays: initial?.durationDays ?? null,
+    includesPyq: initial?.includesPyq ?? true,
     isActive: initial?.isActive ?? true,
   });
 
@@ -860,10 +986,16 @@ function PlanForm({
       {err && <p className="rounded-xl bg-danger-50 px-3.5 py-2 text-sm text-danger-700">{err}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-navy-100 pt-3">
-        <label className="flex items-center gap-2 text-sm text-navy-700">
-          <input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="h-4 w-4 rounded border-navy-300 text-primary-600 focus:ring-primary-500" />
-          Show this plan publicly to students
-        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm text-navy-700">
+            <input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="h-4 w-4 rounded border-navy-300 text-primary-600 focus:ring-primary-500" />
+            Show publicly
+          </label>
+          <label className="flex items-center gap-2 text-sm text-navy-700">
+            <input type="checkbox" checked={v.includesPyq ?? true} onChange={(e) => set("includesPyq", e.target.checked)} className="h-4 w-4 rounded border-navy-300 text-primary-600 focus:ring-primary-500" />
+            Includes PYQ
+          </label>
+        </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={saving}>
             Cancel

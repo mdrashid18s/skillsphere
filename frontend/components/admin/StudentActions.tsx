@@ -6,13 +6,17 @@ import type { AdminStudent } from "@/types/admin";
 import type { Plan } from "@/types/subscription";
 import { adminSubscriptionService, inr } from "@/services/subscription.service";
 import { Button } from "@/components/common/Button";
+import { PlanCount } from "@/components/admin/PlanCount";
 import { Field } from "@/components/common/Input";
 import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/contexts/ToastContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 
-/** Row action on the Students table: give a plan directly when a student paid offline. */
-export function StudentActions({ student, onChanged }: { student: AdminStudent; onChanged: () => void }) {
+/**
+ * Row action on the Students table: give a plan directly when a student paid offline.
+ * `showStatus`: the button is the student's plan count (see PlanCount).
+ */
+export function StudentActions({ student, onChanged, showStatus = false }: { student: AdminStudent; onChanged: () => void; showStatus?: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
@@ -39,11 +43,11 @@ export function StudentActions({ student, onChanged }: { student: AdminStudent; 
       <button
         type="button"
         onClick={() => void openGrant()}
-        className="grid h-8 w-8 place-items-center rounded-lg text-navy-400 transition hover:bg-accent-50 hover:text-royal-700"
+        className={showStatus ? "rounded-lg px-2 py-1.5 transition hover:bg-accent-50" : "grid h-8 w-8 place-items-center rounded-lg text-navy-400 transition hover:bg-accent-50 hover:text-royal-700"}
         aria-label={`Give ${student.name} a plan`}
-        title="Give a plan"
+        title={showStatus ? undefined : "Give a plan"}
       >
-        <Crown className="h-4 w-4" />
+        {showStatus ? <PlanCount plans={(student.plans ?? []).map((p) => p.planName)} pending={student.pendingPlans ?? []} /> : <Crown className="h-4 w-4" />}
       </button>
 
       <Modal open={open} onClose={() => !saving && setOpen(false)} locked={saving} title={`Give ${student.name} a plan`} description="Use this when the student has paid offline. A second package adds more tests.">

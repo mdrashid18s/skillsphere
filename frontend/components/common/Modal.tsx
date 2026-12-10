@@ -65,27 +65,28 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
             className={cn(
-              "relative max-h-[92vh] w-full overflow-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl",
+              // Title and buttons stay in view; long content scrolls inside. dvh: the phone's visible height.
+              "relative flex max-h-[92vh] w-full min-w-0 flex-col rounded-t-3xl bg-white shadow-2xl supports-[height:100dvh]:max-h-[92dvh] sm:rounded-3xl",
               size === "sm" && "sm:max-w-md",
               size === "md" && "sm:max-w-lg",
               size === "lg" && "sm:max-w-3xl",
             )}
           >
-            <div className="flex items-start justify-between gap-4 px-6 pt-6">
-              <div>
-                <h2 id="modal-title" className="font-display text-lg font-semibold text-navy-900">
+            <div className="flex shrink-0 items-start justify-between gap-3 px-4 pt-5 sm:gap-4 sm:px-6 sm:pt-6">
+              <div className="min-w-0">
+                <h2 id="modal-title" className="break-words font-display text-lg font-semibold text-navy-900">
                   {title}
                 </h2>
-                {description && <div className="mt-1 text-sm text-navy-500">{description}</div>}
+                {description && <div className="mt-1 break-words text-sm text-navy-500">{description}</div>}
               </div>
               {!locked && (
-                <button onClick={onClose} className="rounded-lg p-1.5 text-navy-400 hover:bg-navy-50 hover:text-navy-700" aria-label="Close dialog">
+                <button onClick={onClose} className="-mr-1 shrink-0 rounded-lg p-1.5 text-navy-400 hover:bg-navy-50 hover:text-navy-700" aria-label="Close dialog">
                   <X className="h-5 w-5" />
                 </button>
               )}
             </div>
-            {children && <div className="px-6 py-5">{children}</div>}
-            {footer && <div className="flex flex-col-reverse gap-2 border-t border-navy-100 px-6 py-4 sm:flex-row sm:justify-end">{footer}</div>}
+            {children && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>}
+            {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-navy-100 px-4 py-3 sm:flex-row sm:justify-end sm:px-6 sm:py-4">{footer}</div>}
           </motion.div>
         </div>
       )}

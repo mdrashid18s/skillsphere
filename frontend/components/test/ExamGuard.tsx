@@ -148,7 +148,11 @@ export function ExamGuard({
       track({ category: "test", action: how === "tab" ? "left_window" : "left_fullscreen", status: "warning", data: { attemptId, warning: n } });
       if (n > max) {
         logTest(attemptId, "left_submit", { data: { warning: n, max, how } });
+        flushTestLog();
         setFlash(null);
+        // Tell the server first: past the warnings it ends the test itself, even if this tab is
+        // frozen in the background or closed before the normal submit below finishes.
+        attemptExtras.focusLost(attemptId).catch(() => undefined);
         onLeaveRef.current();
         return;
       }

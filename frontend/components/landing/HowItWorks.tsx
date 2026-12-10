@@ -19,7 +19,8 @@ export function HowItWorks() {
     <section id="how-it-works" className="scroll-mt-20 border-y border-navy-100 bg-surface py-16 sm:py-20">
       <div className="container">
         <SectionHeading eyebrow="How it works" title="Start practising in four easy steps" />
-        <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Two compact steps per row on phones, four in a row on desktop. */}
+        <ol className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4">
           {STEPS.map((s, i) => (
             <motion.li
               key={s.title}
@@ -27,21 +28,21 @@ export function HowItWorks() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.08 }}
-              className={cn("tint relative rounded-2xl border bg-white p-5 shadow-card", s.tone)}
+              className={cn("tint relative min-w-0 rounded-2xl border bg-white p-3.5 shadow-card sm:p-5", s.tone)}
             >
               <div className="flex items-center justify-between">
-                <span className="icon-chip grid h-11 w-11 place-items-center rounded-xl">
+                <span className="icon-chip grid h-9 w-9 place-items-center rounded-xl sm:h-11 sm:w-11">
                   <s.icon className="h-5 w-5" />
                 </span>
-                <span className="font-display text-[28px] font-bold leading-none tabular-nums opacity-25" style={{ color: "var(--tone-fg)" }} aria-hidden>
+                <span className="font-display text-[22px] font-bold leading-none tabular-nums opacity-25 sm:text-[28px]" style={{ color: "var(--tone-fg)" }} aria-hidden>
                   0{i + 1}
                 </span>
               </div>
-              <h3 className="mt-4 font-display text-[16px] font-semibold text-navy-900">
+              <h3 className="mt-3 font-display text-[14.5px] font-semibold leading-snug text-navy-900 sm:mt-4 sm:text-[16px]">
                 <span className="sr-only">Step {i + 1}: </span>
                 {s.title}
               </h3>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-navy-500">{fill(s.body)}</p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-navy-500 sm:mt-1.5 sm:text-[13.5px]">{fill(s.body)}</p>
             </motion.li>
           ))}
         </ol>

@@ -41,6 +41,7 @@ import type { SubjectIcon } from "@/types/admin";
 import type { TestSelection } from "@/types/catalog";
 import { ApiError } from "@/types/api";
 import { cn } from "@/utils/cn";
+import { catalogListPath } from "@/utils/catalogPaths";
 
 const ICONS: Record<SubjectIcon, typeof Atom> = { atom: Atom, flask: FlaskConical, sigma: Sigma, dna: Dna, microscope: Microscope, book: BookOpen };
 
@@ -103,14 +104,14 @@ function FreeTestCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: n * 0.05 }}
       className={cn(
-        "flex flex-col rounded-2xl border p-5 shadow-card transition",
+        "flex min-w-0 flex-col rounded-2xl border p-3.5 shadow-card transition sm:p-5",
         canStart ? "border-navy-100 bg-white" : "border-navy-100/70 bg-white/70"
       )}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            "rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider",
+            "min-w-0 truncate rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:px-2.5 sm:text-[11px]",
             hasActivePlan
               ? "bg-emerald-50 text-emerald-700"
               : canStart
@@ -120,43 +121,54 @@ function FreeTestCard({
         >
           {hasActivePlan ? "Package Test" : `Mock Test ${n}`}
         </span>
-        <span className="grid h-9 w-9 place-items-center rounded-lg icon-chip">
-          <Icon className="h-[18px] w-[18px]" />
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg icon-chip max-[399px]:hidden sm:h-9 sm:w-9">
+          <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
         </span>
       </div>
-      <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-navy-400">
+      <p className="mt-3 break-words text-[10.5px] font-semibold uppercase tracking-wider text-navy-400 sm:mt-4 sm:text-xs">
         {d.owner.shortName} · {t.subject}
       </p>
-      <p className="mt-1 font-display text-[17px] font-semibold leading-snug text-navy-900">{t.topic}</p>
-      <p className="text-sm text-navy-500">Topic test</p>
-      <div className="mt-4 flex items-center gap-2 text-xs text-navy-500">
+      <p className="mt-1 break-words font-display text-[15px] font-semibold leading-snug text-navy-900 sm:text-[17px]">{t.topic}</p>
+      <p className="text-[13px] text-navy-500 sm:text-sm">Topic test</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-navy-500 sm:mt-4 sm:text-xs">
         <span className="inline-flex items-center gap-1 shrink-0">
-          <FileQuestion className="h-3.5 w-3.5 shrink-0 text-navy-400" /> {d.rules.totalQuestions} questions
+          <FileQuestion className="h-3.5 w-3.5 shrink-0 text-navy-400" />
+          <span className="sm:hidden">{d.rules.totalQuestions} Qs</span>
+          <span className="hidden sm:inline">{d.rules.totalQuestions} questions</span>
         </span>
-        <span className="text-navy-300">·</span>
+        <span className="hidden text-navy-300 sm:inline">·</span>
         <span className="inline-flex items-center gap-1 shrink-0">
           <Timer className="h-3.5 w-3.5 shrink-0 text-navy-400" /> {d.rules.durationMinutes} min
         </span>
       </div>
       <div className="flex-1" />
       {canStart ? (
-        <Button variant="accent" className="mt-5 w-full font-bold" leftIcon={<PlayCircle className="h-4 w-4" />} onClick={onStart}>
-          {hasActivePlan ? "Start test" : authed ? `Start test (${freeRemaining} left)` : "Start test"}
+        <Button variant="accent" className="mt-4 w-full px-2 font-bold max-sm:gap-1.5 max-sm:text-[13px] sm:mt-5" leftIcon={<PlayCircle className="h-4 w-4" />} onClick={onStart}>
+          {hasActivePlan || !authed ? (
+            "Start test"
+          ) : (
+            <>
+              <span className="sm:hidden">{`Start (${freeRemaining} left)`}</span>
+              <span className="hidden sm:inline">{`Start test (${freeRemaining} left)`}</span>
+            </>
+          )}
         </Button>
       ) : isTrackMismatch ? (
-        <ButtonLink href="#package" variant="outline" className="mt-5 w-full text-xs" leftIcon={<Lock className="h-4 w-4" />}>
-          Unlock class package
+        <ButtonLink href="#package" variant="outline" className="mt-4 w-full px-2 text-xs max-sm:gap-1.5 sm:mt-5" leftIcon={<Lock className="h-4 w-4" />}>
+          <span className="sm:hidden">Unlock</span>
+          <span className="hidden sm:inline">Unlock class package</span>
         </ButtonLink>
       ) : (
-        <ButtonLink href="#package" variant="outline" className="mt-5 w-full text-xs" leftIcon={<Crown className="h-4 w-4" />}>
-          Package required · Unlock
+        <ButtonLink href="#package" variant="outline" className="mt-4 w-full px-2 text-xs max-sm:gap-1.5 sm:mt-5" leftIcon={<Crown className="h-4 w-4" />}>
+          <span className="sm:hidden">Unlock</span>
+          <span className="hidden sm:inline">Package required · Unlock</span>
         </ButtonLink>
       )}
     </motion.div>
   );
 }
 
-/** /tests/class/{slug} and /tests/entrance/{slug}: syllabus, the free mock tests and the plan. */
+/** /classes/{slug} and /tests/entrance/{slug}: syllabus, the free mock tests and the plan. */
 export default function OwnerDetailClient({
   category,
   slug,
@@ -246,7 +258,7 @@ export default function OwnerDetailClient({
       <Navbar />
       <main id="main">
         <PageHero
-          crumbs={[{ label: "Home", href: "/" }, { label: listLabel, href: `/tests/${category}` }, { label: d?.owner.shortName ?? "…" }]}
+          crumbs={[{ label: "Home", href: "/" }, { label: listLabel, href: catalogListPath(category === "class" ? "class" : "entrance") }, { label: d?.owner.shortName ?? "…" }]}
           eyebrow={d ? (d.category === "class" ? d.owner.description ?? "Class" : d.owner.conductedBy ? `Conducted by ${d.owner.conductedBy}` : "Entrance exam") : undefined}
           title={d ? (d.category === "class" ? `${d.owner.name} tests` : `${d.owner.shortName} mock tests`) : "Loading…"}
           description={d ? (d.category === "entrance" ? `${d.owner.name}: ${d.owner.description ?? ""}` : `Adaptive tests for every ${d.owner.name} subject and topic, for CBSE, ICSE and State boards.`) : undefined}
@@ -376,7 +388,7 @@ export default function OwnerDetailClient({
                 )}
 
                 {visibleFreeTests.length ? (
-                  <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                  <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                     {visibleFreeTests.map((t, i) => (
                       <FreeTestCard
                         key={t.topicId}
@@ -573,7 +585,7 @@ export default function OwnerDetailClient({
 
                 {/* Subject Cards Grid */}
                 {visibleSubjects.length > 0 ? (
-                  <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="mt-6 grid grid-cols-2 items-start gap-3 sm:mt-8 sm:gap-4 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                     {visibleSubjects.map((s) => {
                       const Icon = ICONS[s.icon] ?? BookOpen;
                       const isOpen = Boolean(open[s.id]);
@@ -583,7 +595,8 @@ export default function OwnerDetailClient({
                         <div
                           key={s.id}
                           className={cn(
-                            "rounded-2xl border transition-all shadow-card group",
+                            "min-w-0 rounded-2xl border transition-all shadow-card group",
+                            isOpen && "max-sm:col-span-2",
                             isOpen
                               ? "border-accent-400 bg-white ring-1 ring-accent-400/30"
                               : "border-navy-100 bg-white hover:border-navy-200 hover:shadow-card-hover"
@@ -594,26 +607,27 @@ export default function OwnerDetailClient({
                             type="button"
                             onClick={() => setOpen((o) => ({ ...o, [s.id]: !isOpen }))}
                             aria-expanded={isOpen}
-                            className="flex w-full items-start gap-3.5 p-5 text-left cursor-pointer"
+                            className="flex w-full flex-wrap items-start gap-2.5 p-3.5 text-left cursor-pointer sm:flex-nowrap sm:gap-3.5 sm:p-5"
                           >
-                            <span className="grid h-12 w-12 place-items-center rounded-xl icon-chip shrink-0 group-hover:scale-105 transition-transform">
+                            <span className="grid h-9 w-9 place-items-center sm:h-12 sm:w-12 rounded-xl icon-chip shrink-0 group-hover:scale-105 transition-transform">
                               <Icon className="h-5 w-5" />
                             </span>
-                            <div className="min-w-0 flex-1">
+                            <div className="order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1">
                               <div className="flex items-center gap-2">
                                 <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider", badge.color)}>
                                   {badge.label}
                                 </span>
                               </div>
-                              <span className="mt-1 block font-display text-base font-bold text-navy-900 group-hover:text-accent-700 transition">
+                              <span className="mt-1 block break-words font-display text-[14.5px] font-bold leading-snug text-navy-900 group-hover:text-accent-700 transition sm:text-base">
                                 {s.name}
                               </span>
-                              <span className="mt-0.5 block text-xs text-navy-500">
+                              <span className="mt-0.5 block text-[11.5px] text-navy-500 sm:text-xs">
                                 {s.topics.length} chapters · {s.questionCount.toLocaleString("en-IN")} questions
                               </span>
                             </div>
-                            <div className="flex flex-col items-end gap-1 shrink-0">
-                              <span className="rounded-lg border border-navy-100 bg-surface px-2 py-1 text-[11px] font-semibold text-navy-600 group-hover:bg-accent-50 group-hover:text-accent-800 transition">
+                            <div className="ml-auto flex flex-col items-end gap-1 shrink-0">
+                              {/* Phones show only the arrow, leaving the subject name room to stay on one or two lines. */}
+                              <span className="hidden rounded-lg border border-navy-100 bg-surface px-2 py-1 text-[11px] font-semibold text-navy-600 group-hover:bg-accent-50 group-hover:text-accent-800 transition sm:inline">
                                 {isOpen ? "Hide" : "Syllabus"}
                               </span>
                               <ChevronDown
@@ -667,10 +681,10 @@ export default function OwnerDetailClient({
                         <Crown className="h-4 w-4" /> {hasActivePlan ? "Your Active Plan" : "Complete Test Package"}
                       </p>
                       <h2 className="mt-3 font-display text-[28px] font-bold">
-                        {d.owner.shortName} package: {d.plan.testCount ? `${d.plan.testCount}+ tests` : "unlimited tests"} + notes
+                        {d.owner.shortName} package: {d.plan.testCount ? `${d.plan.testCount} tests` : "unlimited tests"} + notes
                       </h2>
                       <ul className="mt-4 grid gap-2 text-sm text-navy-200 sm:grid-cols-2">
-                        {[d.plan.testCount ? `${d.plan.testCount}+ tests on every subject and topic` : "Unlimited tests on every topic", ...d.plan.features, d.plan.durationDays ? `Valid for ${d.plan.durationDays} days` : "No expiry: use the tests at your own pace"].map((f) => (
+                        {[d.plan.testCount ? `${d.plan.testCount} tests on every subject and topic` : "Unlimited tests on every topic", ...d.plan.features, d.plan.durationDays ? `Valid for ${d.plan.durationDays} days` : "No expiry: use the tests at your own pace"].map((f) => (
                           <li key={f} className="flex items-center gap-2">
                             <Check className="h-4 w-4 text-accent-300" /> {f}
                           </li>
@@ -679,7 +693,7 @@ export default function OwnerDetailClient({
                     </div>
                     <div className="rounded-2xl bg-white/[0.06] p-6 text-center ring-1 ring-inset ring-white/10">
                       <p className="font-display text-[40px] font-extrabold leading-none">{inr(d.plan.price)}</p>
-                      <p className="mt-1 text-sm text-navy-300">{d.plan.testCount ? `${d.plan.testCount}+ tests + notes` : "unlimited tests + notes"}</p>
+                      <p className="mt-1 text-sm text-navy-300">{d.plan.testCount ? `${d.plan.testCount} tests + notes` : "unlimited tests + notes"}</p>
                       {hasActivePlan ? (
                         <ButtonLink href="/student" variant="accent" className="mt-5 w-full" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
                           Active · Open Dashboard

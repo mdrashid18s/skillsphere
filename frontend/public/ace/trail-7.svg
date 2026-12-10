@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 300" fill="none">
+  <defs>
+    <linearGradient id="sky7" x1="0" y1="0" x2="0" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e40af"/>
+      <stop offset="65%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="300" fill="url(#sky7)"/>
+  <circle cx="182" cy="56" r="22" fill="#fef08a"/>
+  <rect x="26" y="114" width="188" height="126" fill="#1e293b"/>
+  <polygon points="14,114 120,62 226,114" fill="#334155"/>
+  <rect x="113" y="38" width="14" height="28" fill="#475569"/>
+  <g fill="#fde047">
+    <path d="M46 156 A13 13 0 0 1 72 156 L72 208 L46 208 Z"/>
+    <path d="M86 156 A13 13 0 0 1 112 156 L112 208 L86 208 Z"/>
+    <path d="M128 156 A13 13 0 0 1 154 156 L154 208 L128 208 Z"/>
+    <path d="M168 156 A13 13 0 0 1 194 156 L194 208 L168 208 Z"/>
+  </g>
+  <rect y="240" width="240" height="60" fill="#0f172a"/>
+  <g fill="#fde047" fill-opacity="0.38">
+    <rect x="46" y="246" width="26" height="38" rx="4"/>
+    <rect x="86" y="246" width="26" height="38" rx="4"/>
+    <rect x="128" y="246" width="26" height="38" rx="4"/>
+    <rect x="168" y="246" width="26" height="38" rx="4"/>
+  </g>
+</svg>

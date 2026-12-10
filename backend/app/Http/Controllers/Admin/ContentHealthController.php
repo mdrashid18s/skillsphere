@@ -7,6 +7,7 @@ use App\Models\EntranceExam;
 use App\Models\Note;
 use App\Models\SchoolClass;
 use App\Services\Testing\TestRules;
+use App\Support\QuestionStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -20,9 +21,11 @@ class ContentHealthController extends Controller
     {
         $target = (int) ($rules->toApi()['totalQuestions'] ?? 50);
 
-        $counts = DB::table('questions')->whereNull('deleted_at')->where('status', 'active')
+        // Live questions per topic and difficulty; kept until a question or the catalog changes.
+        $counts = collect(QuestionStats::remember('live-topic-difficulty', fn () => DB::table('questions')->whereNull('deleted_at')->where('status', 'active')
             ->select('topic_id', 'difficulty', DB::raw('COUNT(*) AS n'))
             ->groupBy('topic_id', 'difficulty')->get()
+            ->map(fn ($r) => ['topic_id' => $r->topic_id, 'difficulty' => $r->difficulty, 'n' => (int) $r->n])->all()))
             ->groupBy('topic_id');
 
         $rows = DB::table('topics')

@@ -36,12 +36,16 @@ const titleCase = (s: string) => s.trim().replace(/\s+/g, " ").replace(/(^|\s)(\
 export function StudentDetailsPanel({ studentId, onClose }: { studentId: string | null; onClose: () => void }) {
   return (
     <Modal open={!!studentId} onClose={onClose} title="Student details" description="The student, their parent and the progress report for WhatsApp." size="lg">
-      {studentId && <Details key={studentId} studentId={studentId} />}
+      {studentId && <StudentDetails key={studentId} studentId={studentId} />}
     </Modal>
   );
 }
 
-function Details({ studentId }: { studentId: string }) {
+/**
+ * The student's details, their parent (editable) and the WhatsApp / email progress report.
+ * `parentOnly`: just the parent and the report (the page already shows the student).
+ */
+export function StudentDetails({ studentId, parentOnly = false }: { studentId: string; parentOnly?: boolean }) {
   const { data, loading, error, reload, setData } = useAsync(() => parentService.forStudent(studentId), [studentId]);
 
   if (loading && !data) return <CardSkeleton lines={6} className="border-0 shadow-none" />;
@@ -49,9 +53,9 @@ function Details({ studentId }: { studentId: string }) {
 
   const s = data.student;
   return (
-    <div className="space-y-5">
+    <div className={parentOnly ? "grid gap-4 lg:grid-cols-2" : "space-y-5"}>
       {/* Student */}
-      <section className="rounded-2xl border border-navy-100 p-4">
+      {!parentOnly && <section className="rounded-2xl border border-navy-100 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="font-display text-[17px] font-semibold capitalize text-navy-900">{s.name}</p>
@@ -59,7 +63,7 @@ function Details({ studentId }: { studentId: string }) {
           </div>
           <div className="flex gap-1.5">
             {s.verified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Unverified</Badge>}
-            {s.status === "active" ? <Badge tone="primary">Active</Badge> : <Badge tone="danger">Suspended</Badge>}
+            {s.status === "active" ? <Badge tone="primary">Active</Badge> : <Badge tone="danger">Inactive</Badge>}
           </div>
         </div>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -70,7 +74,7 @@ function Details({ studentId }: { studentId: string }) {
           <Row icon={MapPin} label="City" value={s.city || "—"} />
           <Row icon={GraduationCap} label="Date of birth" value={s.dateOfBirth ? formatDate(s.dateOfBirth, { day: "numeric", month: "short", year: "numeric" }) : "—"} />
         </dl>
-      </section>
+      </section>}
 
       <ParentSection data={data} onSaved={setData} />
       <Reports data={data} />

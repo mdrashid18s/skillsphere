@@ -74,7 +74,11 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Password, email notifications and app preferences." />
       <div className="grid max-w-3xl gap-6">
-        {!DEMO_MODE && <ChangePasswordCard />}
+        {!DEMO_MODE && (
+          <div id="password" className="scroll-mt-24">
+            <ChangePasswordCard />
+          </div>
+        )}
         <Card>
           <CardHeader title="Email notifications" subtitle="Saved on your account and sent to the email you signed up with." action={<Bell className="h-5 w-5 text-navy-400" />} />
           <CardBody className="divide-y divide-navy-100 pt-1">

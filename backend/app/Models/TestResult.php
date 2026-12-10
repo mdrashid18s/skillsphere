@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TestResult extends Model
 {
     protected $fillable = [
-        'test_attempt_id', 'user_id', 'score', 'max_score', 'correct', 'incorrect', 'unattempted', 'accuracy',
+        'test_attempt_id', 'user_id', 'score', 'max_score', 'correct', 'incorrect', 'partial', 'unattempted', 'accuracy',
         'time_taken_seconds', 'test_skill_score', 'overall_skill_score', 'skill_score_delta', 'components',
         'topic_performance', 'difficulty_performance', 'progression', 'strengths', 'improvements',
     ];

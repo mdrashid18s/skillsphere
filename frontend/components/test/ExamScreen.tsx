@@ -24,6 +24,7 @@ import { DEFAULT_MAX_WARNINGS, ExamGuard } from "./ExamGuard";
 import { accessBadge } from "@/utils/testAccess";
 import { cn } from "@/utils/cn";
 import type { OptionKey } from "@/types/test";
+import { toggleKey } from "@/utils/answerKeys";
 
 /** Mirrors backend testing.offline_window_minutes: how long after time-up offline answers can still sync. */
 const OFFLINE_WINDOW_MINUTES = 15;
@@ -34,6 +35,8 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   const toast = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // Questions reported in this sitting (the server's list comes with the attempt).
+  const [reportedIds, setReportedIds] = useState<Set<string>>(() => new Set());
   const [timeUp, setTimeUp] = useState(false);
   // Left the test screen: the test is auto-submitted and a popup says why (then the result).
   const leftRef = useRef(false);
@@ -59,7 +62,8 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
 
   // ---- Test log (admin → Test logs): what the student does, with the question number (1-based).
   const log = (type: TestLogType, extra?: { q?: number; data?: Record<string, unknown>; durationMs?: number }) => logTest(attemptId, type, extra);
-  const choose = (opt: OptionKey | null, via: "click" | "keyboard") => {
+  /** opt: the whole new answer ("B", or "AC" for a multiple-correct question); null clears it. */
+  const choose = (opt: string | null, via: "click" | "keyboard") => {
     const prev = s.answers[s.current]?.selected ?? null;
     if (prev === opt) return;
     s.select(opt);
@@ -71,7 +75,9 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     s.goTo(to);
   };
   const mark = (via: "click" | "keyboard") => {
-    const on = !s.answers[s.current]?.markedForReview;
+    const cur = s.answers[s.current];
+    if (cur?.selected && !cur.markedForReview) return; // answered: nothing to review (also for the M key)
+    const on = !cur?.markedForReview;
     s.toggleMark();
     log(on ? "mark" : "unmark", { q: s.current + 1, data: { via } });
   };
@@ -136,15 +142,20 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     });
   };
 
-  // Keyboard shortcuts: A–D / 1–4 select, ←/→ navigate, M mark.
+  // Keyboard shortcuts: the option's letter (A–F) or number (1–6) selects it, ←/→ navigate, M mark.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (confirmOpen || timeUp || left || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
-      const map: Record<string, OptionKey> = { a: "A", b: "B", c: "C", d: "D", "1": "A", "2": "B", "3": "C", "4": "D" };
-      const k = map[e.key.toLowerCase()];
-      if (k) choose(k, "keyboard");
+      // Not while a box is open on top (e.g. Report this question).
+      if (t.closest?.("[role=dialog]") || document.querySelector("[role=dialog]")) return;
+      const press = e.key.toLowerCase();
+      const at = /^[1-6]$/.test(press) ? Number(press) - 1 : "abcdef".indexOf(press.length === 1 ? press : "-");
+      // Only the letters this question has (2 to 6 options).
+      const k: OptionKey | undefined = at >= 0 ? s.attempt?.questions[s.current]?.options[at]?.key : undefined;
+      // Multiple correct: the key ticks / unticks that option; single correct: it picks it.
+      if (k) choose(s.attempt?.questions[s.current]?.multiple ? toggleKey(s.answers[s.current]?.selected, k) : k, "keyboard");
       else if (e.key === "ArrowRight") move(s.current + 1, "keyboard");
       else if (e.key === "ArrowLeft") move(s.current - 1, "keyboard");
       else if (e.key.toLowerCase() === "m") mark("keyboard");
@@ -207,7 +218,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
           }}
         />
       </div>
-      <p className="mt-4 text-xs text-navy-400">Shortcuts: A–D select · ← → move · M mark</p>
+      <p className="mt-4 text-xs text-navy-400">Shortcuts: A, B, C… select · ← → move · M mark</p>
     </div>
   );
 
@@ -219,7 +230,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
         <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
           <LogoMark className="h-8 w-8 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-navy-900">{s.attempt.title}</p>
+            <p className="line-clamp-2 break-words text-[13px] font-semibold leading-tight text-navy-900 sm:line-clamp-none sm:truncate sm:text-sm sm:leading-normal">{s.attempt.title}</p>
             <p className="hidden text-xs text-navy-500 sm:block">
               {s.counts.answered} of {s.attempt.totalQuestions} answered
             </p>
@@ -255,7 +266,13 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
         {/* Main */}
         <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="no-hover scrollbar-thin min-h-0 flex-1 overflow-y-auto rounded-3xl border border-navy-100 bg-white p-5 shadow-card sm:p-8">
-            <QuestionView question={q} answer={a} onSelect={(opt) => choose(opt, "click")} />
+            <QuestionView
+              question={q}
+              answer={a}
+              onSelect={(opt) => choose(opt, "click")}
+              reported={q.reported || reportedIds.has(q.id)}
+              onReported={(id) => setReportedIds((prev) => new Set(prev).add(id))}
+            />
           </div>
 
           <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
@@ -265,11 +282,14 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
             <Button
               variant="outline"
               onClick={() => mark("click")}
-              className={cn(a.markedForReview && "border-review-300 bg-review-50 text-review-700 hover:border-review-400 hover:bg-review-100")}
-              leftIcon={<Bookmark className={a.markedForReview ? "h-4 w-4 fill-current" : "h-4 w-4"} />}
-              aria-pressed={a.markedForReview}
+              // An answered question can't be marked for review (it is already counted as answered).
+              disabled={!!a.selected && !a.markedForReview}
+              title={a.selected && !a.markedForReview ? "Answered questions don't need review. Clear the answer to mark it for review." : undefined}
+              className={cn(a.markedForReview && !a.selected && "border-review-300 bg-review-50 text-review-700 hover:border-review-400 hover:bg-review-100")}
+              leftIcon={<Bookmark className={a.markedForReview && !a.selected ? "h-4 w-4 fill-current" : "h-4 w-4"} />}
+              aria-pressed={a.markedForReview && !a.selected}
             >
-              {a.markedForReview ? "Review later ✓" : "Mark for Review"}
+              {a.markedForReview && !a.selected ? "Review later ✓" : "Mark for Review"}
             </Button>
             <Button
               variant="outline"

@@ -5,6 +5,8 @@ namespace App\Services\Subscriptions;
 use App\Exceptions\ApiException;
 use App\Models\Coupon;
 use App\Models\EntranceExam;
+use App\Models\Payment;
+use App\Models\PaymentEvent;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\Profile;
@@ -19,10 +21,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Free tests and exam-wise subscriptions.
  *
- *  - Every student gets `free_tests` (default 5) free tests on ONE track — class or entrance —
- *    whichever their first test was. The other track needs a plan. A test counts once started.
+ *  - Free tests are the ones the admin publishes as free for each class / exam (CentralizedTestService).
+ *    Custom topic, practice and other generated tests always need a package.
  *  - A plan is a package for one entrance exam or one class: a number of tests (+ notes etc.).
- *    Each test started with a package is linked to it; free tests are used first.
+ *    Each test started with a package is linked to it.
  */
 class SubscriptionService
 {
@@ -72,11 +74,23 @@ class SubscriptionService
             ->filter(fn (Subscription $s) => $s->testsLeft() !== 0)->values();
     }
 
-    /** The oldest usable package for this test's exam or class, if any. */
+    /** The oldest usable package for this test's exam or class, if any (PYQ requires a PYQ-enabled tier). */
     public function covering(User $user, Test $test): ?Subscription
     {
-        return $this->current($user)
-            ->first(fn (Subscription $s) => $test->class_id ? $s->class_id === $test->class_id : $s->entrance_exam_id === $test->entrance_exam_id);
+        $matching = $this->current($user)
+            ->filter(fn (Subscription $s) => $test->class_id ? $s->class_id === $test->class_id : $s->entrance_exam_id === $test->entrance_exam_id);
+
+        if ($test->mode === Test::MODE_PYQ) {
+            return $matching->first(fn (Subscription $s) => $s->includesPyq());
+        }
+
+        return $matching->first();
+    }
+
+    /** Basic package holders can upgrade to Intermediate / Advance (PYQ-enabled) for the same course. */
+    public function canReplaceWithPlan(?Subscription $owned, Plan $plan): bool
+    {
+        return ! $owned || (! $owned->includesPyq() && $plan->includesPyq());
     }
 
     /** The track the free tests belong to: the track of the student's first test (null before any test). */
@@ -88,22 +102,31 @@ class SubscriptionService
         return $first ? ($first->class_id ? Plan::CLASS_WISE : Plan::ENTRANCE) : null;
     }
 
-    public function hasFreeTest(User $user, Test $test): bool
-    {
-        return $this->testsStarted($user)['total'] < $this->freeTestLimitFor($user);
-    }
-
+    /** Custom topic, practice and other generated tests need a package for their course. */
     public function canStart(User $user, Test $test): bool
     {
-        return $this->hasFreeTest($user, $test) || $this->covering($user, $test) !== null;
+        return $this->covering($user, $test) !== null;
     }
 
     /**
-     * Decide what pays for this test: null = a free test, otherwise the package it uses up.
-     * Free tests are used first. Throws 402 when neither is available.
+     * The package this generated (custom topic / practice / PYQ / paper) test uses up. These tests
+     * are never free: free students take the free tests the admin publishes for their class
+     * (CentralizedTestService). Throws 402 without a package for the course.
      */
-    public function authorizeStart(User $user, Test $test): ?Subscription
+    public function authorizeStart(User $user, Test $test): Subscription
     {
+        // PYQs are included only in Intermediate and Advance packages (not Basic or free tests).
+        if ($test->mode === Test::MODE_PYQ) {
+            if ($package = $this->covering($user, $test)) {
+                return $package;
+            }
+            $this->requirePackage(
+                $test,
+                'Previous Year Questions (PYQ) are included in %s Intermediate & Advance plans (not in Basic or free tests).',
+                'pyq_requires_upgrade',
+                onlyPyqPlans: true,
+            );
+        }
         // Practice papers (Set 1–10) are part of a package: free tests don't open them.
         if ($test->mode === Test::MODE_PAPER) {
             if ($package = $this->covering($user, $test)) {
@@ -111,25 +134,21 @@ class SubscriptionService
             }
             $this->requirePackage($test, 'Practice papers come with the %s package. Subscribe to unlock them.', 'papers_require_subscription');
         }
-        if ($this->hasFreeTest($user, $test)) {
-            return null;
-        }
         if ($package = $this->covering($user, $test)) {
             return $package;
         }
 
-        $limit = $this->freeTestLimitFor($user);
-        $track = $test->class_id ? 'Class' : 'Entrance';
-        $this->requirePackage($test, "You have used all {$limit} free {$track} tests. Get the %s package to continue.", 'subscription_required');
+        $this->requirePackage($test, 'Custom topic & practice tests come with the %s package. Buy a plan to unlock them, or take the free tests listed under Free & Plan Tests.', 'subscription_required');
     }
 
     /** Refuse with 402, naming the course's package (and its id, so the app can open it). */
-    private function requirePackage(Test $test, string $message, string $code): never
+    private function requirePackage(Test $test, string $message, string $code, bool $onlyPyqPlans = false): never
     {
         $test->loadMissing('schoolClass', 'entranceExam');
         $scope = $test->schoolClass?->name ?? $test->entranceExam?->short_name ?? 'this exam';
         $plan = Plan::query()->where('is_active', true)
             ->when($test->class_id, fn ($q) => $q->where('class_id', $test->class_id), fn ($q) => $q->where('entrance_exam_id', $test->entrance_exam_id))
+            ->when($onlyPyqPlans, fn ($q) => $q->where('includes_pyq', true))
             ->orderBy('price')->value('id');
 
         throw new ApiException(402, sprintf($message, $scope), $code, ['planId' => [$plan ? (string) $plan : null]]);
@@ -190,9 +209,9 @@ class SubscriptionService
         if (! $plan->is_active) {
             throw new ApiException(422, 'This plan is not available right now.', 'plan_inactive');
         }
-        // A course the student already has can't be requested again.
+        // A course the student already has can't be requested again (except upgrading Basic → Intermediate/Advance).
         $owned = $this->current($user)->first(fn (Subscription $s) => $plan->class_id ? $s->class_id === $plan->class_id : $s->entrance_exam_id === $plan->entrance_exam_id);
-        if ($owned) {
+        if (! $this->canReplaceWithPlan($owned, $plan)) {
             throw new ApiException(409, "You already have {$owned->plan_name} for this course.", 'already_subscribed');
         }
         $quote = filled($couponCode) ? app(CouponService::class)->quote($couponCode, $plan, $user) : null;
@@ -272,6 +291,26 @@ class SubscriptionService
             'refund_id' => $refundId,
             'note' => $note ?? $subscription->note,
         ])->save();
+        if ($subscription->payment_record_id && ($payment = Payment::query()->find($subscription->payment_record_id))) {
+            if ($payment->status !== Payment::STATUS_REFUNDED) {
+                $from = $payment->status;
+                $payment->forceFill([
+                    'status' => Payment::STATUS_REFUNDED,
+                    'refund_amount_paise' => $amount * 100,
+                    'razorpay_refund_id' => $refundId ?? $payment->razorpay_refund_id,
+                    'refunded_at' => now(),
+                ])->save();
+                PaymentEvent::query()->create([
+                    'payment_id' => $payment->id,
+                    'event_type' => 'payment.refunded',
+                    'from_status' => $from,
+                    'to_status' => Payment::STATUS_REFUNDED,
+                    'source' => 'admin_manual',
+                    'message' => $note ?: "Refunded ₹{$amount}",
+                    'created_at' => now(),
+                ]);
+            }
+        }
         $subscription->user?->notify(new StudentMessage('package', "{$subscription->plan_name} refunded", "₹{$amount} has been refunded. The package is now closed.", '/subscription'));
 
         return $subscription;
@@ -296,6 +335,7 @@ class SubscriptionService
             'test_count' => $plan->test_count,
             'features' => $plan->features,
             'duration_days' => $plan->duration_days,
+            'includes_pyq' => $plan->includesPyq(),
         ];
     }
 
@@ -337,6 +377,36 @@ class SubscriptionService
 
         if ($subscription->coupon_id) {
             Coupon::query()->whereKey($subscription->coupon_id)->increment('used_count');
+        }
+        if (! $subscription->payment_record_id && (int) $subscription->amount > 0) {
+            $listPaise = (int) ($subscription->list_price ?? $subscription->amount) * 100;
+            $paidPaise = (int) $subscription->amount * 100;
+            $payment = Payment::query()->create([
+                'user_id' => $subscription->user_id,
+                'plan_id' => $subscription->plan_id,
+                'subscription_id' => $subscription->id,
+                'plan_name' => $subscription->plan_name,
+                'provider' => $subscription->payment_provider === 'razorpay' ? Payment::PROVIDER_RAZORPAY : Payment::PROVIDER_MANUAL,
+                'plan_price_paise' => $listPaise,
+                'discount_paise' => max(0, $listPaise - $paidPaise),
+                'amount_paise' => $paidPaise,
+                'currency' => 'INR',
+                'status' => Payment::STATUS_SUCCESS,
+                'razorpay_order_id' => $subscription->payment_order_id,
+                'razorpay_payment_id' => $subscription->payment_id,
+                'paid_at' => $subscription->paid_at ?? now(),
+            ]);
+            $subscription->forceFill(['payment_record_id' => $payment->id])->save();
+            PaymentEvent::query()->create([
+                'payment_id' => $payment->id,
+                'event_type' => $admin ? 'payment.manual_approved' : 'payment.activated',
+                'from_status' => null,
+                'to_status' => Payment::STATUS_SUCCESS,
+                'source' => $admin ? 'admin_manual' : 'system',
+                'message' => $note ?: "Plan {$subscription->plan_name} activated",
+                'created_by' => $admin?->id,
+                'created_at' => now(),
+            ]);
         }
         $this->syncProfileCourse($subscription);
         $tests = $subscription->test_count ? "{$subscription->test_count} tests" : 'Unlimited tests';

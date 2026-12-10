@@ -6,30 +6,45 @@ import { AnimatePresence, motion } from "framer-motion";
 import { TrendingDown, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { LineChart } from "@/components/charts/LineChart";
+import { useSite } from "@/contexts/SiteContext";
+import { useAsync } from "@/hooks/useAsync";
+import { insightsService, type ProgressSubject } from "@/services/insights.service";
 import { formatDate, formatOneDecimal } from "@/utils/format";
 import type { SkillHistoryPoint } from "@/types/skill";
 
 /** A test's own marks % (older responses only carry the running overall). */
 const testPct = (h: SkillHistoryPoint) => Number(h.testPercent ?? h.score ?? 0);
 
-/** A flash alert above the graph whenever the student's graph drops (either on the latest test or remaining below an earlier peak). The student can close it. */
-function DropFlash({ history }: { history: SkillHistoryPoint[] }) {
+/** A flash alert above the graph whenever the student's graph drops, listing low-scoring subjects below it. */
+function DropFlash({ history, subjects }: { history: SkillHistoryPoint[]; subjects?: ProgressSubject[] }) {
+  const { href } = useSite();
   const [closed, setClosed] = useState(false);
-  if (history.length < 2) return null;
 
   const scores = history.map(testPct).map((v) => (Number.isFinite(v) ? v : 0));
-  const prev = scores[scores.length - 2];
-  const last = scores[scores.length - 1];
-  const prevMax = Math.max(...scores.slice(0, -1));
+  const prev = scores.length >= 2 ? scores[scores.length - 2] : 0;
+  const last = scores.length >= 2 ? scores[scores.length - 1] : 0;
+  const prevMax = scores.length >= 2 ? Math.max(...scores.slice(0, -1)) : 0;
 
   let text = "";
-  if (prev > last) {
-    text = `Your last test scored ${formatOneDecimal(prev - last)}% lower than the one before.`;
-  } else if (last <= prev && prevMax > last) {
-    text = `Your score is still ${formatOneDecimal(prevMax - last)}% below your best test (${formatOneDecimal(prevMax)}%).`;
-  } else {
-    return null;
+  if (history.length >= 2) {
+    if (prev > last) {
+      text = `Your latest score (${formatOneDecimal(last)}%) dropped ${formatOneDecimal(prev - last)} points from your previous test (${formatOneDecimal(prev)}%).`;
+    } else if (last <= prev && prevMax > last) {
+      text = `Your latest score (${formatOneDecimal(last)}%) is ${formatOneDecimal(prevMax - last)} points below your best test (${formatOneDecimal(prevMax)}%).`;
+    }
   }
+
+  const loaded = useAsync(
+    () => (!text || subjects !== undefined ? Promise.resolve(null) : insightsService.progress()),
+    [Boolean(text), subjects !== undefined],
+  );
+  const allSubjects = subjects ?? loaded.data?.subjects ?? [];
+  const attentionSubjects = allSubjects.filter((s) => s.band === "attention").sort((a, b) => a.score - b.score);
+  const lowSubjects = attentionSubjects.length
+    ? attentionSubjects
+    : allSubjects.filter((s) => s.band === "progressing").sort((a, b) => a.score - b.score);
+
+  if (!text) return null;
 
   return (
     <AnimatePresence>
@@ -40,20 +55,45 @@ function DropFlash({ history }: { history: SkillHistoryPoint[] }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ type: "spring", stiffness: 420, damping: 30 }}
-          className="mb-4 flex items-center gap-3 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5"
+          className="mb-4 flex items-start gap-3 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5"
         >
           <motion.span
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-danger-100 text-danger-700"
+            className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-danger-100 text-danger-700"
             animate={{ scale: [1, 1.12, 1] }}
             transition={{ duration: 1.2, repeat: 2, ease: "easeInOut" }}
           >
             <TrendingDown className="h-4 w-4" />
           </motion.span>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-navy-700">
-            <span className="inline-flex items-center rounded-md bg-danger-100 px-2 py-0.5 text-xs font-bold text-danger-700">
-              Needs attention
-            </span>
-            <span>{text}</span>
+          <div className="min-w-0 flex-1 text-sm text-navy-700">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center rounded-md bg-danger-100 px-2 py-0.5 text-xs font-bold text-danger-700">
+                Needs attention
+              </span>
+              <span>{text}</span>
+            </div>
+            {lowSubjects.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-danger-800">
+                <span className="font-medium text-danger-700">Low marks in:</span>
+                {/* Low in every subject: one "All subjects" chip instead of listing each. */}
+                {lowSubjects.length > 1 && lowSubjects.length === allSubjects.length ? (
+                  <Link
+                    href={href("/dashboard/performance")}
+                    className="inline-flex items-center rounded-md border border-danger-200 bg-white/90 px-2 py-0.5 font-semibold text-danger-700 transition hover:border-danger-400 hover:bg-white"
+                  >
+                    All subjects
+                  </Link>
+                ) : lowSubjects.map((s) => (
+                  <Link
+                    key={s.id}
+                    href={href(`/dashboard/performance/subjects/${s.id}`)}
+                    className="inline-flex items-center gap-1 rounded-md border border-danger-200 bg-white/90 px-2 py-0.5 font-semibold text-danger-700 transition hover:border-danger-400 hover:bg-white"
+                  >
+                    <span>{s.name}</span>
+                    <span className="tabular-nums text-[11px] opacity-80">({formatOneDecimal(s.score)}%)</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
           <button type="button" onClick={() => setClosed(true)} className="shrink-0 rounded-lg p-1 text-navy-400 hover:bg-danger-100 hover:text-navy-700" aria-label="Dismiss">
             <X className="h-4 w-4" />
@@ -73,6 +113,7 @@ export function SkillOverTime({
   detailsHref,
   onDetails,
   courseName,
+  subjects,
 }: {
   history: SkillHistoryPoint[];
   /** "Details" as a link (Dashboard) … */
@@ -81,6 +122,8 @@ export function SkillOverTime({
   onDetails?: () => void;
   /** Active course or class name (e.g. "Class 2"). */
   courseName?: string | null;
+  /** Optional subject breakdown for linking low-scoring subjects in the Needs attention alert. */
+  subjects?: ProgressSubject[];
 }) {
   const scores = history.map(testPct).map((v) => (Number.isFinite(v) ? v : 0));
   const last = scores[scores.length - 1] ?? 0;
@@ -109,7 +152,7 @@ export function SkillOverTime({
         action={details}
       />
       <CardBody>
-        <DropFlash history={history} />
+        <DropFlash history={history} subjects={subjects} />
         {history.length > 0 ? (
           <LineChart
             ariaLabel="Percentage scored in each test"

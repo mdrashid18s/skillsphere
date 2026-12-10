@@ -45,14 +45,26 @@ class ContactController extends Controller
         return $this->ok(['token' => $issued['token'], 'image' => $issued['image'], 'expiresIn' => CaptchaService::TTL_MINUTES * 60]);
     }
 
-    /** POST /public/contact — saves the message and emails the super admins. */
+    /**
+     * POST /public/contact — a visitor's message is saved as an inquiry and emailed to the super admins.
+     * A logged-in student's message becomes a support ticket instead, so it shows in their Messages
+     * (admin: Messages → Queries) and they can read the reply there.
+     */
     public function store(ContactMessageRequest $request): JsonResponse
     {
         $data = $request->safe()->only(['name', 'email', 'phone', 'topic', 'message']);
+        $user = Auth::guard('sanctum')->user();
+
+        if ($user instanceof User && $user->role === User::ROLE_STUDENT) {
+            $topic = ContactMessageReceived::TOPIC_LABELS[$data['topic']] ?? 'Message';
+            $ticket = SupportTicketController::raise($user, $data['topic'], $topic.' (from Contact us)', $data['message']);
+
+            return $this->ok(['id' => (string) $ticket->id, 'ticketId' => (string) $ticket->id], 201);
+        }
 
         $message = ContactMessage::query()->create([
             ...$data,
-            'user_id' => Auth::guard('sanctum')->user()?->id,
+            'user_id' => $user?->id,
             'ip' => $request->ip(),
         ]);
 

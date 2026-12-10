@@ -14,7 +14,7 @@ import { RankArt } from "@/components/performance/PerformanceSummary";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Avatar } from "@/components/common/Avatar";
-import { Badge } from "@/components/common/Badge";
+import { PlanCount } from "@/components/admin/PlanCount";
 import { Card } from "@/components/common/Card";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 
@@ -92,12 +92,13 @@ export default function AdminResultsPage() {
   const pager = usePagination(rows, 15);
 
   return (
-    <RequirePermission perm="results.view">
+    <RequirePermission perm="results">
       <PageHeader title="Test results" description="Select a student to see every test they submitted and detailed scores." />
       <Card>
         <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput value={q} onChange={setQ} placeholder="Search student name, plan, email or phone" />
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Phones: the filters sit two per row under the search box. */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>select:only-child]:col-span-2 [&_select]:w-full [&_select]:min-w-0 sm:[&_select]:w-auto">
             <select
               value={track}
               onChange={(e) => {
@@ -107,7 +108,7 @@ export default function AdminResultsPage() {
               className={selectSm}
               aria-label="Filter by course type"
             >
-              <option value="all">Class &amp; Entrance (All)</option>
+              <option value="all">Class &amp; Entrance</option>
               <option value="class">Class</option>
               <option value="entrance">Entrance</option>
             </select>
@@ -155,8 +156,8 @@ export default function AdminResultsPage() {
           <EmptyState icon={<ClipboardCheck className="h-5 w-5" />} title="No results match" description="Try another class, entrance exam or search term." className="m-4" />
         ) : (
           <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+          <div className="stack-table overflow-x-auto">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-navy-100 text-left text-xs font-semibold uppercase tracking-wider text-navy-400">
                   <th className="px-4 py-3">Rank</th>
@@ -170,7 +171,6 @@ export default function AdminResultsPage() {
               <tbody className="divide-y divide-navy-100">
                 {pager.items.map(({ student: r, shownRank }) => {
                   const detailHref = `/super-admin/results/students/${r.userId}`;
-                  const planList = r.plans.length ? r.plans : r.courses;
                   return (
                     <tr
                       key={r.userId}
@@ -202,17 +202,7 @@ export default function AdminResultsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
-                        {planList.length ? (
-                          <div className="flex flex-wrap gap-1">
-                            {planList.map((p) => (
-                              <Badge key={p} tone={r.plans.length ? "accent" : "neutral"}>
-                                {p}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : (
-                          <Badge tone="neutral">Free</Badge>
-                        )}
+                        <PlanCount plans={r.plans} />
                       </td>
                       <td className="px-4 py-3.5 text-navy-700">{r.email || "—"}</td>
                       <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-navy-700">{r.mobile || "—"}</td>

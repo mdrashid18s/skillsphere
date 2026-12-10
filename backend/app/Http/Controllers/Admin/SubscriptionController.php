@@ -110,6 +110,70 @@ class SubscriptionController extends Controller
         ]);
     }
 
+    /**
+     * GET /admin/plans/reset-preview — what "Reset" would change, without changing anything:
+     * plans whose price (or tests, features, on/off…) differs from the default, default plans that
+     * are missing and would be added, and extra plans that would be removed.
+     */
+    public function resetPreview(): JsonResponse
+    {
+        $changed = [];
+        $added = [];
+        $keep = [];
+
+        foreach (PlanSeeder::defaults() as $default) {
+            $plan = Plan::query()->where($default['match'])->first();
+            if (! $plan) {
+                $added[] = ['name' => $default['match']['name'], 'price' => $default['values']['price']];
+
+                continue;
+            }
+            $keep[] = $plan->id;
+            $to = $default['values'];
+
+            $other = [];
+            if ($plan->test_count !== $to['test_count']) {
+                $other[] = 'Tests '.($plan->test_count ?? 'unlimited').' → '.$to['test_count'];
+            }
+            if (array_values($plan->features ?? []) !== $to['features']) {
+                $other[] = 'Features';
+            }
+            if ($plan->includesPyq() !== $to['includes_pyq']) {
+                $other[] = $to['includes_pyq'] ? 'PYQ on' : 'PYQ off';
+            }
+            if ($plan->duration_days !== $to['duration_days']) {
+                $other[] = 'No expiry';
+            }
+            if (! $plan->is_active) {
+                $other[] = 'Turned on';
+            }
+            if ($plan->description !== $to['description']) {
+                $other[] = 'Description';
+            }
+
+            if ($plan->price !== $to['price'] || $other) {
+                $changed[] = [
+                    'id' => (string) $plan->id,
+                    'name' => $plan->name,
+                    'category' => $plan->category,
+                    'priceFrom' => $plan->price,
+                    'priceTo' => $to['price'],
+                    'otherChanges' => $other,
+                ];
+            }
+        }
+
+        $removed = Plan::query()->whereNotIn('id', $keep)->orderBy('name')->get(['id', 'name', 'price'])
+            ->map(fn (Plan $p) => ['name' => $p->name, 'price' => $p->price])->all();
+
+        return $this->ok([
+            'isDefault' => ! $changed && ! $added && ! $removed,
+            'changed' => $changed,
+            'added' => $added,
+            'removed' => $removed,
+        ]);
+    }
+
     /** POST /admin/plans/reset-defaults */
     public function resetDefaults(): JsonResponse
     {
@@ -134,6 +198,7 @@ class SubscriptionController extends Controller
             'plans.*.features.*' => ['string'],
             'plans.*.isActive' => ['sometimes', 'boolean'],
             'plans.*.durationDays' => ['nullable', 'integer'],
+            'plans.*.includesPyq' => ['sometimes', 'boolean'],
         ]);
 
         foreach ($v['plans'] as $pData) {
@@ -145,6 +210,7 @@ class SubscriptionController extends Controller
                     'features' => isset($pData['features']) ? array_values(array_filter(array_map('trim', $pData['features']))) : $plan->features,
                     'is_active' => $pData['isActive'] ?? $plan->is_active,
                     'duration_days' => $pData['durationDays'] ?? $plan->duration_days,
+                    'includes_pyq' => $pData['includesPyq'] ?? $plan->includes_pyq,
                 ]);
             }
         }
@@ -227,6 +293,7 @@ class SubscriptionController extends Controller
             'features.*' => ['string', 'max:255'],
             // Empty = no expiry (the package lasts until its tests are used).
             'durationDays' => ['nullable', 'integer', 'min:1', 'max:1825'],
+            'includesPyq' => ['sometimes', 'boolean'],
             'isActive' => ['sometimes', 'boolean'],
             'sortOrder' => ['nullable', 'integer', 'min:0', 'max:10000'],
         ]);
@@ -243,6 +310,7 @@ class SubscriptionController extends Controller
             'test_count' => $v['testCount'] ?? null,
             'features' => array_values(array_filter(array_map('trim', $v['features'] ?? []))),
             'duration_days' => $v['durationDays'] ?? null,
+            'includes_pyq' => $v['includesPyq'] ?? ! str_ends_with(strtolower(trim($v['name'])), ' basic'),
             'is_active' => $v['isActive'] ?? true,
             'sort_order' => $v['sortOrder'] ?? null,
         ];

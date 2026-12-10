@@ -17,7 +17,7 @@ function OnboardingWithDashboardBackdrop() {
     <div className="relative min-h-screen overflow-hidden bg-white">
       {/* Show the Student Portal Dashboard behind Steps 1 & 2; keep Step 0 (Welcome) on a clean white screen */}
       {step > 0 && (
-        <div className="pointer-events-none h-screen select-none overflow-hidden blur-[2px] saturate-[0.9]" aria-hidden="true">
+        <div className="pointer-events-none h-screen select-none overflow-hidden blur-[2px] saturate-[0.9]" aria-hidden="true" inert>
           <StudentShell>
             <FirstTimeDashboard name={greetingName(user?.name ?? "")} />
           </StudentShell>

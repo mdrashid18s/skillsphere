@@ -19,8 +19,8 @@ export function AnalyticsPreview() {
       <div className="container">
         <SectionHeading eyebrow="Your report" title="See your progress after every test" description="Your score over time and your strong and weak topics, so you always know what to study next." />
         <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div data-card className="rounded-3xl border border-navy-100 bg-white p-6 shadow-card">
-            <div className="flex items-baseline justify-between">
+          <div data-card className="min-w-0 rounded-3xl border border-navy-100 bg-white p-4 shadow-card sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <p className="font-semibold text-navy-900">Your percentage, test by test</p>
               <span className="text-sm font-semibold text-success-700">+19 points in 10 tests</span>
             </div>
@@ -28,7 +28,7 @@ export function AnalyticsPreview() {
               <LineChart data={TREND} yMin={0} yMax={100} format={(v) => `${Math.round(v)}%`} ariaLabel="Example overall percentage over ten tests" />
             </div>
           </div>
-          <div data-card className="rounded-3xl border border-navy-100 bg-white p-6 shadow-card">
+          <div data-card className="min-w-0 rounded-3xl border border-navy-100 bg-white p-4 shadow-card sm:p-6">
             <p className="font-semibold text-navy-900">Strong and weak topics</p>
             <BarList
               className="mt-6"

@@ -80,7 +80,7 @@ export default function AdminAdaptivePage() {
   };
 
   return (
-    <RequirePermission perm="adaptive.manage">
+    <RequirePermission perm="adaptive">
       <PageHeader title="Adaptive engine" description="Difficulty statistics per topic and the rules that adjust them." />
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Card>

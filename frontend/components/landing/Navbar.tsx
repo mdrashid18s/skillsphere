@@ -23,11 +23,12 @@ export function Navbar() {
   const links = useLandingLinks();
   const LINKS = [
     { href: links.home, label: "Home", title: "SkillSphere Home — Online Adaptive Mock Tests for Classes 1–12 & Entrance Exams" },
-    { href: links.section("categories"), label: "Explore Courses", title: "Explore School Class 1–12 & Entrance Exam Mock Tests" },
-    { href: links.section("how-it-works"), label: "How It Works", title: "How SkillSphere Adaptive Testing Works" },
-    { href: links.section("pricing"), label: "Pricing", title: "SkillSphere Free Mock Tests & Subject Plans" },
-    { href: links.section("about"), label: "About", title: "Why Students Trust SkillSphere Online Test Portal" },
-    { href: "/contact", label: "Contact Us", title: "Contact SkillSphere Support Team" },
+    // Each item opens its own page (the home page keeps a short version of each section).
+    { href: links.courses, label: "Explore Courses", title: "Explore School Class 1–12 & Entrance Exam Mock Tests" },
+    { href: links.howItWorks, label: "How It Works", title: "How SkillSphere Adaptive Testing Works" },
+    { href: links.pricing, label: "Pricing", title: "SkillSphere Free Mock Tests & Subject Plans" },
+    { href: links.about, label: "About", title: "Why Students Trust SkillSphere Online Test Portal" },
+    { href: links.contact, label: "Contact Us", title: "Contact SkillSphere Support Team" },
   ];
   const appHome = user && user.role !== "student" ? "/super-admin" : links.dashboard;
   const authed = status === "authenticated" && !!user;
@@ -45,16 +46,10 @@ export function Navbar() {
       ]
     : [];
 
-  // The selected link: the current page, or the home-page section from the URL hash (set on click too).
+  // The selected link is the current page; class and exam pages count as "Explore Courses".
   const pathname = usePathname();
-  const [hash, setHash] = useState("");
-  useEffect(() => {
-    const read = () => setHash(window.location.hash);
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [pathname]);
-  const activeHref = pathname === "/" ? (hash ? `/${hash}` : "/") : (LINKS.find((l) => l.href === pathname)?.href ?? null);
+  const onCatalog = pathname.startsWith("/classes") || pathname.startsWith("/tests/");
+  const activeHref = onCatalog ? links.courses : (LINKS.find((l) => l.href === pathname)?.href ?? null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -71,7 +66,9 @@ export function Navbar() {
     <header className={cn("sticky top-0 z-50 transition-all duration-300", scrolled ? "border-b border-navy-100/80 bg-white/80 backdrop-blur-xl" : "bg-transparent")}>
       <nav className="container flex h-16 items-center justify-between" aria-label="Main">
         <div className="flex min-w-0 items-center gap-3">
-          <Logo href={links.home} light={onDark} lightAccentClassName="text-navy-200" />
+          {/* Small phones: a smaller wordmark under 400px and the mark alone under 360px, so the language,
+              Sign In and menu buttons never sit on top of the name. */}
+          <Logo href={links.home} light={onDark} lightAccentClassName="text-navy-200" className="max-[399px]:gap-2 max-[399px]:[&>span]:text-[17px] max-[359px]:[&>span]:sr-only" />
         </div>
         {/* The links need a wide screen; below that they move into the ☰ menu so Sign In always stays visible. */}
         <ul className="hidden items-center gap-1 xl:flex">
@@ -82,7 +79,6 @@ export function Navbar() {
                 <Link
                   href={l.href}
                   title={l.title}
-                  onClick={() => setHash(l.href.startsWith("/#") ? l.href.slice(1) : "")}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "block rounded-lg border px-3 py-1.5 text-sm font-medium transition",
@@ -111,7 +107,7 @@ export function Navbar() {
             <AccountMenu
               name={user.name}
               email={user.email}
-              role={user.role === "super_admin" ? "Super Admin" : "Student"}
+              role={user.role === "student" ? "Student" : (user.roleName ?? "Super Admin")}
               entries={accountEntries}
               dark={onDark}
             />
@@ -138,7 +134,7 @@ export function Navbar() {
         </div>
 
         {/* Mobile */}
-        <div className="flex items-center gap-1.5 md:hidden">
+        <div className="flex shrink-0 items-center gap-1 min-[400px]:gap-1.5 md:hidden">
           <LanguageMenu dark={onDark} />
           {checking ? (
             <span className="h-8 w-[88px]" aria-hidden />
@@ -146,7 +142,7 @@ export function Navbar() {
             <AccountMenu
               name={user.name}
               email={user.email}
-              role={user.role === "super_admin" ? "Super Admin" : "Student"}
+              role={user.role === "student" ? "Student" : (user.roleName ?? "Super Admin")}
               entries={accountEntries}
               dark={onDark}
             />
@@ -175,10 +171,7 @@ export function Navbar() {
                 <Link
                   key={l.href}
                   href={l.href}
-                  onClick={() => {
-                    setOpen(false);
-                    setHash(l.href.startsWith("/#") ? l.href.slice(1) : "");
-                  }}
+                  onClick={() => setOpen(false)}
                   aria-current={activeHref === l.href ? "page" : undefined}
                   className={cn(
                     "block rounded-lg border px-3 py-2.5 text-[15px] font-medium transition",

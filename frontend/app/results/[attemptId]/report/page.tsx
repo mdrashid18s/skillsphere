@@ -11,7 +11,7 @@ import { testService } from "@/services/test.service";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { greetingName } from "@/utils/format";
-import { selectionToQuery } from "@/utils/selection";
+import { RetakeButton } from "@/components/results/RetakeButton";
 import { cn } from "@/utils/cn";
 
 const ACCENT = "#355c9e";
@@ -21,7 +21,7 @@ const bandText = (v: number) => (v >= 80 ? "text-emerald-700" : v >= 60 ? "text-
 function Panel({ title, aside, children, className }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <section className={cn("rounded-2xl border border-navy-100 bg-white p-5 shadow-card no-hover sm:p-6", className)}>
-      <div className="flex items-center justify-between gap-3 border-b border-navy-100 pb-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-navy-100 pb-3">
         <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-navy-400">{title}</h2>
         {aside && <span className="text-xs text-navy-400">{aside}</span>}
       </div>
@@ -38,7 +38,7 @@ function SectionList({ items, empty }: { items: CompareSection[]; empty: string 
         <li key={s.id} className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2 font-semibold text-navy-900">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: ACCENT }} />
-            <span className="truncate">{s.name}</span>
+            <span className="break-words sm:truncate">{s.name}</span>
           </span>
           <span className={cn("shrink-0 font-display font-bold tabular-nums", bandText(s.score))}>
             {s.correct} of {s.total}
@@ -57,7 +57,6 @@ export default function TestReportPage() {
   const name = greetingName(user?.name ?? "") || "You";
   const { data: d, loading, error, reload } = useAsync(() => insightsService.compare(attemptId), [attemptId]);
   const { data: attempt } = useAsync(() => testService.get(attemptId), [attemptId]);
-  const retakeHref = attempt ? href(`/test/start?${selectionToQuery(attempt.selection)}`) : href("/test/start");
 
   return (
     <>
@@ -126,13 +125,18 @@ export default function TestReportPage() {
                 </div>
                 <RotateCcw className="h-5 w-5 shrink-0 text-navy-400 group-hover:text-royal-700" />
               </Link>
-              <Link href={retakeHref} className="group flex items-center justify-between gap-4 rounded-xl bg-navy-50 p-4 transition hover:bg-accent-50">
-                <div>
-                  <p className="font-semibold text-navy-900">Sit the whole test again</p>
-                  <p className="mt-0.5 text-sm text-navy-500">A second full attempt, best a week or more after the first. Your first attempt stays the score in this report.</p>
-                </div>
-                <PlayCircle className="h-5 w-5 shrink-0 text-navy-400 group-hover:text-royal-700" />
-              </Link>
+              <RetakeButton
+                attempt={attempt}
+                trigger={(onClick) => (
+                  <button type="button" onClick={onClick} className="group flex w-full items-center justify-between gap-4 rounded-xl bg-navy-50 p-4 text-left transition hover:bg-accent-50">
+                    <div>
+                      <p className="font-semibold text-navy-900">Sit the whole test again</p>
+                      <p className="mt-0.5 text-sm text-navy-500">A second full attempt, best a week or more after the first. Your first attempt stays the score in this report.</p>
+                    </div>
+                    <PlayCircle className="h-5 w-5 shrink-0 text-navy-400 group-hover:text-royal-700" />
+                  </button>
+                )}
+              />
             </div>
           </Panel>
         </div>

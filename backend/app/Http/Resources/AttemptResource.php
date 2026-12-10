@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Question;
+use App\Models\QuestionReport;
 use App\Models\StudentAnswer;
 use App\Models\Subscription;
 use App\Models\Subtopic;
@@ -17,7 +19,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * TestAttempt (frontend/types/test.ts).
  * SECURITY: never includes the correct option or explanation. Options are emitted in the
- * attempt's shuffled order and relabelled A–D, so stored labels do not leak either.
+ * attempt's shuffled order and relabelled A, B, C…, so stored labels do not leak either.
  *
  * @property TestAttempt $resource
  */
@@ -26,15 +28,22 @@ class AttemptResource extends JsonResource
     public function toArray(Request $request): array
     {
         $a = $this->resource->loadMissing(['test.schoolClass', 'test.board', 'test.entranceExam', 'test.subject', 'test.topic', 'answers.question.options', 'answers.question.topic']);
+        $snap = $a->test_snapshot ?? [];
+        // Questions of this test the student has already reported (the test screen shows them as reported).
+        $reported = QuestionReport::query()->where('user_id', $a->user_id)
+            ->whereIn('question_id', $a->answers->pluck('question_id'))->pluck('question_id')->flip();
 
         return [
             'id' => $a->public_id,
-            'title' => $a->test->title,
+            'testId' => (string) $a->test_id,
+            'isAdminManaged' => (bool) $a->test->is_admin_managed,
+            'level' => $a->test_level ?? $a->test->level,
+            'title' => (string) ($snap['title'] ?? $a->test->title),
             'selection' => self::selection($a->test),
             'labels' => self::labels($a->test),
             'status' => $a->status,
             'totalQuestions' => $a->answers->count(),
-            'durationMinutes' => $a->test->duration_minutes,
+            'durationMinutes' => (int) ($snap['duration_minutes'] ?? $a->test->duration_minutes),
             'startedAt' => $a->started_at->toIso8601String(),
             'expiresAt' => $a->expires_at->toIso8601String(),
             'serverNow' => now()->toIso8601String(),
@@ -50,12 +59,17 @@ class AttemptResource extends JsonResource
             'questions' => $a->answers->map(fn (StudentAnswer $s) => [
                 'id' => (string) $s->question_id,
                 'number' => $s->position,
+                'reported' => $reported->has($s->question_id),
+                // Multiple correct: the student ticks every right option (the answer is never sent).
+                'multiple' => $s->question->isMultipleCorrect(),
                 'text' => $s->question->text,
+                'textHtml' => $s->question->text_html,
                 'textHi' => $s->question->text_hi,
                 'imageUrl' => $s->question->imageUrl(),
                 'options' => collect($s->option_order)->values()->map(fn ($stored, $i) => [
-                    'key' => ['A', 'B', 'C', 'D'][$i],
+                    'key' => Question::OPTION_LABELS[$i],
                     'text' => $s->question->options->firstWhere('label', $stored)?->text,
+                    'html' => $s->question->options->firstWhere('label', $stored)?->text_html,
                     'textHi' => $s->question->options->firstWhere('label', $stored)?->text_hi,
                     'imageUrl' => $s->question->options->firstWhere('label', $stored)?->imageUrl(),
                 ])->all(),
@@ -106,6 +120,8 @@ class AttemptResource extends JsonResource
             'examId' => $t->entrance_exam_id ? (string) $t->entrance_exam_id : null,
             'subjectId' => (string) $t->subject_id,
             'mode' => $t->mode ?? Test::MODE_TOPIC,
+            'publishedTestId' => $t->is_admin_managed ? (string) $t->id : null,
+            'year' => $t->pyq_year ? (string) $t->pyq_year : null,
             'set' => $t->paper_set ? (string) $t->paper_set : null,
             // A whole-subject paper or a practice test: its anchor topic is not a choice the student made.
             'topicId' => self::isTopicTest($t) ? (string) $t->topic_id : null,
@@ -117,18 +133,21 @@ class AttemptResource extends JsonResource
         $t->loadMissing(['schoolClass', 'board', 'entranceExam', 'subject', 'topic']);
 
         return array_filter([
-            'category' => $t->class_id ? 'Class-wise' : 'Entrance Exam',
+            'category' => $t->class_id ? 'Class-wise' : ($t->entrance_exam_id ? 'Entrance Exam' : 'All Courses'),
             'class' => $t->schoolClass?->name,
             'board' => $t->board?->name,
             'exam' => $t->entranceExam?->short_name,
-            'subject' => $t->subject->name,
+            'subject' => $t->subject?->name ?? 'General',
             'mode' => match ($t->mode) {
                 Test::MODE_PRACTICE => 'Practice test',
+                Test::MODE_PYQ => $t->pyq_year ? "PYQ ({$t->pyq_year})" : 'PYQ (All Years)',
                 Test::MODE_MOCK => 'Full mock test',
                 Test::MODE_PATTERN => 'Exam-pattern paper',
                 Test::MODE_PAPER => "Practice paper · Set {$t->paper_set}",
+                Test::MODE_CENTRALIZED => $t->isFree() ? 'Free Test' : 'Plan Test',
                 default => 'Topic test',
             },
+            'year' => $t->pyq_year ? (string) $t->pyq_year : null,
             'topic' => self::isTopicTest($t) ? $t->topic->name : ($t->mode === Test::MODE_PRACTICE ? self::practiceScope($t) : null),
         ]);
     }

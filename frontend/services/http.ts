@@ -43,9 +43,39 @@ interface RequestOptions {
   raw?: boolean;
   /** Let the request finish even if the page is hidden or closed right after. */
   keepalive?: boolean;
+  /**
+   * Admin → Students → a student: answer this student API read as that student (read-only; the
+   * backend allows it only on a few GET routes). See ViewAsStudent on the API.
+   */
+  viewAs?: string;
 }
 
+/**
+ * Identical GETs already on their way: a second caller (another component on the page, or React's
+ * development double-mount) waits for the same answer instead of sending the request again. Only while
+ * the first one is in flight (nothing is cached afterwards); any change (POST/PUT/PATCH/DELETE) empties
+ * it, so a reload after saving always fetches fresh data. Each caller gets its own copy of the data.
+ */
+const inFlight = new Map<string, Promise<unknown>>();
+
 async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
+  if (method !== "GET") {
+    inFlight.clear();
+    return send<T>(method, path, opts);
+  }
+  // A caller's own abort signal must only cancel its own request.
+  if (opts.signal || opts.keepalive) return send<T>(method, path, opts);
+  const key = [path, JSON.stringify(opts.query ?? {}), opts.raw ? 1 : 0, opts.viewAs ?? "", opts.timeout ?? "", tokenStore.get() ?? ""].join("|");
+  const shared = inFlight.get(key) as Promise<T> | undefined;
+  if (shared) return shared.then((v) => (v === undefined || v === null ? v : structuredClone(v)));
+  const p = send<T>(method, path, opts).finally(() => {
+    if (inFlight.get(key) === p) inFlight.delete(key);
+  });
+  inFlight.set(key, p);
+  return p;
+}
+
+async function send<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
   const url = new URL(API_BASE_URL + path);
   Object.entries(opts.query ?? {}).forEach(([k, v]) => {
     if (v !== undefined) url.searchParams.set(k, String(v));
@@ -58,6 +88,7 @@ async function request<T>(method: Method, path: string, opts: RequestOptions = {
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (opts.viewAs) headers["X-View-As-Student"] = opts.viewAs;
   const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;
   if (opts.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 

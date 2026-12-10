@@ -18,6 +18,7 @@ export interface Plan {
   features: string[];
   /** Optional validity; null = valid until the tests are used. */
   durationDays: number | null;
+  includesPyq?: boolean;
   isActive: boolean;
 }
 
@@ -38,6 +39,7 @@ export interface Subscription {
   testsLeft: number | null;
   features: string[];
   durationDays: number | null;
+  includesPyq?: boolean;
   status: SubscriptionStatus;
   startsAt: string | null;
   endsAt: string | null;
@@ -143,6 +145,17 @@ export interface PlanMeta {
   };
 }
 
+/** GET /admin/plans/reset-preview: what resetting the plans to the defaults would change. */
+export interface PlanResetPreview {
+  /** Nothing would change: every plan already matches the default. */
+  isDefault: boolean;
+  changed: Array<{ id: string; name: string; category: PlanCategory; priceFrom: number; priceTo: number; otherChanges: string[] }>;
+  /** Default plans that are missing and would be added. */
+  added: Array<{ name: string; price: number }>;
+  /** Extra (non-default) plans that would be removed. */
+  removed: Array<{ name: string; price: number }>;
+}
+
 export interface PlanInput {
   category: PlanCategory;
   classId: string | null;
@@ -156,5 +169,6 @@ export interface PlanInput {
   features: string[];
   /** Optional validity; null = valid until the tests are used. */
   durationDays: number | null;
+  includesPyq?: boolean;
   isActive: boolean;
 }

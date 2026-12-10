@@ -246,6 +246,8 @@ class InsightsService
                     'subject' => $topic->subject->name,
                     'topic' => $topic->name,
                     'topicId' => (string) $topic->id,
+                    // With topicId: opens the topic's page (its wrong and unanswered questions).
+                    'subjectId' => (string) $topic->subject_id,
                     'mastery' => $score,
                     'level' => SkillScoreService::level($score),
                     'questionsAttempted' => $answered,

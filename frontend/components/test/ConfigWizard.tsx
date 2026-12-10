@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Atom, BookOpen, Dna, FlaskConical, Layers, Microscope, PlayCircle, Shuffle, Sigma, Target } from "lucide-react";
-import type { CatalogItem, SelectionLabels, TestCategory, TestSelection } from "@/types/catalog";
+import type { CatalogItem, PracticeLevel, SelectionLabels, TestCategory, TestSelection } from "@/types/catalog";
 import type { TestSummaryConfig } from "@/types/test";
 import { catalogService } from "@/services/catalog.service";
 import { testService } from "@/services/test.service";
@@ -26,21 +26,24 @@ import { TestBriefing } from "./TestBriefing";
 
 /*
  * The course (class + board, or exam) comes from the student's profile, so it is never asked here.
- * The journey: test type → subject → (topic test only) topic.
- * A practice test covers the whole subject; a topic test covers one whole topic.
+ * The journey: test type → subject → topic (topic test only).
+ * A practice test covers the whole subject at one level (easy / medium / hard), chosen from the student's marks by
+ * the server — never asked here. A topic test covers one whole topic.
  */
 type StepKey = "mode" | "subject" | "topic";
 type Field = "subjectId" | "topicId";
 
-const FIELD: Record<Exclude<StepKey, "mode">, Field> = { subject: "subjectId", topic: "topicId" };
+const FIELD: Record<"subject" | "topic", Field> = { subject: "subjectId", topic: "topicId" };
 const STEP_TITLE: Record<StepKey, { title: string; crumb: string; hint: string }> = {
-  mode: { title: "Select test type", crumb: "Test Type", hint: "A practice test on a whole subject, or a topic test to make one topic strong." },
+  mode: { title: "Select test type", crumb: "Test Type", hint: "A practice test covers a whole subject; a topic test focuses on one topic." },
   subject: { title: "Select a subject", crumb: "Subject", hint: "Choose what you want to practise." },
   topic: { title: "Select a topic", crumb: "Topic", hint: "The whole topic: every question of it comes in the test." },
 };
 
 const SUBJECT_ICON = { atom: Atom, flask: FlaskConical, sigma: Sigma, dna: Dna, microscope: Microscope, book: BookOpen } as const;
 const MODE_ICON = { topic: Target, practice: Shuffle } as const;
+const LEVEL_NAME: Record<PracticeLevel, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
+const LEVELS: PracticeLevel[] = ["easy", "medium", "hard"];
 
 interface Opt extends CatalogItem {
   meta?: string;
@@ -56,23 +59,44 @@ export interface WizardCourse {
 }
 
 function stepsFor(mode?: TestSelection["mode"]): StepKey[] {
-  return mode === "practice" ? ["mode", "subject"] : ["mode", "subject", "topic"];
+  if (mode === "practice") return ["mode", "subject"];
+  return ["mode", "subject", "topic"];
 }
 
 function valueOf(step: StepKey, sel: TestSelection): string | undefined {
-  return step === "mode" ? sel.mode : sel[FIELD[step]];
+  if (step === "mode") return sel.mode;
+  return sel[FIELD[step]];
 }
 
-/** A practice test's length comes from the practice settings (shorter when the subject has fewer questions). */
+/** Remove a step's choice from the selection and labels. */
+function clearStep(step: StepKey, sel: TestSelection, labels: SelectionLabels) {
+  if (step !== "mode") delete sel[FIELD[step]];
+  delete labels[step];
+}
+
+/**
+ * The practice level the server will pick from the student's marks (mirrors PracticeLevelService::autoLevel):
+ * the highest level open to them that has enough questions; easy otherwise. Shown only on the instructions screen.
+ */
+function autoLevel(modes: TestModes | null): PracticeLevel {
+  const levels = modes?.practice.levels;
+  return [...LEVELS].reverse().find((l) => levels?.[l]?.available && levels[l].open !== false) ?? "easy";
+}
+
+/** Length for Practice / Topic tests (mirrors backend rules). */
 function configFor(base: TestSummaryConfig, sel: TestSelection, modes: TestModes | null): TestSummaryConfig {
-  if (sel.mode === "practice" && modes) return { ...base, totalQuestions: modes.practice.questions, durationMinutes: modes.practice.minutes };
+  if (sel.mode === "practice" && modes) {
+    const lvl = modes.practice.levels?.[autoLevel(modes)];
+    if (lvl) return { ...base, totalQuestions: lvl.questions, durationMinutes: lvl.minutes };
+    return { ...base, totalQuestions: modes.practice.questions, durationMinutes: modes.practice.minutes };
+  }
   return base;
 }
 
 function modeOptions(config: TestSummaryConfig | null): Opt[] {
   const len = config ? `${config.totalQuestions} questions · ${formatDuration(config.durationMinutes)} · ` : "";
   return [
-    { id: "practice", name: "Practice test", meta: "The whole subject: questions from all its topics" },
+    { id: "practice", name: "Practice test", meta: "The whole subject, at the level your marks have reached" },
     { id: "topic", name: "Topic test", meta: `${len}make one topic strong` },
   ];
 }
@@ -130,7 +154,7 @@ export function ConfigWizard({ course, initial }: Props) {
       .catch(() => setConfig({ totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 }));
   }, [course.category, course.id]);
 
-  // Practice test: its length (and whether the subject has enough questions) for the chosen subject.
+  // Practice test: load subject test availability and length.
   useEffect(() => {
     if (sel.mode !== "practice" || !sel.subjectId) return setModes(null);
     let cancelled = false;
@@ -153,7 +177,7 @@ export function ConfigWizard({ course, initial }: Props) {
       const clean: TestSelection = { ...base, mode: start.mode };
       if (start.mode) lbl.mode = modeOptions(null).find((o) => o.id === start.mode)?.name;
       // Subject, then topic (kept even when the test type is still to be chosen).
-      for (const s of (["subject", "topic"] as const).filter((x) => stepsFor(start.mode).includes(x))) {
+      for (const s of (["subject", "topic"] as const).filter((x) => (stepsFor(start.mode) as string[]).includes(x))) {
         const v = valueOf(s, start);
         if (!v) break;
         try {
@@ -209,10 +233,7 @@ export function ConfigWizard({ course, initial }: Props) {
     }
     // Clear everything after the changed step (the subject stays when only the test type changes).
     const later = step === "mode" ? (["topic"] as StepKey[]) : steps.slice(idx + 1);
-    later.forEach((s) => {
-      if (s !== "mode") delete next[FIELD[s]];
-      delete nextLabels[s];
-    });
+    later.forEach((s) => clearStep(s, next, nextLabels));
     setSel(next);
     setLabels(nextLabels);
     setTouched(false);
@@ -222,7 +243,8 @@ export function ConfigWizard({ course, initial }: Props) {
 
   // "Start test" on the last step: go full screen (needs this click) and show the instructions.
   const openBriefing = () => {
-    if (sel.mode === "practice" && modes && !modes.practice.available) {
+    const lvl = sel.mode === "practice" ? modes?.practice.levels?.[autoLevel(modes)] : undefined;
+    if (sel.mode === "practice" && modes && (!modes.practice.available || lvl?.available === false)) {
       toast.info("Practice test isn’t available yet", "This subject doesn’t have enough questions yet. Try a topic test for now.");
       return;
     }
@@ -270,10 +292,11 @@ export function ConfigWizard({ course, initial }: Props) {
       // Didn't start: leave full screen, except to resume the test already running.
       if (!(e instanceof ApiError && e.code === "attempt_in_progress")) exitFullscreen();
       if (e instanceof ApiError && e.code === "attempt_in_progress") setInProgressId(e.errors.attemptId?.[0] ?? null);
-      else if (e instanceof ApiError && e.code === "subscription_required") {
-        toast.error("Free tests used up", e.message);
+      else if (e instanceof ApiError && e.code === "level_locked") toast.info("This level is locked", e.message);
+      else if (e instanceof ApiError && (e.code === "subscription_required" || e.code === "pyq_requires_upgrade")) {
+        toast.error(e.code === "pyq_requires_upgrade" ? "Intermediate or Advance plan required" : "Buy a plan to unlock", e.message);
         const planId = e.errors.planId?.[0];
-        track({ category: "test", action: "blocked", status: "warning", label: "No free tests / package left", data: { planId } });
+        track({ category: "test", action: "blocked", status: "warning", label: e.code === "pyq_requires_upgrade" ? "PYQ requires Intermediate/Advance" : "Custom test needs a package", data: { planId } });
         router.push(planId ? `/subscription?plan=${planId}` : "/subscription");
       } else toast.error("Couldn’t start the test", e instanceof Error ? e.message : undefined);
     }
@@ -298,7 +321,7 @@ export function ConfigWizard({ course, initial }: Props) {
       <div className="mt-6">
         <AnimatePresence mode="wait">
           {resolving ? (
-            <motion.div key="resolving" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <motion.div key="resolving" className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} className="h-[74px] rounded-2xl" />
               ))}
@@ -331,7 +354,7 @@ export function ConfigWizard({ course, initial }: Props) {
               {loadErr ? (
                 <ErrorState message={loadErr} onRetry={() => setNonce((n) => n + 1)} />
               ) : !options ? (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2" aria-busy="true">
                   {Array.from({ length: 6 }).map((_, i) => (
                     <Skeleton key={i} className="h-[74px] rounded-2xl" />
                   ))}
@@ -339,7 +362,7 @@ export function ConfigWizard({ course, initial }: Props) {
               ) : options.length === 0 ? (
                 <p className="rounded-2xl border border-dashed border-navy-200 p-8 text-center text-sm text-navy-500">Nothing available here yet. Go back and pick something else.</p>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                   {options.map((o, i) => {
                     const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "mode" ? MODE_ICON[o.id as keyof typeof MODE_ICON] : Layers;
                     return <OptionCard key={o.id} index={i} selected={value === o.id} onClick={() => choose(o)} title={o.name} description={o.meta} icon={<Icon className="h-5 w-5" />} />;
@@ -375,7 +398,7 @@ export function ConfigWizard({ course, initial }: Props) {
       <AnimatePresence>
         {briefing && (
           <TestBriefing
-            labels={labels}
+            labels={sel.mode === "practice" && modes ? { ...labels, level: LEVEL_NAME[autoLevel(modes)] } : labels}
             config={config ? configFor(config, sel, modes) : null}
             screenLock={config?.screenLock !== false}
             maxWarnings={config?.maxWarnings ?? 3}

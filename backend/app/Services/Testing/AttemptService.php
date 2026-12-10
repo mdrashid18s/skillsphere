@@ -6,14 +6,19 @@ use App\Exceptions\ApiException;
 use App\Jobs\AutoSubmitExpiredAttempt;
 use App\Jobs\RecalculateDifficultyStats;
 use App\Jobs\UpdatePerformanceAnalytics;
-use App\Models\QuestionBookmark;
+use App\Models\Question;
+use App\Models\QuestionOption;
 use App\Models\StudentAnswer;
+use App\Models\Subject;
+use App\Models\Test;
 use App\Models\TestAttempt;
 use App\Models\TestResult;
 use App\Models\User;
 use App\Notifications\TestResultNotification;
 use App\Services\AdaptiveEngine\AdaptiveEngineService;
 use App\Services\AdaptiveEngine\ScopeKey;
+use App\Services\Scoring\AnswerMarker;
+use App\Services\Scoring\BadgeService;
 use App\Services\Scoring\ResultCalculator;
 use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Support\Carbon;
@@ -38,6 +43,8 @@ class AttemptService
         private readonly SubscriptionService $subscriptions,
         private readonly TestRules $rules,
         private readonly TestLogService $log,
+        private readonly BadgeService $badges,
+        private readonly PracticeLevelService $levels,
     ) {}
 
     public function active(User $user): ?TestAttempt
@@ -50,6 +57,89 @@ class AttemptService
         return $attempt;
     }
 
+    public function startCurated(User $user, Test $test): TestAttempt
+    {
+        return DB::transaction(function () use ($user, $test) {
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+            if ($existing = $this->active($user)) {
+                throw new ApiException(409, 'You already have a test in progress.', 'attempt_in_progress', ['attemptId' => [$existing->public_id]]);
+            }
+
+            $package = app(CentralizedTestService::class)->authorizeStudentStart($user, $test);
+            $questions = $test->curatedQuestions()
+                ->where('questions.status', 'active')
+                ->orderByPivot('position')
+                ->get();
+
+            if ($questions->isEmpty()) {
+                throw new ApiException(422, 'This test does not have any active questions yet.', 'empty_test_questions');
+            }
+
+            $counts = $questions->countBy('difficulty');
+            $total = max(1, $questions->count());
+            $mix = [
+                'easy' => round(((int) ($counts['easy'] ?? 0)) / $total, 3),
+                'medium' => round(((int) ($counts['medium'] ?? 0)) / $total, 3),
+                'hard' => round(((int) ($counts['hard'] ?? 0)) / $total, 3),
+            ];
+
+            $now = now();
+            $snapshot = [
+                'title' => $test->title,
+                'level' => $test->level,
+                'duration_minutes' => (int) $test->duration_minutes,
+                'marks_per_question' => (int) $test->marks_per_question,
+                'negative_marks' => (int) $test->negative_marks,
+                'total_questions' => $questions->count(),
+                'access_type' => $test->access_type ?? Test::ACCESS_FREE,
+            ];
+
+            $attempt = TestAttempt::query()->create([
+                'public_id' => (string) Str::uuid(),
+                'test_id' => $test->id,
+                'user_id' => $user->id,
+                'subscription_id' => $package?->id,
+                'status' => TestAttempt::IN_PROGRESS,
+                'started_at' => $now,
+                'expires_at' => $now->copy()->addMinutes($test->duration_minutes),
+                'difficulty_mix' => $mix,
+                'engine_strategy' => 'centralized',
+                'test_level' => $test->level,
+                'test_snapshot' => $snapshot,
+            ]);
+            $attempt->forceFill(['device_token_id' => self::deviceOf($user)])->save();
+
+            // Every registered student receives the exact same questions, order and options (A, B, C… as written).
+            $labels = self::optionLabelsOf($questions);
+            $rows = $questions->values()->map(fn ($q, $i) => [
+                'test_attempt_id' => $attempt->id,
+                'question_id' => $q->id,
+                'position' => $i + 1,
+                'option_order' => json_encode($labels[$q->id]),
+                'visited' => $i === 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all();
+            StudentAnswer::query()->insert($rows);
+
+            $this->log->record($attempt, 'started', [
+                'test' => $test->title,
+                'mode' => Test::MODE_CENTRALIZED,
+                'level' => $test->level,
+                'questions' => count($rows),
+                'durationMinutes' => $test->duration_minutes,
+                'paidWith' => $package ? 'package' : 'free',
+            ]);
+
+            AutoSubmitExpiredAttempt::dispatch($attempt->id)
+                ->delay($attempt->expires_at->copy()->addSeconds((int) config('testing.grace_seconds') + 1))
+                ->afterCommit();
+
+            return $attempt;
+        });
+    }
+
     public function start(User $user, array $selection): TestAttempt
     {
         return DB::transaction(function () use ($user, $selection) {
@@ -58,6 +148,14 @@ class AttemptService
 
             if ($existing = $this->active($user)) {
                 throw new ApiException(409, 'You already have a test in progress.', 'attempt_in_progress', ['attemptId' => [$existing->public_id]]);
+            }
+
+            // The practice level comes from the student's marks: the highest one they have opened
+            // (medium / hard open after > 75% at the level below in this subject).
+            if (($selection['mode'] ?? null) === Test::MODE_PRACTICE) {
+                $subjectId = (int) $selection['subject_id'];
+                $selection['level'] ??= $this->levels->autoLevel($user, $subjectId, $this->generator->modesFor(Subject::query()->findOrFail($subjectId))['practice']['levels']);
+                $this->levels->assertOpen($user, $subjectId, $selection['level']);
             }
 
             $test = $this->generator->resolveTest($selection);
@@ -80,11 +178,13 @@ class AttemptService
             ]);
             $attempt->forceFill(['device_token_id' => self::deviceOf($user)])->save();
 
+            // Each question's own options (2 to 6), in a shuffled order.
+            $labels = self::optionLabelsOf($questions);
             $rows = $questions->values()->map(fn ($q, $i) => [
                 'test_attempt_id' => $attempt->id,
                 'question_id' => $q->id,
                 'position' => $i + 1,
-                'option_order' => json_encode(collect(['A', 'B', 'C', 'D'])->shuffle()->values()->all()),
+                'option_order' => json_encode(collect($labels[$q->id])->shuffle()->values()->all()),
                 'visited' => $i === 0,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -133,11 +233,20 @@ class AttemptService
             return ['savedAt' => null, 'serverNow' => now()->toIso8601String(), 'status' => $attempt->status, 'ignored' => true];
         }
 
+        $displayKey = AnswerMarker::normalise($displayKey);
+        if ($displayKey !== null && strlen($displayKey) > 1 && ! $answer->question()->first()?->isMultipleCorrect()) {
+            throw new ApiException(422, 'Choose only one option for this question.', 'single_answer');
+        }
         $label = $answer->storedLabelFor($displayKey);
+        // A key this question doesn't have (e.g. "E" when it has four options).
+        if ($displayKey !== null && $label === null) {
+            throw new ApiException(422, 'That option is not part of this question.', 'invalid_option');
+        }
         $changed = $answer->selected_label !== $label;
         $answer->update([
             'selected_label' => $label,
-            'marked_for_review' => $marked,
+            // An answered question is simply answered: "review later" is only for unanswered ones.
+            'marked_for_review' => $label === null && $marked,
             'visited' => true,
             'time_spent' => max($answer->time_spent, min($timeSpent, $attempt->test->duration_minutes * 60)),
             'answered_at' => $late ? $answeredAt : now(),
@@ -190,7 +299,8 @@ class AttemptService
             ])->save();
 
             $graded = $this->calculator->grade($locked);
-            self::saveReviewLaterQuestions($locked);
+            // Points & badge (Classes 1–8): one award per test, in the same transaction as the result.
+            $this->badges->award($locked, $graded);
 
             $answers = $locked->answers()->toBase()->selectRaw('COUNT(*) AS total, SUM(CASE WHEN selected_label IS NULL THEN 0 ELSE 1 END) AS answered, SUM(CASE WHEN marked_for_review THEN 1 ELSE 0 END) AS marked')->reorder()->first();
             $this->log->record($locked, $locked->status === TestAttempt::AUTO_SUBMITTED ? 'auto_submitted' : 'submitted', [
@@ -223,17 +333,6 @@ class AttemptService
         return $result;
     }
 
-    /** Questions marked "Review later" in the test go to the student's Saved questions (already saved ones stay as they are). */
-    public static function saveReviewLaterQuestions(TestAttempt $attempt): int
-    {
-        $now = now();
-        $rows = $attempt->answers()->where('marked_for_review', true)->pluck('question_id')
-            ->map(fn (int $questionId) => ['user_id' => $attempt->user_id, 'question_id' => $questionId, 'created_at' => $now, 'updated_at' => $now])
-            ->all();
-
-        return $rows ? QuestionBookmark::query()->insertOrIgnore($rows) : 0;
-    }
-
     /** The student's attempt history (AttemptListItem[]), newest first. */
     public function history(User $user, int $limit = 200, ?array $course = null): array
     {
@@ -241,26 +340,29 @@ class AttemptService
             ->when($course, function ($q) use ($course) {
                 [$isClass, $courseId] = $course;
                 $q->whereHas('test', function ($tq) use ($isClass, $courseId) {
-                    if ($isClass) {
-                        $tq->where('class_id', $courseId);
-                    } else {
-                        $tq->where('entrance_exam_id', $courseId);
-                    }
+                    $tq->where($isClass ? 'class_id' : 'entrance_exam_id', $courseId)
+                        ->orWhere(fn ($g) => $g->where('is_admin_managed', true)->whereNull('class_id')->whereNull('entrance_exam_id'));
                 });
             })
             ->latest('id')->limit($limit)->get()
             ->each(fn (TestAttempt $a) => $this->enforceExpiry($a) && $a->refresh()->load('result'))
             ->map(function (TestAttempt $a) {
-                $maxScore = $a->test->total_questions * $a->test->marks_per_question;
+                $snap = $a->test_snapshot ?? [];
+                $qCount = (int) ($snap['total_questions'] ?? $a->test->total_questions);
+                $marksPerQ = (int) ($snap['marks_per_question'] ?? $a->test->marks_per_question);
+                $maxScore = $a->result?->max_score ?? ($qCount * $marksPerQ);
                 $score = $a->result?->score ?? 0;
                 $percent = $maxScore > 0 ? round(max(0, $score) / $maxScore * 100, 1) : 0;
 
                 return [
                     'id' => $a->public_id,
-                    'title' => $a->test->title,
-                    'subject' => $a->test->subject->name,
+                    'title' => (string) ($snap['title'] ?? $a->test->title),
+                    'subject' => $a->test->subject?->name ?? 'General',
                     'category' => $a->test->class_id ? 'class' : 'entrance',
                     'mode' => $a->test->mode ?? 'topic',
+                    'level' => $a->test_level ?? $a->test->level,
+                    // The plan (subscription) the test was taken on; null = a free test.
+                    'subscriptionId' => $a->subscription_id ? (string) $a->subscription_id : null,
                     'status' => $a->status,
                     'score' => $score,
                     'maxScore' => $maxScore,
@@ -271,6 +373,22 @@ class AttemptService
                     'durationSeconds' => $a->result?->time_taken_seconds ?? 0,
                 ];
             })->values()->all();
+    }
+
+    /**
+     * Each question's option letters (A, B, C… — 2 to 6 of them), in one query. A question with no
+     * options saved (should not happen) gets the usual four.
+     *
+     * @param  iterable<Question>  $questions
+     * @return array<int, list<string>>
+     */
+    public static function optionLabelsOf(iterable $questions): array
+    {
+        $ids = collect($questions)->pluck('id')->all();
+        $found = QuestionOption::query()->whereIn('question_id', $ids)->orderBy('label')->get(['question_id', 'label'])
+            ->groupBy('question_id')->map(fn ($rows) => $rows->pluck('label')->values()->all());
+
+        return collect($ids)->mapWithKeys(fn ($id) => [$id => $found->get($id) ?: Question::labelsFor(4)])->all();
     }
 
     /** The id of the sign-in (Sanctum token) making this request, if any. */

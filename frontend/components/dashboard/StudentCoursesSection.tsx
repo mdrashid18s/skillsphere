@@ -257,8 +257,8 @@ function CourseCard({
           <Icon className="h-[18px] w-[18px]" strokeWidth={1.9} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h3 className="truncate font-display text-[16px] font-semibold tracking-[-0.01em] text-navy-900">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="min-w-0 break-words font-display text-[16px] sm:truncate font-semibold tracking-[-0.01em] text-navy-900">
               {name}
             </h3>
             {tag && (
@@ -272,11 +272,11 @@ function CourseCard({
               </span>
             )}
           </div>
-          <p className="truncate text-[12.5px] text-navy-500" title={description}>
+          <p className="line-clamp-2 break-words text-[12.5px] text-navy-500" title={description}>
             {description}
           </p>
         </div>
-        <ButtonLink href="/test/start" size="sm" leftIcon={<PlayCircle />} className="shrink-0">
+        <ButtonLink href="/test/start" size="sm" leftIcon={<PlayCircle />} className="w-full shrink-0 sm:w-auto">
           Start test
         </ButtonLink>
       </div>

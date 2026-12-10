@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useElementWidth } from "@/hooks/useElementWidth";
-import { AXIS_TEXT, GRID, SERIES } from "./palette";
+import { AXIS_TEXT, GRID, SERIES, showAxisLabel } from "./palette";
 
 export interface Column {
   label: string;
@@ -15,13 +15,13 @@ export interface Column {
 export function ColumnChart({ data, height = 200, max, format = (v) => String(Math.round(v)), ariaLabel }: { data: Column[]; height?: number; max?: number; format?: (v: number) => string; ariaLabel: string }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const pad = { t: 20, r: 8, b: 26, l: 34 };
+  const pad = { t: 20, r: 20, b: 26, l: 34 };
   const w = width - pad.l - pad.r;
   const h = height - pad.t - pad.b;
   const top = max ?? Math.max(1, ...data.map((d) => d.value)) * 1.15;
   const slot = w / Math.max(1, data.length);
   const bw = Math.max(4, Math.min(36, slot - 2));
-  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(w / 46))));
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(w / 56))));
   const ticks = [0, 0.5, 1].map((t) => t * top);
 
   return (
@@ -53,7 +53,7 @@ export function ColumnChart({ data, height = 200, max, format = (v) => String(Ma
                 style={{ transformOrigin: `0px ${pad.t + h}px` }}
                 transition={{ duration: 0.6, delay: i * 0.015 }}
               />
-              {(i % labelEvery === 0 || i === data.length - 1) && (
+              {showAxisLabel(i, data.length, labelEvery, (data.length - 1 - i) * slot, 52) && (
                 <text x={x + bw / 2} y={height - 8} textAnchor="middle" fontSize="11" fill={AXIS_TEXT}>
                   {d.label}
                 </text>
@@ -71,17 +71,20 @@ export function ColumnChart({ data, height = 200, max, format = (v) => String(Ma
           <span className="font-semibold tabular-nums text-navy-900">{format(data[hover]?.value ?? 0)}</span>
         </div>
       )}
-      <table className="sr-only">
-        <caption>{ariaLabel}</caption>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.label}>
-              <th>{d.label}</th>
-              <td>{format(d.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores the 1px sr-only width, so the hidden box is a div around it (else the page scrolls sideways). */}
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.label}>
+                <th>{d.label}</th>
+                <td>{format(d.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

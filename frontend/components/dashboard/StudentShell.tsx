@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, Award, BarChart3, BookmarkCheck, BookOpenText, ClipboardList, Crown, Flame, LayoutDashboard, LogOut, PlayCircle, Settings, ShieldCheck, Timer, Trophy, UserRound } from "lucide-react";
+import { refreshMyBadge } from "@/services/badgeStore";
+import { ArrowRight, Award, BarChart3, BookOpenText, ClipboardList, Crown, FileClock, Flame, LayoutDashboard, LogOut, MessagesSquare, PlayCircle, Settings, ShieldCheck, Target, Timer, Trophy, UserRound } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { ButtonLink } from "@/components/common/Button";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarExpandedOnly, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
@@ -19,27 +20,42 @@ import type { MessageKey } from "@/utils/i18n";
 
 const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; icon: typeof Award; exact?: boolean }[] }[] = [
   {
-    label: "nav.group.learning",
+    label: "nav.group.overview",
     items: [
       { path: "/dashboard", label: "nav.overview", icon: LayoutDashboard, exact: true },
-      { path: "/dashboard/performance", label: "nav.performance", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "nav.group.learning",
+    items: [
+      // Take a test, then the tests already taken; study material after.
       { path: "/test/start", label: "nav.startTest", icon: PlayCircle },
       { path: "/dashboard/tests", label: "nav.myTests", icon: ClipboardList },
+      { path: "/pyq", label: "nav.pyq", icon: FileClock },
       { path: "/notes", label: "nav.notes", icon: BookOpenText },
-      { path: "/bookmarks", label: "nav.bookmarks", icon: BookmarkCheck },
     ],
   },
   {
     label: "nav.group.progress",
     items: [
-      { path: "/leaderboard", label: "nav.leaderboard", icon: Trophy },
+      { path: "/dashboard/performance", label: "nav.performance", icon: BarChart3 },
+      { path: "/dashboard/topic-mastery", label: "nav.topicMastery", icon: Target },
       { path: "/streak", label: "nav.streak", icon: Flame },
+    ],
+  },
+  {
+    label: "nav.group.achievements",
+    items: [
+      { path: "/leaderboard", label: "nav.leaderboard", icon: Trophy },
+      { path: "/badges", label: "nav.myBadges", icon: Award },
     ],
   },
   {
     label: "nav.group.account",
     items: [
       { path: "/subscription", label: "nav.myPlan", icon: Crown },
+      { path: "/messages", label: "nav.messages", icon: MessagesSquare },
+      { path: "/profile", label: "nav.myProfile", icon: UserRound },
       { path: "/dashboard/settings", label: "nav.settings", icon: Settings },
     ],
   },
@@ -94,6 +110,12 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => setDrawer(false), [pathname]);
+
+  // Start loading the badge first, before the page's own requests (the local API answers one at a time),
+  // so the badge on the dashboard / profile is ready by the time they need it.
+  useEffect(() => {
+    if (status === "authenticated" && user?.role === "student") void refreshMyBadge(String(user.id));
+  }, [status, user?.id, user?.role]);
 
   // Choosing a class or entrance exam is mandatory: students without one go back to onboarding.
   const needsOnboarding = status === "authenticated" && user?.role === "student" && !!profile && !profile.currentClass && !profile.targetExam;
@@ -199,7 +221,8 @@ export function PageHeader({ title, description, action }: { title: string; desc
     <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <h1 className="text-[22px] font-bold tracking-tight text-navy-900 sm:text-[26px]">{title}</h1>
-        {description && <p className="mt-1 text-[14.5px] text-navy-500 sm:truncate">{description}</p>}
+        {/* Lighter than the title, so the eye goes to the title first. */}
+        {description && <p className="mt-1 break-words text-[14.5px] text-navy-400">{description}</p>}
       </div>
       {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
     </div>

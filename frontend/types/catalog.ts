@@ -46,21 +46,29 @@ export interface TestSelection {
   /** Offline demo data only (never sent to the API). */
   subtopicId?: string;
   /**
-   * topic (default): one whole topic; practice: the whole subject.
+   * topic (default): one whole topic; practice: the whole subject; pyq: previous year questions.
    * mock, pattern and paper only appear on tests taken before (no longer offered).
    */
-  mode?: "topic" | "practice" | "mock" | "pattern" | "paper";
+  mode?: "topic" | "practice" | "pyq" | "mock" | "pattern" | "paper" | "curated";
+  /** Practice test level; medium / hard open after more than 75% at the level below. */
+  level?: PracticeLevel;
+  /** PYQ year filter ("2024", "all"). */
+  year?: string;
   /** Practice paper number (Set 1–10) of an old mode "paper" test. */
   set?: string;
 }
 
+export type PracticeLevel = "easy" | "medium" | "hard";
+
 /** Human readable labels for a selection (for breadcrumbs / summary). */
 export interface SelectionLabels {
   category?: string;
+  level?: string;
   class?: string;
   board?: string;
   exam?: string;
   subject?: string;
   topic?: string;
   mode?: string;
+  year?: string;
 }

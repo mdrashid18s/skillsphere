@@ -126,7 +126,7 @@ export default function AdminCatalogPage() {
   const addLabel: Record<Tab, string> = { classes: "Add class", exams: "Add exam", boards: "Add board", subjects: "Add subject" };
 
   return (
-    <RequirePermission perm="catalog.manage">
+    <RequirePermission perm="catalog">
       <PageHeader
         title="Catalog"
         description="Classes, boards, entrance exams, subjects and topics."
@@ -139,7 +139,7 @@ export default function AdminCatalogPage() {
         }
       />
 
-      <div role="tablist" aria-label="Catalog sections" className="mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-navy-100 bg-white p-1.5 shadow-card">
+      <div role="tablist" aria-label="Catalog sections" className="mb-6 flex flex-wrap gap-1 rounded-2xl border border-navy-100 bg-white p-1.5 shadow-card">
         {tabs.map((t) => (
           <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={cn("relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition", tab === t.k ? "text-white" : "text-navy-600 hover:bg-navy-50")}>
             {tab === t.k && <motion.span layoutId="catalog-tab" className="absolute inset-0 rounded-xl bg-primary-700" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
@@ -166,7 +166,7 @@ export default function AdminCatalogPage() {
               (data.classes.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {data.classes.map((c) => (
-                    <Card key={c.id} className={cn("p-5", !c.isActive && "opacity-70")}>
+                    <Card key={c.id} className={cn("p-4 sm:p-5", !c.isActive && "opacity-70")}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <span className="grid h-11 w-11 place-items-center rounded-xl icon-chip font-display text-lg font-bold">{c.level}</span>
@@ -209,7 +209,7 @@ export default function AdminCatalogPage() {
               (data.exams.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {data.exams.map((e) => (
-                    <Card key={e.id} className={cn("p-5", !e.isActive && "opacity-70")}>
+                    <Card key={e.id} className={cn("p-4 sm:p-5", !e.isActive && "opacity-70")}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-400 text-white">

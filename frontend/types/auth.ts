@@ -1,5 +1,8 @@
-/** super_admin runs the platform; content_manager edits the catalog and question bank. */
-export type UserRole = "student" | "content_manager" | "super_admin";
+/**
+ * super_admin runs the platform; content_manager edits the catalog and question bank; reviewer publishes
+ * questions — or the key of a role the super admin added on Team → Add member.
+ */
+export type UserRole = "student" | "content_manager" | "reviewer" | "super_admin" | (string & {});
 export type SubjectLevel = "weak" | "average" | "expert";
 
 export interface User {
@@ -8,11 +11,15 @@ export interface User {
   email: string;
   mobile: string;
   role: UserRole;
+  /** How the role reads: "Super admin", "Reviewer" or the name of a role the super admin added. */
+  roleName?: string;
   emailVerifiedAt: string | null;
   hasAutoPassword?: boolean;
   /** Staff: 2-step sign-in (authenticator app) is on. */
   twoFactorEnabled?: boolean;
   createdAt: string;
+  /** Staff: admin sections and the actions allowed in each (see utils/rbac.ts). */
+  access?: Partial<Record<string, ("view" | "add" | "update" | "delete")[]>>;
 }
 
 export interface Profile {

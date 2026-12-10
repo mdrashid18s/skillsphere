@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AnswerState, OptionKey, QuestionStatus, SaveAnswerPayload, TestAttempt } from "@/types/test";
+import type { AnswerState, QuestionStatus, SaveAnswerPayload, TestAttempt } from "@/types/test";
 import type { TestResult } from "@/types/result";
 import { ApiError } from "@/types/api";
 import { testService } from "@/services/test.service";
@@ -18,11 +18,11 @@ interface LocalSnapshot {
 
 const snapKey = (id: string) => `ss_exam_${id}`;
 
+/** An answered question is always "answered" (green): review later is only for questions without an answer. */
 export function statusOf(a: AnswerState): QuestionStatus {
   if (!a.visited && !a.selected && !a.markedForReview) return "not_visited";
-  if (a.selected && a.markedForReview) return "answered_marked";
-  if (a.markedForReview) return "marked";
   if (a.selected) return "answered";
+  if (a.markedForReview) return "marked";
   return "unanswered";
 }
 
@@ -190,11 +190,14 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
     [commit, queue],
   );
 
-  const select = useCallback((opt: OptionKey | null) => update(currentRef.current, { selected: opt }), [update]);
+  // Choosing an answer clears "review later": the question becomes answered (green).
+  // opt: "B", or every ticked option of a multiple-correct question ("AC").
+  const select = useCallback((opt: string | null) => update(currentRef.current, opt ? { selected: opt, markedForReview: false } : { selected: null }), [update]);
 
+  // Only a question without an answer can be marked for review.
   const toggleMark = useCallback(() => {
     const a = answersRef.current[currentRef.current];
-    if (a) update(currentRef.current, { markedForReview: !a.markedForReview });
+    if (a && (!a.selected || a.markedForReview)) update(currentRef.current, { markedForReview: !a.markedForReview });
   }, [update]);
 
   const goTo = useCallback(
@@ -231,10 +234,13 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
       setSubmitting(true);
       try {
         // Every answer must reach the server first: wait for a sync already running, then sync the rest.
-        while (flushing.current) await new Promise((r) => setTimeout(r, 150));
-        await flush();
+        // Leaving the screen past the warnings ends the test regardless (the server may already have
+        // ended it, and then unsent answers can never sync): send what we can, then submit.
+        const leaving = reason === "left_window";
+        for (let waited = 0; flushing.current && (!leaving || waited < 3000); waited += 150) await new Promise((r) => setTimeout(r, 150));
+        await flush().catch(() => undefined);
         if (finishedRef.current) return null;
-        if (Object.keys(pending.current).length) throw new ApiError(0, { message: "Some answers haven’t synced yet. Check your internet connection.", code: "unsynced_answers" });
+        if (!leaving && Object.keys(pending.current).length) throw new ApiError(0, { message: "Some answers haven’t synced yet. Check your internet connection.", code: "unsynced_answers" });
         const result = await testService.submit(attemptId, reason);
         finish(auto || result.status === "auto_submitted");
         return result;

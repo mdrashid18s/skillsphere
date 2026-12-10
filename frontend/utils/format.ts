@@ -37,6 +37,20 @@ export function formatOneDecimal(value: number): string {
   return rounded.toFixed(1);
 }
 
+/**
+ * Short form of a big count: 950 -> "950", 1,04,101 -> "104.1K", 2,500,000 -> "2.5M", 3,000,000,000 -> "3B".
+ * Pair it with the full number (e.g. in a tooltip) where the exact figure matters.
+ */
+export function formatCompact(value: number): string {
+  const v = Math.round(value);
+  const abs = Math.abs(v);
+  for (const [size, unit] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
+    // 999,950 would round to "1000K": show it as "1M" instead.
+    if (abs >= size * 0.99995) return `${formatOneDecimal(v / size)}${unit}`;
+  }
+  return String(v);
+}
+
 export function formatPercent(value: number): string {
   return `${formatOneDecimal(value)}%`;
 }

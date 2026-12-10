@@ -61,8 +61,8 @@ class ProfileCourseController extends Controller
      */
     private function courses(User $user): array
     {
-        $user->loadMissing('profile');
-        $p = $user->profile;
+        $p = $user->profile()->first();
+        $user->setRelation('profile', $p);
         $packages = Subscription::query()->where('user_id', $user->id)->current()->get(['class_id', 'entrance_exam_id']);
         $tests = DB::table('test_results')->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
             ->join('tests', 'tests.id', '=', 'test_attempts.test_id')

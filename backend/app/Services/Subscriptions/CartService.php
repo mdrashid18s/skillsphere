@@ -48,7 +48,7 @@ class CartService
         $current = $this->subscriptions->current($user);
         foreach ($plans as $plan) {
             $owned = $current->first(fn (Subscription $s) => $plan->class_id ? $s->class_id === $plan->class_id : $s->entrance_exam_id === $plan->entrance_exam_id);
-            if ($owned) {
+            if (! $this->subscriptions->canReplaceWithPlan($owned, $plan)) {
                 throw new ApiException(409, "You already have {$owned->plan_name} for this course. Remove {$plan->name} from your cart.", 'already_subscribed');
             }
         }

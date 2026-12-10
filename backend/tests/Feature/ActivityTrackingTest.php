@@ -72,6 +72,8 @@ class ActivityTrackingTest extends TestCase
         $this->actingAs($admin)->getJson("/api/v1/admin/activity?userId={$student->id}")->assertOk()
             ->assertJsonPath('meta.total', 4)
             ->assertJsonPath('data.0.category', 'click');
+        $this->getJson("/api/v1/admin/activity/dates?userId={$student->id}&days=7")->assertOk()
+            ->assertJsonPath('data.0.count', 4);
         $this->getJson('/api/v1/admin/activity/summary?days=7')->assertOk()
             ->assertJsonPath('data.pageViews', 1)
             ->assertJsonPath('data.students', 1)

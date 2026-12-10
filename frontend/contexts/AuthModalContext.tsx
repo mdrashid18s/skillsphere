@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
 
-export type AuthModalView = "signup" | "signin" | "verify";
+export type AuthModalView = "signup" | "signin" | "verify" | "forgot";
 
 export interface AuthModalOptions {
   view?: AuthModalView;

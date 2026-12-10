@@ -12,8 +12,11 @@ import { ApiError } from "@/types/api";
 import { passwordError } from "@/utils/validation";
 import { cn } from "@/utils/cn";
 
-/** Change password (students and the super admin). Other devices are signed out. */
-export function ChangePasswordCard() {
+/**
+ * Change password (students and the super admin). Other devices are signed out.
+ * `stacked` puts the fields one under another, for a narrow column.
+ */
+export function ChangePasswordCard({ stacked = false, className }: { stacked?: boolean; className?: string }) {
   const toast = useToast();
   const { user, refresh } = useAuth();
   const isAuto = !!user?.hasAutoPassword;
@@ -50,7 +53,7 @@ export function ChangePasswordCard() {
   };
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader
         title={isAuto ? "Set your password" : "Change password"}
         subtitle={
@@ -61,14 +64,14 @@ export function ChangePasswordCard() {
         action={<KeyRound className="h-5 w-5 text-navy-400" />}
       />
       <CardBody>
-        <form onSubmit={submit} noValidate className={cn("grid gap-5", isAuto ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+        <form onSubmit={submit} noValidate className={cn("grid gap-5", !stacked && (isAuto ? "sm:grid-cols-2" : "sm:grid-cols-3"))}>
           {!isAuto && (
             <PasswordField floatingMessage label="Current password" autoComplete="current-password" icon={<Lock className="h-4 w-4" />} value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
           )}
           <PasswordField floatingMessage label="New password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} />
           <PasswordField floatingMessage label="Confirm new password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
-          <div className={isAuto ? "sm:col-span-2" : "sm:col-span-3"}>
-            <Button type="submit" loading={loading}>
+          <div className={cn(!stacked && (isAuto ? "sm:col-span-2" : "sm:col-span-3"))}>
+            <Button type="submit" loading={loading} className={cn(stacked && "w-full")}>
               {isAuto ? "Save password" : "Update password"}
             </Button>
           </div>

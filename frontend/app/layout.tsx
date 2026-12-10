@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { JsonLd } from "@/components/common/JsonLd";
+import { StackTableLabels } from "@/components/common/StackTable";
+import { NavigationProgress } from "@/components/common/NavigationProgress";
+import { Suspense } from "react";
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_IMAGE,
@@ -15,8 +18,8 @@ import {
   webSiteJsonLd,
 } from "@/utils/seo";
 
+// One typeface for the whole site (headings, numbers and text).
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const display = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-display", display: "swap", weight: ["500", "600", "700", "800"] });
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
 
@@ -48,7 +51,8 @@ export const metadata: Metadata = {
     images: [DEFAULT_IMAGE],
   },
   icons: {
-    icon: "/icon.png",
+    // The tab icon: a 192 px copy of icon.png (43 KB instead of 657 KB, same picture).
+    icon: { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
     shortcut: "/favicon.ico",
     apple: "/icon.png",
   },
@@ -72,7 +76,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={`${sans.variable} ${display.variable}`} data-scroll-behavior="smooth">
+    <html lang="en-IN" className={sans.variable} data-scroll-behavior="smooth">
       <head>
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={webSiteJsonLd()} />
@@ -82,6 +86,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <Providers>{children}</Providers>
+        <StackTableLabels />
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
       </body>
     </html>
   );

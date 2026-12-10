@@ -51,34 +51,34 @@ export function SubjectPerformance({ progress }: { progress?: Progress }) {
       </div>
 
       {/* Small cards: two side by side (more on wide screens). */}
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
         {p.subjects.map((s) => {
           const band = BAND[s.band];
           return (
             <li key={s.id}>
               <Link
                 href={`/dashboard/performance/subjects/${s.id}`}
-                className="group flex h-full items-center gap-3 rounded-xl border border-navy-100 px-3.5 py-3 transition hover:border-accent-400 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
+                className="group flex h-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-navy-100 px-3 py-3 transition sm:flex-nowrap sm:px-3.5 hover:border-accent-400 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-50 font-display text-xs font-bold text-navy-700 transition group-hover:bg-accent-400 group-hover:text-white">
                   {s.name.slice(0, 2)}
                 </span>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-navy-900">{s.name}</p>
+                <div className="order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+                    <p className="min-w-0 break-words text-[13.5px] font-semibold leading-snug text-navy-900 sm:truncate sm:text-sm">{s.name}</p>
                     <p className="shrink-0 font-display text-sm font-bold tabular-nums text-navy-900">{pct(s.score)}</p>
                   </div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-navy-100">
                     <div className={cn("h-full rounded-full", band.dot)} style={{ width: `${Math.max(s.score > 0 ? 2 : 0, Math.min(100, s.score))}%` }} />
                   </div>
-                  <p className="mt-1.5 flex items-center gap-2 truncate text-[11px] text-navy-500">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-navy-500 sm:flex-nowrap sm:truncate">
                     <span className={cn("rounded-full px-1.5 py-px font-semibold", PILL[s.band])}>{band.label}</span>
                     <span>{`${s.tests} ${s.tests === 1 ? "test" : "tests"}`}</span>
                   </p>
                 </div>
 
-                <ChevronRight className="h-4 w-4 shrink-0 text-navy-300 transition group-hover:translate-x-0.5 group-hover:text-navy-700" />
+                <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-navy-300 transition sm:ml-0 group-hover:translate-x-0.5 group-hover:text-navy-700" />
               </Link>
             </li>
           );

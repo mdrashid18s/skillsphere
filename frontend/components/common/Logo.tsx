@@ -11,8 +11,12 @@ export function LogoMark({ className }: { className?: string }) {
         className
       )}
     >
+      {/* A 256 px copy of logo.png (instead of the 999 px, 657 KB original): the tile is at most 80 px, so it looks the same even on 3× screens. */}
       <img
-        src="/logo.png"
+        src="/logo-mark.png"
+        width={256}
+        height={256}
+        decoding="async"
         alt={`${APP_NAME} — Adaptive Online Mock Tests for Class 1–12, NEET, JEE & BITSAT`}
         title={`${APP_NAME} Logo`}
         className="h-full w-full object-contain"

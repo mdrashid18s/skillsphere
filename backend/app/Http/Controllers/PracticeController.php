@@ -10,6 +10,8 @@ use App\Models\SchoolClass;
 use App\Models\StudentAnswer;
 use App\Models\TestAttempt;
 use App\Models\User;
+use App\Services\Scoring\BadgeService;
+use App\Services\Scoring\OverallRankingService;
 use App\Services\Scoring\ProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -54,13 +56,16 @@ class PracticeController extends Controller
         $items = $answers->filter(fn (StudentAnswer $a) => $a->question !== null)->map(fn (StudentAnswer $a) => [
             'questionId' => (string) $a->question_id,
             'text' => $a->question->text,
+            'textHtml' => $a->question->text_html,
             'textHi' => $a->question->text_hi,
             'imageUrl' => $a->question->imageUrl(),
-            // Canonical order A–D here (not the shuffled order of the attempt).
-            'options' => $a->question->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'textHi' => $o->text_hi, 'imageUrl' => $o->imageUrl()])->values()->all(),
+            // Canonical order A, B, C… here (not the shuffled order of the attempt).
+            'options' => $a->question->options->map(fn ($o) => ['key' => $o->label, 'text' => $o->text, 'html' => $o->text_html, 'textHi' => $o->text_hi, 'imageUrl' => $o->imageUrl()])->values()->all(),
             'selected' => $a->selected_label,
-            'correctOption' => $a->question->correctLabel(),
+            'correctOption' => $a->question->correctLabels(),
+            'multiple' => $a->question->isMultipleCorrect(),
             'explanation' => $a->question->explanation,
+            'explanationHtml' => $a->question->explanation_html,
             'explanationHi' => $a->question->explanation_hi,
             'subject' => $a->question->subject?->name,
             'topic' => $a->question->topic?->name,
@@ -107,16 +112,22 @@ class PracticeController extends Controller
             ->where($column, $chosen['id'])
             ->where('users.role', User::ROLE_STUDENT)->where('users.status', '!=', 'suspended')
             ->when($period !== 'all', fn ($q) => $q->where('test_attempts.submitted_at', '>=', now()->subDays((int) $period)))
-            ->groupBy('users.id', 'users.name', 'profiles.city')
+            ->groupBy('users.id', 'users.name', 'profiles.city', 'users.total_points')
             // A negative total (negative marking) counts as 0%, the same as on the Performance page.
-            ->selectRaw('users.id AS user_id, users.name, profiles.city, COUNT(*) AS tests, AVG(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS avg_pct, MAX(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS best_pct, AVG(test_results.accuracy) AS accuracy')
+            ->selectRaw('users.id AS user_id, users.name, profiles.city, users.total_points, COUNT(*) AS tests, AVG(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS avg_pct, MAX(CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END * 100.0 / NULLIF(test_results.max_score, 0)) AS best_pct, AVG(test_results.accuracy) AS accuracy')
             ->orderByDesc('avg_pct')->orderByDesc('tests')->orderBy('users.id')
             ->get();
 
+        $badges = app(BadgeService::class);
+        // Points & badges show only on the leaderboards of classes / exams that earn points (admin: Points & Badges).
+        $withBadges = $badges->showsOnLeaderboard($chosen['category'], (int) $chosen['id']);
+        $levels = $withBadges ? $badges->levels() : [];
         $ranked = $rows->values()->map(fn ($r, $i) => [
             'rank' => $i + 1,
-            'name' => $this->displayName($r->name),
+            'name' => OverallRankingService::displayName($r->name),
             'city' => $r->city,
+            'points' => $withBadges ? (int) $r->total_points : null,
+            'badge' => $withBadges ? $badges->brief((int) $r->total_points, $levels) : null,
             'tests' => (int) $r->tests,
             'avgScore' => round((float) $r->avg_pct, 1),
             'bestScore' => round((float) $r->best_pct, 1),
@@ -176,13 +187,5 @@ class PracticeController extends Controller
     private function ownerName(string $category, int $id): ?string
     {
         return $category === 'class' ? SchoolClass::query()->whereKey($id)->value('name') : EntranceExam::query()->whereKey($id)->value('short_name');
-    }
-
-    /** The student's full name, tidied: extra spaces removed and each word capitalised ("md rashid" → "Md Rashid"). */
-    private function displayName(string $name): string
-    {
-        $clean = trim((string) preg_replace('/\s+/u', ' ', $name));
-
-        return mb_convert_case($clean, MB_CASE_TITLE, 'UTF-8');
     }
 }

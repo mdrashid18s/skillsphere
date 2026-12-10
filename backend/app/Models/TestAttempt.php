@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class TestAttempt extends Model
 {
@@ -21,7 +23,7 @@ class TestAttempt extends Model
 
     public const REASON_LEFT_WINDOW = 'left_window';
 
-    protected $fillable = ['public_id', 'test_id', 'user_id', 'subscription_id', 'status', 'started_at', 'expires_at', 'submitted_at', 'difficulty_mix', 'engine_strategy'];
+    protected $fillable = ['public_id', 'test_id', 'user_id', 'subscription_id', 'status', 'started_at', 'expires_at', 'submitted_at', 'difficulty_mix', 'engine_strategy', 'test_level', 'test_snapshot'];
 
     protected function casts(): array
     {
@@ -29,8 +31,10 @@ class TestAttempt extends Model
             'started_at' => 'datetime',
             'expires_at' => 'datetime',
             'submitted_at' => 'datetime',
+            'flagged_reviewed_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'difficulty_mix' => 'array',
+            'test_snapshot' => 'array',
         ];
     }
 
@@ -49,6 +53,11 @@ class TestAttempt extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function subscription(): BelongsTo
+    {
+        return $this->belongsTo(Subscription::class);
+    }
+
     public function answers(): HasMany
     {
         return $this->hasMany(StudentAnswer::class)->orderBy('position');
@@ -57,6 +66,12 @@ class TestAttempt extends Model
     public function result(): HasOne
     {
         return $this->hasOne(TestResult::class);
+    }
+
+    /** Points awarded for this test (Classes 1–8). */
+    public function pointTransaction(): HasOne
+    {
+        return $this->hasOne(PointTransaction::class);
     }
 
     public function isInProgress(): bool
@@ -93,6 +108,34 @@ class TestAttempt extends Model
         return $this->wasOfflineAtEnd()
             ? $this->expires_at->copy()->addMinutes((int) config('testing.offline_window_minutes'))
             : $this->answerDeadline();
+    }
+
+    /** Attempts where the student left the screen, triggered a focus warning, or exceeded warnings. */
+    public function scopeFlagged(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $w) => $w
+            ->where('focus_losses', '>', 0)
+            ->orWhere('submit_reason', self::REASON_LEFT_WINDOW)
+            ->orWhereExists(fn ($e) => $e->select(DB::raw(1))
+                ->from('test_attempt_events')
+                ->whereColumn('test_attempt_events.test_attempt_id', 'test_attempts.id')
+                ->whereIn('type', TestAttemptEvent::LEAVE_TYPES)));
+    }
+
+    /** Flagged attempts not yet opened/marked reviewed by an admin. */
+    public function scopeUnreviewedFlagged(Builder $query): Builder
+    {
+        return $query->flagged()->whereNull('flagged_reviewed_at');
+    }
+
+    public function isFlagged(): bool
+    {
+        return $this->focus_losses > 0
+            || $this->submit_reason === self::REASON_LEFT_WINDOW
+            || TestAttemptEvent::query()
+                ->where('test_attempt_id', $this->id)
+                ->whereIn('type', TestAttemptEvent::LEAVE_TYPES)
+                ->exists();
     }
 
     /** True once the server should auto-submit. */

@@ -1,36 +1,55 @@
-import type { UserRole } from "@/types/auth";
+import type { User } from "@/types/auth";
 
 /**
- * Permission map mirrored from backend/config/permissions.php.
- * The backend is the authority; the frontend uses this only to hide UI.
+ * Admin access by section and action, mirrored from backend/config/permissions.php.
+ * The signed-in member's map comes with the session (user.access); the backend is the authority —
+ * the frontend uses it only to show / hide pages and buttons.
  */
-export type Permission =
-  | "analytics.view"
-  | "students.manage"
-  | "results.view"
-  | "subscriptions.manage"
-  | "catalog.manage"
-  | "questions.manage"
-  | "questions.import"
-  | "adaptive.manage"
-  | "tests.configure";
+export type Section =
+  | "dashboard"
+  | "review_dashboard"
+  | "students"
+  | "results"
+  | "messages"
+  | "badges"
+  | "question_types"
+  | "revenue"
+  | "plans"
+  | "subscriptions"
+  | "coupons"
+  | "courses"
+  | "catalog"
+  | "notes"
+  | "content_health"
+  | "tests"
+  | "questions"
+  | "import"
+  | "review"
+  | "reports"
+  | "test_settings"
+  | "adaptive"
+  | "test_logs"
+  | "activity"
+  | "review_log"
+  /** Super admin only: the team and everyone's access. */
+  | "team";
 
-const MAP: Record<UserRole, Permission[]> = {
-  student: [],
-  content_manager: ["analytics.view", "catalog.manage", "questions.manage", "questions.import"],
-  super_admin: [
-    "analytics.view",
-    "students.manage",
-    "results.view",
-    "subscriptions.manage",
-    "catalog.manage",
-    "questions.manage",
-    "questions.import",
-    "adaptive.manage",
-    "tests.configure",
-  ],
-};
+export type Action = "view" | "add" | "update" | "delete";
 
-export function can(role: UserRole | undefined, p: Permission): boolean {
-  return !!role && MAP[role].includes(p);
+/** "questions" (= view) or "questions.delete". */
+export type Permission = Section | `${Section}.${Action}`;
+
+export type AccessMap = Partial<Record<Section, Action[]>>;
+
+export const ACTIONS: Action[] = ["view", "add", "update", "delete"];
+
+export const ACTION_LABEL: Record<Action, string> = { view: "View", add: "Add", update: "Update", delete: "Delete" };
+
+/** May this user do it? Any action in a section includes view. */
+export function can(user: Pick<User, "role" | "access"> | null | undefined, p: Permission): boolean {
+  if (!user || user.role === "student") return false;
+  if (user.role === "super_admin") return true;
+  const [section, action = "view"] = p.split(".") as [Section, Action?];
+  const given = user.access?.[section] ?? [];
+  return given.includes(action) || (action === "view" && given.length > 0);
 }

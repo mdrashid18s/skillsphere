@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/utils/cn";
 
 export interface BarItem {
@@ -11,6 +13,8 @@ export interface BarItem {
   meta?: string;
   /** Text shown after the value, e.g. a status label. */
   tag?: string;
+  /** The whole row opens this page. */
+  href?: string;
 }
 
 /** Horizontal bars, label + value as text (never colour-only), animated on mount. */
@@ -19,13 +23,14 @@ export function BarList({ items, format = (v) => `${Math.round(v)}%`, className,
     <ul className={cn("space-y-3.5", className)}>
       {items.map((it, i) => {
         const pct = Math.max(2, Math.min(100, (it.value / (it.max ?? defaultMax)) * 100));
-        return (
-          <li key={it.label} className="group" title={`${it.label}: ${format(it.value)}${it.meta ? ` · ${it.meta}` : ""}`}>
+        const body = (
+          <>
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate font-medium text-navy-800">{it.label}</span>
-              <span className="shrink-0 tabular-nums text-navy-600">
+              <span className={cn("min-w-0 break-words font-medium leading-snug text-navy-800 sm:truncate", it.href && "group-hover:text-royal-700 group-hover:underline")}>{it.label}</span>
+              <span className="flex shrink-0 items-center tabular-nums text-navy-600">
                 <span className="font-semibold text-navy-900">{format(it.value)}</span>
                 {it.tag && <span className="ml-1.5 text-xs text-navy-500">{it.tag}</span>}
+                {it.href && <ChevronRight className="ml-1 h-4 w-4 self-center text-navy-400 transition group-hover:translate-x-0.5 group-hover:text-navy-700" aria-hidden />}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-navy-100/80">
@@ -39,6 +44,18 @@ export function BarList({ items, format = (v) => `${Math.round(v)}%`, className,
               />
             </div>
             {it.meta && <p className="mt-1 text-xs text-navy-400">{it.meta}</p>}
+          </>
+        );
+        const title = `${it.label}: ${format(it.value)}${it.meta ? ` · ${it.meta}` : ""}`;
+        return (
+          <li key={it.label} className="group" title={title}>
+            {it.href ? (
+              <Link href={it.href} className="-mx-2 block rounded-xl px-2 py-1.5 transition-colors hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
+                {body}
+              </Link>
+            ) : (
+              body
+            )}
           </li>
         );
       })}

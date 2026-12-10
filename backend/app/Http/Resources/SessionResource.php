@@ -27,10 +27,14 @@ class SessionResource extends JsonResource
                 'email' => $u->email,
                 'mobile' => $u->mobile,
                 'role' => $u->role,
+                // How the role reads: "Super admin", "Reviewer" or a role the super admin added.
+                'roleName' => $u->roleName(),
                 'emailVerifiedAt' => $u->email_verified_at?->toIso8601String(),
                 'hasAutoPassword' => (bool) $u->password_auto_generated,
                 'twoFactorEnabled' => $u->two_factor_confirmed_at !== null && $u->two_factor_secret !== null,
                 'createdAt' => $u->created_at->toIso8601String(),
+                // Admin panel access { section: [view|add|update|delete] } (empty for students).
+                'access' => (object) $u->accessMap(),
             ],
             'profile' => [
                 'userId' => (string) $u->id,

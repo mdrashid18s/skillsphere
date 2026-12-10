@@ -3,13 +3,14 @@
 namespace App\Services\Scoring;
 
 use App\Models\Question;
+use App\Models\QuestionType;
 use App\Models\TestAttempt;
 use App\Models\TestResult;
 
 /** Grades a submitted attempt and persists test_results. Must run inside the submit transaction. */
 class ResultCalculator
 {
-    public function __construct(private readonly SkillScoreService $skill) {}
+    public function __construct(private readonly SkillScoreService $skill, private readonly AnswerMarker $marker) {}
 
     public function grade(TestAttempt $attempt): TestResult
     {
@@ -17,15 +18,29 @@ class ResultCalculator
         $test = $attempt->test;
         $answers = $attempt->answers;
 
+        $snap = $attempt->test_snapshot ?? [];
+        $marksPerQuestion = (int) ($snap['marks_per_question'] ?? $test->marks_per_question);
+        $negativeMarks = (int) ($snap['negative_marks'] ?? $test->negative_marks);
+        $durationMinutes = (int) ($snap['duration_minutes'] ?? $test->duration_minutes);
+
         $correct = 0;
+        $partial = 0;
         $incorrect = 0;
+        $score = 0;
         $topics = [];
         $diffs = ['easy' => ['correct' => 0, 'total' => 0], 'medium' => ['correct' => 0, 'total' => 0], 'hard' => ['correct' => 0, 'total' => 0]];
 
         foreach ($answers as $a) {
             $q = $a->question;
-            $isCorrect = $a->selected_label === null ? null : $a->selected_label === $q->correctLabel();
-            $a->forceFill(['is_correct' => $isCorrect])->save();
+            // Single correct: right / wrong. Multiple correct: marked by the type's scheme (partly right can earn marks).
+            $type = $q->questionType();
+            $mark = $this->marker->mark($a->selected_label, $q->correctLabels(), $type->isMultiple() ? $type->marking_scheme : QuestionType::SCHEME_STANDARD, $marksPerQuestion, $negativeMarks);
+            $isCorrect = $mark['isCorrect'];
+            $score += $mark['score'];
+            $a->forceFill(['is_correct' => $isCorrect, 'score' => $isCorrect === null ? null : $mark['score']])->save();
+            if ($mark['result'] === AnswerMarker::RESULT_PARTIAL) {
+                $partial++;
+            }
 
             // Results are broken down by topic (subtopics are not shown anywhere).
             $name = $q->topic->name;
@@ -65,8 +80,10 @@ class ResultCalculator
             return ['label' => "Q{$from}–".($from + $chunk->count() - 1), 'accuracy' => $att->count() ? (int) round($att->where('is_correct', true)->count() / $att->count() * 100) : 0];
         })->all();
 
+        // "incorrect" counts every answer that isn't fully right (partly right ones too, also in topics and
+        // accuracy); `partial` says how many of those were partly right and earned some marks.
         $attempted = $correct + $incorrect;
-        $timeTaken = min($test->duration_minutes * 60, (int) $attempt->started_at->diffInSeconds($attempt->submitted_at, true));
+        $timeTaken = min($durationMinutes * 60, (int) $attempt->started_at->diffInSeconds($attempt->submitted_at, true));
         $components = $this->skill->components($answers, $timeTaken, $this->skill->previousAccuracies($attempt->user, $attempt->id));
         ['overall' => $overall, 'delta' => $delta] = $this->skill->applyToOverall($attempt->user, $components['testSkill']);
         $this->skill->updateMastery($attempt->user, $answers, $test->subject_id, $components['testSkill']);
@@ -80,10 +97,11 @@ class ResultCalculator
         return TestResult::query()->create([
             'test_attempt_id' => $attempt->id,
             'user_id' => $attempt->user_id,
-            'score' => $correct * $test->marks_per_question - $incorrect * $test->negative_marks,
-            'max_score' => $answers->count() * $test->marks_per_question,
+            'score' => $score,
+            'max_score' => $answers->count() * $marksPerQuestion,
             'correct' => $correct,
             'incorrect' => $incorrect,
+            'partial' => $partial,
             'unattempted' => $answers->count() - $attempted,
             'accuracy' => $attempted ? round($correct / $attempted * 100, 1) : 0,
             'time_taken_seconds' => $timeTaken,

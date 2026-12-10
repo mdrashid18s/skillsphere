@@ -233,7 +233,7 @@ export default function AdminNotesPage() {
   };
 
   return (
-    <RequirePermission perm="catalog.manage">
+    <RequirePermission perm="notes">
       <PageHeader
         title="Notes"
         description="Chapter-wise notes for each class and exam, written here or uploaded as PDF."

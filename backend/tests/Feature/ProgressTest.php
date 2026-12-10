@@ -48,8 +48,8 @@ class ProgressTest extends TestCase
 
     public function test_progress_shows_rank_subjects_and_the_class_average_of_each_test(): void
     {
-        $me = User::factory()->create();
-        $other = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
+        $other = $this->withPackages(User::factory()->create());
         $this->takeTest($other, 40); // 160 / 200 = 80%
         $this->takeTest($me, 10);    // 40 / 200 = 20%
 
@@ -68,8 +68,8 @@ class ProgressTest extends TestCase
 
     public function test_skill_history_carries_the_class_average_at_each_test(): void
     {
-        $me = User::factory()->create();
-        $other = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
+        $other = $this->withPackages(User::factory()->create());
         $this->takeTest($me, 10);     // nobody else yet
         $this->travel(1)->minutes();
         $this->takeTest($other, 40);
@@ -85,8 +85,8 @@ class ProgressTest extends TestCase
 
     public function test_subject_detail_lists_topics_with_the_class_average(): void
     {
-        $me = User::factory()->create();
-        $other = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
+        $other = $this->withPackages(User::factory()->create());
         $this->takeTest($other, 50); // every answer right: 100%
         $this->takeTest($me, 0);     // nothing answered
 
@@ -107,8 +107,8 @@ class ProgressTest extends TestCase
 
     public function test_a_test_report_compares_the_student_with_everyone_who_sat_it(): void
     {
-        $me = User::factory()->create();
-        $other = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
+        $other = $this->withPackages(User::factory()->create());
         $this->takeTest($other, 40);      // 80%
         $id = $this->takeTest($me, 10);   // 20%
 
@@ -142,7 +142,7 @@ class ProgressTest extends TestCase
 
     public function test_progress_follows_the_course_chosen_in_the_profile(): void
     {
-        $me = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
         $this->takeTest($me, 10); // a Class 12 test
 
         $me->profile()->updateOrCreate([], ['current_class' => 12]);
@@ -164,7 +164,7 @@ class ProgressTest extends TestCase
 
     public function test_student_switches_between_their_courses_in_the_profile(): void
     {
-        $me = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
         $this->takeTest($me, 10); // a Class 12 test
         $me->profile()->updateOrCreate([], ['current_class' => 12, 'target_exam' => 'NEET']);
         $neet = (string) EntranceExam::query()->where('short_name', 'NEET')->value('id');
@@ -191,7 +191,7 @@ class ProgressTest extends TestCase
 
     public function test_topic_mistakes_list_wrong_and_unanswered_questions_with_the_right_answer(): void
     {
-        $me = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
         $sub = $this->subtopicOf('projectile-motion', 12);
         $id = $this->actingAs($me)->postJson('/api/v1/attempts', [
             'category' => 'class',
@@ -214,13 +214,15 @@ class ProgressTest extends TestCase
         $data = $this->getJson("/api/v1/progress/topics/{$sub->topic_id}/mistakes")->assertOk()->json('data');
 
         $this->assertSame(['tests' => 1, 'total' => $mine->count(), 'correct' => 1, 'wrong' => 1, 'unanswered' => $mine->count() - 2], $data['counts']);
-        $this->assertCount($mine->count() - 1, $data['questions']); // everything except the right one
+        $this->assertCount($mine->count(), $data['questions']); // every question, the right one too
+        $byStatus = collect($data['questions'])->countBy('status')->all();
+        $this->assertSame(['correct' => 1, 'wrong' => 1, 'unanswered' => $mine->count() - 2], array_merge(['correct' => 0, 'wrong' => 0, 'unanswered' => 0], $byStatus));
+        $this->assertSame('correct', collect($data['questions'])->firstWhere('id', (string) $right->question_id)['status']);
         $w = collect($data['questions'])->firstWhere('id', (string) $wrong->question_id);
         $this->assertSame('wrong', $w['status']);
         $this->assertSame($wrongKey, $w['selected']);
         $this->assertNotSame($wrongKey, $w['correctOption']);
         $this->assertSame($id, $w['attemptId']);
-        $this->assertSame('unanswered', collect($data['questions'])->firstWhere('id', '!=', (string) $wrong->question_id)['status']);
 
         // Another student sees only their own (none).
         $this->actingAs(User::factory()->create())->getJson("/api/v1/progress/topics/{$sub->topic_id}/mistakes")->assertOk()
@@ -229,7 +231,7 @@ class ProgressTest extends TestCase
 
     public function test_the_leaderboard_opens_on_the_profile_course(): void
     {
-        $me = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
         $this->takeTest($me, 10); // a Class 12 test
 
         $me->profile()->updateOrCreate([], ['current_class' => 12, 'active_track' => 'class']);
@@ -244,7 +246,7 @@ class ProgressTest extends TestCase
 
     public function test_my_tests_lists_only_the_profile_course(): void
     {
-        $me = User::factory()->create();
+        $me = $this->withPackages(User::factory()->create());
         $this->takeTest($me, 10); // a Class 12 test
 
         $me->profile()->updateOrCreate([], ['current_class' => 12, 'active_track' => 'class']);

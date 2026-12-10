@@ -77,7 +77,7 @@ class QuestionImagesTest extends TestCase
         $question = Question::query()->where('subtopic_id', $this->subtopic->id)->where('status', 'active')->firstOrFail();
         $this->actingAs($this->admin)->post("/api/v1/admin/questions/{$question->id}/options/C/image", ['image' => UploadedFile::fake()->image('c.png')])->assertOk();
 
-        $student = User::factory()->create();
+        $student = $this->withPackages(User::factory()->create());
         $attempt = $this->actingAs($student)->postJson('/api/v1/attempts', [
             'category' => 'class', 'class_id' => SchoolClass::query()->where('level', 12)->value('id'), 'board_id' => Board::query()->value('id'),
             'subject_id' => $this->subtopic->topic->subject_id, 'topic_id' => $this->subtopic->topic_id, 'subtopic_id' => $this->subtopic->id,

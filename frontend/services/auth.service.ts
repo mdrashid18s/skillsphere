@@ -29,7 +29,7 @@ export function checkEmailExists(email: string): Promise<{ exists: boolean; emai
 /** POST /auth/email/send-otp → issues OTP for inline email verification */
 export function sendEmailOtp(email: string): Promise<SignupResponse> {
   if (DEMO_MODE) return Promise.resolve({ email, resendAvailableIn: 30, demoOtp: "123456" });
-  return http.post<SignupResponse>("/auth/email/send-otp", { email });
+  return http.post<SignupResponse>("/auth/email/send-otp", { email }, { timeout: 45000 });
 }
 
 /** POST /auth/email/verify-code → verifies the OTP without creating a session */
@@ -47,7 +47,7 @@ export function verifyEmail(email: string, code: string): Promise<AuthSession> {
 /** POST /auth/email/resend (throttled server-side). */
 export function resendOtp(email: string): Promise<SignupResponse> {
   if (DEMO_MODE) return demoAuth.resendOtp(email);
-  return http.post<SignupResponse>("/auth/email/resend", { email });
+  return http.post<SignupResponse>("/auth/email/resend", { email }, { timeout: 45000 });
 }
 
 /** Password was right but the account uses 2-step sign-in: send the authenticator code with this challenge. */

@@ -11,7 +11,7 @@ import type { ReviewedQuestion, TestResult } from "@/types/result";
 import type { DashboardSummary, RecommendedTest } from "@/types/dashboard";
 import type { SkillScoreOverview, SubjectSkill, TopicMastery } from "@/types/skill";
 import type { AdaptiveEngineConfig, DifficultyScopeStats } from "@/types/adaptive";
-import type { AdminCatalog, AdminQuestion, AdminQuestionInput, AdminResultRow, AdminStudent, BulkImportRow, CatalogNode, CatalogPayloads, CatalogType, PlatformAnalytics, QuestionPayload } from "@/types/admin";
+import type { AdminCatalog, AdminQuestion, AdminQuestionInput, AdminResultRow, AdminStudent, CatalogNode, CatalogPayloads, CatalogType, PlatformAnalytics, QuestionPayload } from "@/types/admin";
 import { demoAdminCatalog, demoAdminCatalogSnapshot, demoDeleteCatalogItem, demoSaveCatalogItem } from "./adminCatalog";
 import { demoRules, setDemoRules } from "./rules";
 import { latency, loadDb, saveDb, uid, type DemoDB, type DemoUser, type ServerAttempt } from "./db";
@@ -702,14 +702,6 @@ export const demoAdmin = {
     const list = adminQuestions();
     const i = list.findIndex((q) => q.id === id);
     if (i >= 0) list.splice(i, 1);
-  },
-
-  async importQuestions(rows: BulkImportRow[]): Promise<{ imported: number; failed: number }> {
-    await latency(900);
-    requireAdmin();
-    const valid = rows.filter((r) => r.errors.length === 0);
-    for (const r of valid) upsertAdminQuestion(r.data as AdminQuestionInput);
-    return { imported: valid.length, failed: rows.length - valid.length };
   },
 
   /* ---------------------------------------------------------- catalog management */

@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Menu, Pin, PinOff, X, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/common/Avatar";
@@ -52,38 +53,61 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Which nav groups the person opened or closed, remembered on this device (keyed by the group's first link). */
-const GROUPS_KEY = "sidebar.groups";
+/** Which single collapsible nav group is currently open (remembered per portal on this device, keyed by its first link). */
 const groupKey = (g: NavGroup) => g.items[0]?.to ?? g.label;
 
 /**
- * Grouped navigation. To keep the menu short enough that it rarely needs a scrollbar, every group after the first
- * is a dropdown: open when the person opened it or (until they choose) when it holds the page they are on.
- * On the icon rail a scrollbar would squeeze the icons, so it is hidden there (the wheel and touch still scroll).
+ * Grouped navigation with accordion behaviour: the Overview group stays visible at top, and among all
+ * collapsible dropdown modules below it only one module is open at a time (opening another closes the previous).
  */
 export function SidebarNav({ groups, onNavigate, label }: { groups: NavGroup[]; onNavigate?: () => void; label: string }) {
   const { collapsed } = useSidebar();
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const storageKey = `sidebar.openGroup.${label.toLowerCase()}`;
+  const activeGroup = groups.slice(1).find((g) => g.items.some((n) => n.active));
+  const activeKey = activeGroup ? groupKey(activeGroup) : null;
 
-  // Read after mount so the server and first client render match.
+  // undefined = follow active route's module; string = single open module; null = all collapsible modules closed
+  const [chosenKey, setChosenKey] = useState<string | null | undefined>(undefined);
+  const prevActiveKey = useRef<string | null>(activeKey);
+
+  // Read saved open module after mount so SSR and initial client render match.
   useEffect(() => {
     try {
-      setChosen(JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "{}"));
-    } catch {
-      /* storage unavailable: everything follows the defaults */
-    }
-  }, []);
-
-  const flip = (key: string, open: boolean) =>
-    setChosen((prev) => {
-      const next = { ...prev, [key]: !open };
-      try {
-        localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
-      } catch {
-        /* not remembered, still works for this visit */
+      const saved = localStorage.getItem(storageKey);
+      if (saved !== null) {
+        setChosenKey(saved === "" ? null : saved);
       }
-      return next;
-    });
+    } catch {
+      /* storage unavailable: fall back to active route default */
+    }
+  }, [storageKey]);
+
+  // When navigating directly to a page inside a collapsible module, switch the single open module to match it.
+  useEffect(() => {
+    if (prevActiveKey.current !== activeKey) {
+      prevActiveKey.current = activeKey;
+      if (activeKey) {
+        setChosenKey(activeKey);
+        try {
+          localStorage.setItem(storageKey, activeKey);
+        } catch {
+          /* ignore storage failures */
+        }
+      }
+    }
+  }, [activeKey, storageKey]);
+
+  const openGroupKey = chosenKey !== undefined ? chosenKey : activeKey;
+
+  const flip = (key: string, isOpen: boolean) => {
+    const next = isOpen ? null : key;
+    setChosenKey(next);
+    try {
+      localStorage.setItem(storageKey, next ?? "");
+    } catch {
+      /* not remembered, still works for this visit */
+    }
+  };
 
   return (
     <nav
@@ -93,14 +117,14 @@ export function SidebarNav({ groups, onNavigate, label }: { groups: NavGroup[]; 
       {groups.map((g, gi) => {
         const key = groupKey(g);
         const first = gi === 0;
-        const open = first || (chosen[key] ?? g.items.some((n) => n.active));
+        const open = first || key === openGroupKey;
         const panelId = `nav-group-${key.replace(/[^a-z0-9]+/gi, "-")}`;
         return (
         <div key={key} className={cn(first ? "" : collapsed ? "mt-3" : "mt-2")}>
           {collapsed ? (
             !first && <span className="mx-auto mb-2 block h-px w-6 bg-navy-100" aria-hidden />
           ) : first ? (
-            <p className="mb-1.5 whitespace-nowrap px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-500">{g.label}</p>
+            g.label && <p className="mb-1.5 whitespace-nowrap px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-500">{g.label}</p>
           ) : (
             <button
               type="button"
@@ -124,20 +148,19 @@ export function SidebarNav({ groups, onNavigate, label }: { groups: NavGroup[]; 
                   title={collapsed ? n.label : undefined}
                   aria-current={n.active ? "page" : undefined}
                   className={cn(
-                    "group relative flex h-10 items-center rounded-lg text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+                    "group relative flex h-10 items-center rounded-lg text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
                     collapsed ? "mx-auto w-10 justify-center" : "gap-3 px-3",
-                    n.active ? "font-semibold text-white" : "font-medium text-navy-600 hover:bg-navy-50 hover:text-navy-900",
+                    // The clicked item turns active at once; only the hover tint fades.
+                    n.active ? "font-semibold text-white" : "font-medium text-navy-600 transition-colors duration-150 hover:bg-navy-50 hover:text-navy-900",
                   )}
                 >
-                  {/* Brand navy pill on the active item (the same fill as the primary button); it glides to the new item on navigation. */}
+                  {/* Brand navy pill on the active item (the same fill as the primary button); it simply appears on the clicked item (no sliding). */}
                   {n.active && (
-                    <motion.span
-                      layoutId={`pill-${label}`}
+                    <span
                       className="absolute inset-0 rounded-lg bg-accent-400 shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      transition={{ type: "spring", stiffness: 480, damping: 40 }}
                     />
                   )}
-                  <n.icon className={cn("relative h-[18px] w-[18px] shrink-0 transition-colors", n.active ? "text-white" : "text-navy-400 group-hover:text-navy-700")} strokeWidth={n.active ? 2.2 : 1.9} />
+                  <n.icon className={cn("relative h-[18px] w-[18px] shrink-0", n.active ? "text-white" : "text-navy-400 transition-colors group-hover:text-navy-700")} strokeWidth={n.active ? 2.2 : 1.9} />
                   <span className={collapsed ? "sr-only" : "relative truncate whitespace-nowrap"}>{n.label}</span>
                 </Link>
               </li>
@@ -231,8 +254,10 @@ const OPEN = 260;
 
 /** Desktop: an icon rail that opens on hover, or stays open when pinned. Mobile: a slide-in drawer. */
 export function PortalFrame({ sidebar, header, children, drawer, setDrawer }: { sidebar: ReactNode; header: ReactNode; children: ReactNode; drawer: boolean; setDrawer: (o: boolean) => void }) {
+  const pathname = usePathname();
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -241,6 +266,7 @@ export function PortalFrame({ sidebar, header, children, drawer, setDrawer }: { 
     } catch {
       /* storage blocked: start unpinned */
     }
+    return () => clearTimeout(leaveTimer.current);
   }, []);
 
   const togglePin = () =>
@@ -253,24 +279,88 @@ export function PortalFrame({ sidebar, header, children, drawer, setDrawer }: { 
       return !p;
     });
 
-  const open = pinned || hover;
-  const enter = () => {
+  const enter = useCallback(() => {
     clearTimeout(leaveTimer.current);
+    leaveTimer.current = undefined;
     setHover(true);
-  };
-  const leave = () => {
+  }, []);
+
+  const leave = useCallback(() => {
+    if (leaveTimer.current) return;
+    leaveTimer.current = setTimeout(() => {
+      leaveTimer.current = undefined;
+      setHover(false);
+    }, 120);
+  }, []);
+
+  const leaveNow = useCallback(() => {
     clearTimeout(leaveTimer.current);
-    leaveTimer.current = setTimeout(() => setHover(false), 120);
-  };
+    leaveTimer.current = undefined;
+    setHover(false);
+  }, []);
+
+  // Reset transient hover state on route transitions (e.g. login / onboarding -> dashboard) unless genuinely hovered.
+  useEffect(() => {
+    if (!asideRef.current?.matches(":hover")) leaveNow();
+  }, [pathname, leaveNow]);
+
+  // Self-heal if Chromium misses mouseleave (fast edge exit, tab switch, touch tap, modal overlay).
+  useEffect(() => {
+    if (!hover || pinned) return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const el = asideRef.current;
+      if (!el || el.contains(e.target as Node)) return;
+      const r = el.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+        leave();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (!asideRef.current?.contains(e.target as Node)) leaveNow();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") leaveNow();
+    };
+    const onVisibility = () => {
+      if (document.hidden) leaveNow();
+    };
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", leaveNow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", leaveNow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [hover, pinned, leave, leaveNow]);
+
+  const open = pinned || hover;
 
   return (
     <div className={cn("min-h-screen transition-[padding] duration-200 print:pl-0", pinned ? "lg:pl-[260px]" : "lg:pl-[72px]")}>
       <SidebarContext.Provider value={{ collapsed: !open, pinned, togglePin }}>
         <aside
-          onMouseEnter={enter}
-          onMouseLeave={leave}
-          onFocus={enter}
-          onBlur={leave}
+          ref={asideRef}
+          onPointerEnter={(e) => {
+            if (e.pointerType !== "touch") enter();
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType !== "touch") leave();
+          }}
+          onFocus={(e) => {
+            // Only expand for keyboard Tab focus (:focus-visible), never clicks or route-change focus restoration.
+            if (!pinned && e.target instanceof Element && e.target.matches(":focus-visible")) enter();
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null) && !asideRef.current?.matches(":hover")) {
+              leave();
+            }
+          }}
           style={{ width: open ? OPEN : RAIL }}
           className={cn(
             "fixed inset-y-0 left-0 z-40 hidden flex-col overflow-hidden px-3 pb-4 transition-[width,box-shadow] duration-200 ease-out lg:flex print:!hidden",

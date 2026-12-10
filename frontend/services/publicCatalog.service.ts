@@ -3,7 +3,7 @@ import type { TestSummaryConfig } from "@/types/test";
 import type { SubjectIcon } from "@/types/admin";
 import { http } from "./http";
 
-/** Public (no sign-in) catalog used by /tests/class and /tests/entrance. */
+/** Public (no sign-in) catalog used by /classes and /tests/entrance. */
 export interface PublicClass {
   slug: string;
   name: string;

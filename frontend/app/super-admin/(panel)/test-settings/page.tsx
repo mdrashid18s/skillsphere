@@ -8,6 +8,9 @@ import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { useToast } from "@/contexts/ToastContext";
 import { RequirePermission } from "@/components/admin/AdminShell";
+import { FreeTestsCard } from "@/components/admin/FreeTestsCard";
+import { useAuth } from "@/contexts/AuthContext";
+import { can } from "@/utils/rbac";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
@@ -68,6 +71,7 @@ function validate(v: Global): Errors {
 
 export default function TestSettingsPage() {
   const toast = useToast();
+  const { user } = useAuth();
   const { data, loading, error, reload } = useAsync(() => adminService.testRules(), []);
   const [v, setV] = useState<Global | null>(null);
   const [courses, setCourses] = useState<CourseTestRules[]>([]);
@@ -105,8 +109,8 @@ export default function TestSettingsPage() {
   };
 
   return (
-    <RequirePermission perm="tests.configure">
-      <PageHeader title="Test settings" description="Questions, time limit and marking for every class and exam." />
+    <RequirePermission perm="test_settings">
+      <PageHeader title="Test settings" description="Questions, time limit, marking, screen lock and free tests for every class and exam." />
       {loading ? (
         <CardSkeleton lines={6} className="max-w-5xl" />
       ) : error ? (
@@ -180,6 +184,12 @@ export default function TestSettingsPage() {
             </form>
 
             <CourseRules courses={courses} global={v} onSaved={apply} />
+
+            {can(user, "plans") && (
+              <div className="max-w-xl">
+                <FreeTestsCard />
+              </div>
+            )}
           </div>
         )
       )}
@@ -238,13 +248,13 @@ function CourseRules({ courses, global, onSaved }: { courses: CourseTestRules[];
         title="Course-wise rules"
         subtitle={`Give a class or entrance exam its own time and marking (e.g. +4 / −1 for JEE, no negative marking for school classes). ${customCount ? `${customCount} course${customCount === 1 ? "" : "s"} customised.` : "All courses use the default rules."}`}
         action={
-          <div role="tablist" className="no-hover inline-flex rounded-xl border border-navy-100 bg-white p-1">
+          <div role="tablist" className="no-hover grid grid-cols-2 rounded-xl border border-navy-100 bg-white p-1 sm:inline-flex">
             {(
               [
-                ["exam", "Entrance exams", Trophy],
-                ["class", "Classes", GraduationCap],
+                ["exam", "Entrance exams", Trophy, "Entrance"],
+                ["class", "Classes", GraduationCap, "Classes"],
               ] as const
-            ).map(([k, label, Icon]) => (
+            ).map(([k, label, Icon, short]) => (
               <button
                 key={k}
                 role="tab"
@@ -253,9 +263,11 @@ function CourseRules({ courses, global, onSaved }: { courses: CourseTestRules[];
                   setTab(k);
                   setEditing(null);
                 }}
-                className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition", tab === k ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}
+                className={cn("flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition sm:px-3 sm:text-sm", tab === k ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}
               >
-                <Icon className={cn("h-4 w-4", tab === k && "text-royal-300")} /> {label}
+                <Icon className={cn("h-4 w-4 shrink-0", tab === k && "text-royal-300")} />
+                <span className="min-[400px]:hidden">{short}</span>
+                <span className="hidden min-[400px]:inline">{label}</span>
               </button>
             ))}
           </div>
@@ -349,11 +361,12 @@ function CourseRow({ course, global, open, onToggle, onSaved }: { course: Course
           <p className="font-semibold text-navy-900">{course.name}</p>
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", course.override ? "border border-accent-300 bg-accent-50 text-royal-800" : "bg-navy-50 text-navy-500")}>{course.override ? "Custom" : "Default"}</span>
         </div>
-        <dl className="grid flex-1 grid-cols-3 gap-2 text-xs sm:grid-cols-4 xl:grid-cols-8">
+        {/* Phones: two per row, each "label … value" on one line; tablets up: small tiles. */}
+        <dl className="grid flex-1 grid-cols-2 gap-1.5 text-xs sm:grid-cols-4 sm:gap-2 xl:grid-cols-8">
           {OVERRIDE_FIELDS.map(({ k, label }) => (
-            <div key={k} className={cn("rounded-lg px-2.5 py-1.5", o[k] !== undefined ? "bg-accent-50 ring-1 ring-inset ring-accent-200" : "bg-surface")}>
-              <dt className="text-navy-500">{label}</dt>
-              <dd className="font-semibold text-navy-900">{show(k)}</dd>
+            <div key={k} className={cn("flex min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 sm:block", o[k] !== undefined ? "bg-accent-50 ring-1 ring-inset ring-accent-200" : "bg-surface")}>
+              <dt className="min-w-0 break-words leading-tight text-navy-500 sm:truncate">{label}</dt>
+              <dd className="shrink-0 font-semibold text-navy-900">{show(k)}</dd>
             </div>
           ))}
         </dl>

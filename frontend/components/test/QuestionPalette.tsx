@@ -8,7 +8,7 @@ const STYLE = {
   not_visited: "bg-white text-navy-500 ring-1 ring-inset ring-navy-200 hover:ring-navy-300",
   unanswered: "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-500/30",
   answered: "bg-success-500 text-white",
-  // "Review later": light pink with deep pink text (+ green dot when also answered).
+  // "Review later": light grey with dark slate text (+ green dot when also answered).
   marked: "bg-review-200 text-review-700 ring-1 ring-inset ring-review-300",
   answered_marked: "bg-review-200 text-review-700 ring-1 ring-inset ring-review-300",
 } as const;

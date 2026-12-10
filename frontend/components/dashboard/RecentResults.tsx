@@ -69,10 +69,10 @@ export function RecentResults({ items }: { items: AttemptListItem[] }) {
         const pct = r.maxScore > 0 ? (Math.max(0, r.score) / r.maxScore) * 100 : 0;
         return (
           <li key={r.id}>
-            <Link href={href(r.status === "in_progress" ? `/test/${r.id}` : `/results/${r.id}`)} className="group -mx-2 flex items-center gap-4 rounded-xl px-2 py-3 transition hover:bg-navy-50/70">
+            <Link href={href(r.status === "in_progress" ? `/test/${r.id}` : `/results/${r.id}`)} className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-3 sm:gap-4 transition hover:bg-navy-50/70">
               <ScoreProgressCircle pct={pct} inProgress={r.status === "in_progress"} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-navy-900">{r.title}</p>
+                <p className="break-words text-sm font-semibold leading-snug text-navy-900 sm:line-clamp-1">{r.title}</p>
                 <p className="mt-0.5 flex items-center gap-2 text-xs text-navy-500">
                   {r.status === "in_progress" ? (
                     <span className="inline-flex items-center gap-1 text-primary-700">

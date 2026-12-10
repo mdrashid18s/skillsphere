@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, CheckCircle2, GraduationCap, Trophy } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/utils/cn";
+import { catalogListPath } from "@/utils/catalogPaths";
 import { SectionHeading } from "./SectionHeading";
 import { useCatalogFacts } from "./useCatalogFacts";
 
@@ -12,7 +13,7 @@ export function Categories() {
   const f = useCatalogFacts();
   const CATS = [
     {
-      intent: "class",
+      intent: "class" as const,
       tone: "tone-info",
       icon: GraduationCap,
       title: "School classes",
@@ -23,7 +24,7 @@ export function Categories() {
       cta: "See class tests",
     },
     {
-      intent: "entrance",
+      intent: "entrance" as const,
       tone: "tone-violet",
       icon: Trophy,
       title: "Entrance exams",
@@ -43,7 +44,7 @@ export function Categories() {
           {CATS.map((c, i) => (
             <motion.div key={c.intent} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ delay: i * 0.08 }}>
               <Link
-                href={`/tests/${c.intent}`}
+                href={catalogListPath(c.intent)}
                 title={`${c.title} — ${c.tag} on SkillSphere`}
                 aria-label={`Explore ${c.title}: ${c.tag}`}
                 className={cn("group tint flex h-full flex-col rounded-3xl border p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift sm:p-7", c.tone)}

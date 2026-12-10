@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\LocalTime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -83,10 +84,58 @@ class ActivityController extends Controller
         return response()->json(null, 204);
     }
 
-    /** GET /admin/activity?userId=&sessionId=&category=&action=&status=&q=&from=&to=&page= */
+    /** GET /admin/activity?userId=&sessionId=&category=&action=&status=&q=&from=&to=&days=&page= */
     public function index(Request $request): JsonResponse
     {
-        $f = $request->validate([
+        $f = $this->validatedFilters($request, true);
+
+        $page = $this->filteredQuery($f)
+            ->orderByDesc('id')
+            ->paginate($f['perPage'] ?? 50);
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (ActivityLog $a) => $a->toApi()),
+            'meta' => ['page' => $page->currentPage(), 'perPage' => $page->perPage(), 'total' => $page->total()],
+        ]);
+    }
+
+    /** GET /admin/activity/dates — distinct local dates (newest first) with event counts for the current filters. */
+    public function dates(Request $request): JsonResponse
+    {
+        $f = $this->validatedFilters($request, false);
+        $counts = [];
+
+        $timestamps = $this->filteredQuery($f)
+            ->orderByDesc('created_at')
+            ->limit(15000)
+            ->toBase()
+            ->pluck('created_at');
+
+        // Stored UTC → local date. Plain strings and one conversion per minute (not a Carbon object per row).
+        $utc = new \DateTimeZone('UTC');
+        $local = new \DateTimeZone(LocalTime::zone());
+        $byMinute = [];
+        foreach ($timestamps as $ts) {
+            if ($ts === null) {
+                continue;
+            }
+            $minute = substr((string) $ts, 0, 16);
+            $d = $byMinute[$minute] ??= (new \DateTimeImmutable($minute, $utc))->setTimezone($local)->format('Y-m-d');
+            $counts[$d] = ($counts[$d] ?? 0) + 1;
+        }
+
+        $rows = [];
+        foreach ($counts as $date => $count) {
+            $rows[] = ['date' => $date, 'count' => $count];
+        }
+
+        return $this->ok($rows);
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedFilters(Request $request, bool $withPaging): array
+    {
+        $rules = [
             'userId' => ['nullable', 'integer'],
             'sessionId' => ['nullable', 'string', 'max:100'],
             'userType' => ['nullable', 'string', 'max:50'],
@@ -96,30 +145,39 @@ class ActivityController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'page' => ['nullable', 'integer', 'min:1'],
-            'perPage' => ['nullable', 'integer', 'min:10', 'max:200'],
-        ]);
+            'days' => ['nullable', 'integer', 'min:1', 'max:90'],
+        ];
+        if ($withPaging) {
+            $rules['page'] = ['nullable', 'integer', 'min:1'];
+            $rules['perPage'] = ['nullable', 'integer', 'min:10', 'max:200'];
+        }
 
-        $page = ActivityLog::query()
+        return $request->validate($rules);
+    }
+
+    /** @param array<string, mixed> $f */
+    private function filteredQuery(array $f): Builder
+    {
+        $since = null;
+        if (! empty($f['days']) && empty($f['from']) && empty($f['sessionId'])) {
+            $days = (int) $f['days'];
+            $since = $days === 1 ? LocalTime::startOfDayUtc() : now()->subDays($days);
+        }
+
+        return ActivityLog::query()
             ->when($f['userId'] ?? null, fn ($q, $v) => $q->where('user_id', $v))
             ->when($f['sessionId'] ?? null, fn ($q, $v) => $q->where('session_id', $v))
             ->when($f['userType'] ?? null, fn ($q, $v) => $q->where('user_type', $v))
             ->when($f['category'] ?? null, fn ($q, $v) => $q->where('event_category', $v))
             ->when($f['action'] ?? null, fn ($q, $v) => $q->where('event_action', $v))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
+            ->when($since, fn ($q, $v) => $q->where('created_at', '>=', $v))
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', LocalTime::startOfDayUtc($v)))
             ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', LocalTime::endOfDayUtc($v)))
             ->when($f['q'] ?? null, function ($q, $v) {
                 $like = '%'.addcslashes($v, '%_\\').'%';
                 $q->where(fn ($w) => $w->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('page_url', 'like', $like)->orWhere('event_label', 'like', $like));
-            })
-            ->orderByDesc('id')
-            ->paginate($f['perPage'] ?? 50);
-
-        return response()->json([
-            'data' => collect($page->items())->map(fn (ActivityLog $a) => $a->toApi()),
-            'meta' => ['page' => $page->currentPage(), 'perPage' => $page->perPage(), 'total' => $page->total()],
-        ]);
+            });
     }
 
     /**

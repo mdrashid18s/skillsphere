@@ -12,6 +12,7 @@ import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Card, CardHeader } from "@/components/common/Card";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
+import { StatStrip, StatStripItem } from "@/components/dashboard/StatStrip";
 import { cn } from "@/utils/cn";
 
 interface ContentHealth {
@@ -43,7 +44,7 @@ export default function ContentHealthPage() {
   const topicsPager = usePagination(rows, 20);
 
   return (
-    <RequirePermission perm="catalog.manage">
+    <RequirePermission perm="content_health">
       <PageHeader
         title="Content health"
         description={data ? `Active questions per topic against the ${data.target}-question test size.` : "Questions and notes per class, exam and topic."}
@@ -60,29 +61,17 @@ export default function ContentHealthPage() {
         <ErrorState message={error?.message ?? "Couldn't load content health."} onRetry={reload} />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { l: "Topics", v: data.summary.topics, i: FileQuestion, tone: "tone-indigo" },
-              { l: "Ready (full test)", v: data.summary.ready, i: CheckCircle2, tone: "tone-success" },
-              { l: "With no questions", v: data.summary.empty, i: AlertTriangle, tone: "tone-danger" },
-              { l: "Questions still needed", v: data.summary.questionsNeeded, i: Upload, tone: "tone-warning" },
-            ].map((x) => (
-              <div key={x.l} className={`rounded-2xl border border-navy-100 bg-white p-5 shadow-card ${x.tone}`}>
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-navy-400">{x.l}</p>
-                  <span className="grid h-9 w-9 place-items-center rounded-xl icon-chip">
-                    <x.i className="h-4 w-4" />
-                  </span>
-                </div>
-                <p className="mt-2 font-display text-2xl font-bold tabular-nums text-navy-900">{x.v.toLocaleString("en-IN")}</p>
-              </div>
-            ))}
-          </div>
+          <StatStrip className="grid-cols-2 lg:grid-cols-4">
+            <StatStripItem tone="indigo" icon={<FileQuestion />} label="Topics" value={data.summary.topics.toLocaleString("en-IN")} />
+            <StatStripItem tone="success" icon={<CheckCircle2 />} label="Ready (full test)" value={data.summary.ready.toLocaleString("en-IN")} />
+            <StatStripItem tone="danger" icon={<AlertTriangle />} label="With no questions" value={data.summary.empty.toLocaleString("en-IN")} />
+            <StatStripItem tone="warning" icon={<Upload />} label="Questions still needed" value={data.summary.questionsNeeded.toLocaleString("en-IN")} />
+          </StatStrip>
 
           <Card>
             <CardHeader title="By class and exam" subtitle="Questions in the bank, topics ready for a full test, and notes uploaded" />
-            <div className="overflow-x-auto px-2 pb-2 sm:px-4 sm:pb-4">
-              <table className="w-full min-w-[640px] text-sm">
+            <div className="stack-table overflow-x-auto px-2 pb-2 sm:px-4 sm:pb-4">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-navy-400">
                     <th className="px-2 py-2">Class / exam</th>
@@ -152,8 +141,8 @@ export default function ContentHealthPage() {
                 </label>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
+            <div className="stack-table overflow-x-auto">
+              <table className="w-full text-sm">
                 <thead className="border-b border-navy-100 bg-surface">
                   <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-navy-400">
                     <th className="px-4 py-2.5">Topic</th>

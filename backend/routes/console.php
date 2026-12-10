@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\WeeklyDigestNotification;
 use App\Services\Scoring\ParentReportService;
 use App\Services\Scoring\StreakReminderService;
+use App\Services\Subscriptions\RazorpaySyncService;
 use App\Services\Testing\AttemptService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -81,5 +82,19 @@ Schedule::call(function () {
     }
 })->daily()->name('prune-parent-report-pdfs');
 
-// Sign-ups never verified within 7 days are removed (their email can be used again).
-Schedule::call(fn () => User::query()->where('role', User::ROLE_STUDENT)->whereNull('email_verified_at')->where('created_at', '<', now()->subDays(7))->delete())->daily()->name('prune-unverified-users');
+// Sign-ups not verified with the OTP within 24 hours are removed for good (their email can be used again).
+Schedule::call(fn () => User::query()->where('role', User::ROLE_STUDENT)->whereNull('email_verified_at')->where('created_at', '<', now()->subDay())->delete())->hourly()->name('prune-unverified-users');
+
+/*
+| Periodic Razorpay synchronization for pending payments (interval configurable via RAZORPAY_SYNC_CRON).
+| Updates local payment records, activates captured subscriptions and skips finalized transactions.
+*/
+Artisan::command('payments:sync-razorpay', function (RazorpaySyncService $sync) {
+    $res = $sync->syncPending(null, 'cron');
+    $this->info("Razorpay sync: checked={$res['checked']}, updated={$res['updated']}, pending={$res['stillPending']}, failed={$res['failedToSync']}.");
+})->purpose('Synchronize pending Razorpay payments with Razorpay API');
+
+Schedule::call(fn () => Artisan::call('payments:sync-razorpay'))
+    ->cron((string) config('services.razorpay.sync_cron', '*/5 * * * *'))
+    ->name('payments-sync-razorpay')
+    ->withoutOverlapping();

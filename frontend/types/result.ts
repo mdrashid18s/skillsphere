@@ -25,8 +25,12 @@ export interface TestResult {
   score: number;
   maxScore: number;
   correct: number;
+  /** Multiple-correct answers that were partly right (some right options, none wrong); counted in incorrect too. */
+  partial?: number;
   incorrect: number;
   unattempted: number;
+  /** The test's marking and the marks each group earned (fromWrong is 0 or below). */
+  marks?: { perQuestion: number; negative: number; fromCorrect: number; fromWrong: number; fromPartial: number };
   accuracy: number; // correct / attempted * 100
   timeTakenSeconds: number;
   durationSeconds: number;
@@ -51,11 +55,22 @@ export interface ReviewedQuestion {
   imageUrl?: string | null;
   /** The student already reported this question. */
   reported?: boolean;
+  /** Rich text from the question editor (cleaned on the server). */
+  textHtml?: string | null;
   textHi?: string | null;
-  options: { key: OptionKey; text: string; textHi?: string | null; imageUrl?: string | null }[];
-  selected: OptionKey | null;
-  correctOption: OptionKey;
+  options: { key: OptionKey; text: string; html?: string | null; textHi?: string | null; imageUrl?: string | null }[];
+  /** "single_correct" | "multiple_correct". */
+  type?: string;
+  /** More than one option is correct. */
+  multiple?: boolean;
+  /** "B", or every ticked option of a multiple-correct question ("AC"). */
+  selected: string | null;
+  /** "B", or every correct option of a multiple-correct question ("AC"). */
+  correctOption: string;
+  /** Marks this answer earned (partial or minus too); null = not answered or an older result. */
+  score?: number | null;
   explanation: string;
+  explanationHtml?: string | null;
   explanationHi?: string | null;
   topic: string;
   difficulty: Difficulty;

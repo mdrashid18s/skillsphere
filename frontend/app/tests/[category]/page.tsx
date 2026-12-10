@@ -1,22 +1,23 @@
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/JsonLd";
 import { breadcrumbJsonLd, fetchCatalog, pageUrl, webPageJsonLd } from "@/utils/seo";
+import { catalogItemPath, catalogListPath } from "@/utils/catalogPaths";
 import TestsCategoryClient from "./TestsCategoryClient";
 
 export const revalidate = 300;
 
-/** SSR entry for /tests/class and /tests/entrance so Googlebot gets full rendered HTML and clean schemas. */
+/** SSR entry for /classes and /tests/entrance so Googlebot gets full rendered HTML and clean schemas. */
 export default async function TestsCategoryPage({ params }: { params: Promise<{ category: string }> }) {
   const { category } = await params;
   if (category !== "class" && category !== "entrance") notFound();
 
   const initialData = await fetchCatalog();
   const isEntrance = category === "entrance";
-  const path = `/tests/${category}`;
+  const path = catalogListPath(category);
   const label = isEntrance ? "Entrance Exams" : "Classes";
   const items = isEntrance
-    ? (initialData?.exams ?? []).map((e, i) => ({ "@type": "ListItem", position: i + 1, name: e.shortName, url: pageUrl(`/tests/entrance/${e.slug}`) }))
-    : (initialData?.classes ?? []).map((cls, i) => ({ "@type": "ListItem", position: i + 1, name: cls.name, url: pageUrl(`/tests/class/${cls.slug}`) }));
+    ? (initialData?.exams ?? []).map((e, i) => ({ "@type": "ListItem", position: i + 1, name: e.shortName, url: pageUrl(catalogItemPath("entrance", e.slug)) }))
+    : (initialData?.classes ?? []).map((cls, i) => ({ "@type": "ListItem", position: i + 1, name: cls.name, url: pageUrl(catalogItemPath("class", cls.slug)) }));
 
   const pageSchema = webPageJsonLd({
     name: `${label} · SkillSphere`,

@@ -16,15 +16,16 @@ export function WhyChoose() {
     <section id="about" className="scroll-mt-20 bg-white py-16 sm:py-20">
       <div className="container">
         <SectionHeading eyebrow="Why SkillSphere" title="Everything you need to prepare well" description="Made for school students and exam aspirants, so every test teaches you something." />
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Phones: two compact cards per row (icon on top); tablets up: icon beside the text. */}
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {ITEMS.map((it) => (
-            <div key={it.title} data-card className={cn("tint flex gap-4 rounded-2xl border bg-white p-5 shadow-card", it.tone)}>
-              <span className="icon-chip grid h-11 w-11 shrink-0 place-items-center rounded-xl">
+            <div key={it.title} data-card className={cn("tint flex min-w-0 flex-col gap-3 rounded-2xl border bg-white p-4 shadow-card sm:flex-row sm:gap-4 sm:p-5", it.tone)}>
+              <span className="icon-chip grid h-10 w-10 shrink-0 place-items-center rounded-xl sm:h-11 sm:w-11">
                 <it.icon className="h-5 w-5" />
               </span>
-              <div>
-                <h3 className="font-semibold text-navy-900">{it.title}</h3>
-                <p className="mt-1 text-[13.5px] leading-relaxed text-navy-500">{it.body}</p>
+              <div className="min-w-0">
+                <h3 className="text-[14px] font-semibold leading-snug text-navy-900 sm:text-base">{it.title}</h3>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-navy-500 sm:text-[13.5px]">{it.body}</p>
               </div>
             </div>
           ))}

@@ -29,7 +29,7 @@ class AttemptFlowTest extends TestCase
         parent::setUp();
         $this->seed(CatalogSeeder::class);
         (new SampleQuestionSeeder)->run(8);
-        $this->student = User::factory()->create();
+        $this->student = $this->withPackages(User::factory()->create());
     }
 
     private function selection(): array
@@ -70,7 +70,7 @@ class AttemptFlowTest extends TestCase
 
     public function test_two_submissions_same_day_and_subject_share_one_analytics_row(): void
     {
-        $other = User::factory()->create();
+        $other = $this->withPackages(User::factory()->create());
         foreach ([$this->student, $other] as $user) {
             $id = $this->actingAs($user)->postJson('/api/v1/attempts', $this->selection())->assertCreated()->json('data.id');
             $this->postJson("/api/v1/attempts/{$id}/submit")->assertOk();
@@ -107,7 +107,8 @@ class AttemptFlowTest extends TestCase
 
         $restored = $this->getJson("/api/v1/attempts/{$attempt['id']}")->assertOk()->json('data');
         $this->assertSame(15, collect($restored['answers'])->whereNotNull('selected')->count());
-        $this->assertTrue($restored['answers'][3]['markedForReview']);
+        // Question 4 was marked for review but has an answer: it is simply answered.
+        $this->assertFalse($restored['answers'][3]['markedForReview']);
 
         // Review is not available before submission.
         $this->getJson("/api/v1/results/{$attempt['id']}/review")->assertStatus(409);
@@ -216,23 +217,22 @@ class AttemptFlowTest extends TestCase
         $this->assertTrue($model->submitted_at->lessThan($model->expires_at));
 
         // A normal submit has no reason; an unknown reason is refused.
-        $second = $this->actingAs(User::factory()->create())->postJson('/api/v1/attempts', $this->selection())->assertCreated()->json('data');
+        $second = $this->actingAs($this->withPackages(User::factory()->create()))->postJson('/api/v1/attempts', $this->selection())->assertCreated()->json('data');
         $this->postJson("/api/v1/attempts/{$second['id']}/submit", ['reason' => 'bored'])->assertUnprocessable();
         $this->postJson("/api/v1/attempts/{$second['id']}/submit")->assertOk()->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.submitReason', null);
     }
 
-    public function test_review_later_questions_are_saved_when_the_test_is_submitted(): void
+    public function test_review_later_is_only_for_unanswered_questions(): void
     {
         $attempt = $this->start();
         $this->saveAnswer($attempt, 0, ['marked_for_review' => true])->assertOk();
         $this->saveAnswer($attempt, 1, ['selected_option' => null, 'marked_for_review' => true])->assertOk();
-        $this->saveAnswer($attempt, 2)->assertOk();
 
-        $this->getJson('/api/v1/bookmarks/ids')->assertOk()->assertJsonCount(0, 'data');
+        // Question 1 has an answer, so it is simply "answered"; question 2 stays marked.
+        $answers = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail()->answers();
+        $this->assertFalse((clone $answers)->where('question_id', $attempt['questions'][0]['id'])->value('marked_for_review'));
+        $this->assertTrue($answers->where('question_id', $attempt['questions'][1]['id'])->value('marked_for_review'));
         $this->postJson("/api/v1/attempts/{$attempt['id']}/submit")->assertOk();
-
-        $saved = $this->getJson('/api/v1/bookmarks/ids')->assertOk()->json('data');
-        $this->assertEqualsCanonicalizing([(string) $attempt['questions'][0]['id'], (string) $attempt['questions'][1]['id']], $saved);
     }
 
     public function test_the_server_submits_once_the_warnings_are_used_up(): void
@@ -263,7 +263,7 @@ class AttemptFlowTest extends TestCase
     public function test_students_cannot_access_other_students_attempts(): void
     {
         $attempt = $this->start();
-        $other = User::factory()->create();
+        $other = $this->withPackages(User::factory()->create());
         $this->actingAs($other)->getJson("/api/v1/attempts/{$attempt['id']}")->assertNotFound();
         $this->actingAs($other)->postJson("/api/v1/attempts/{$attempt['id']}/submit")->assertNotFound();
     }

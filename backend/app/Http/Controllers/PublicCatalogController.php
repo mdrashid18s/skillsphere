@@ -9,13 +9,14 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Services\Testing\TestRules;
+use App\Support\QuestionStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
 /**
  * Public (no sign-in) catalog for the marketing pages:
- *   /tests/class, /tests/entrance           → every class / exam with its plan
- *   /tests/class/{slug}, /tests/entrance/{slug} → subjects → topics and the free topic tests
+ *   /classes, /tests/entrance               → every class / exam with its plan
+ *   /classes/{slug}, /tests/entrance/{slug}  → subjects → topics and the free topic tests
  * Only active items are shown. Read straight from the database, so edits show immediately.
  */
 class PublicCatalogController extends Controller
@@ -27,6 +28,7 @@ class PublicCatalogController extends Controller
     public static function flushCache(): void
     {
         Cache::increment(self::CACHE_VERSION_KEY);
+        QuestionStats::flush();
     }
 
     /** GET /public/catalog */
@@ -35,7 +37,8 @@ class PublicCatalogController extends Controller
         $v = (int) Cache::get(self::CACHE_VERSION_KEY, 1);
 
         return $this->ok(Cache::remember("public:catalog:v{$v}:index", 120, function () {
-            $questions = fn (string $col) => Question::query()->where('status', 'active')->whereNotNull($col)->groupBy($col)->selectRaw("{$col} AS k, COUNT(*) AS n")->pluck('n', 'k');
+            // Live questions per class / exam; kept until a question changes (the rest here refreshes every 2 minutes).
+            $questions = fn (string $col) => QuestionStats::remember("live-by-{$col}", fn () => Question::query()->where('status', 'active')->whereNotNull($col)->groupBy($col)->selectRaw("{$col} AS k, COUNT(*) AS n")->pluck('n', 'k')->map(fn ($n) => (int) $n)->all());
             $byClass = $questions('class_id');
             $byExam = $questions('entrance_exam_id');
             $plans = Plan::query()->where('is_active', true)->get();
@@ -85,8 +88,8 @@ class PublicCatalogController extends Controller
                 ->with(['topics' => fn ($q) => $q->where('is_active', true)])
                 ->get();
             // Active questions per topic (tests are per topic).
-            $counts = Question::query()->where('status', 'active')->whereIn('subject_id', $subjects->pluck('id'))
-                ->groupBy('topic_id')->selectRaw('topic_id AS k, COUNT(*) AS n')->pluck('n', 'k');
+            $counts = QuestionStats::remember("live-topic-counts:{$category}:{$owner->id}", fn () => Question::query()->where('status', 'active')->whereIn('subject_id', $subjects->pluck('id'))
+                ->groupBy('topic_id')->selectRaw('topic_id AS k, COUNT(*) AS n')->pluck('n', 'k')->map(fn ($n) => (int) $n)->all());
             $plan = Plan::query()->where('is_active', true)->where($isClass ? 'class_id' : 'entrance_exam_id', $owner->id)->first();
             $rules = $this->rules->toApi($isClass ? $owner->id : null, $isClass ? null : $owner->id);
 

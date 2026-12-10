@@ -15,6 +15,13 @@ class Note extends Model
 {
     protected $fillable = ['class_id', 'entrance_exam_id', 'subject_id', 'topic_id', 'title', 'body', 'file_path', 'file_name', 'file_size', 'is_free', 'is_active', 'display_order', 'created_by'];
 
+    /** Plans promise notes only where active notes exist (Plan::promisedFeatures): read that again after a change. */
+    protected static function booted(): void
+    {
+        static::saved(fn () => Plan::forgetCoursesWithNotes());
+        static::deleted(fn () => Plan::forgetCoursesWithNotes());
+    }
+
     protected function casts(): array
     {
         return ['is_free' => 'boolean', 'is_active' => 'boolean', 'file_size' => 'integer', 'display_order' => 'integer'];

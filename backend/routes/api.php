@@ -2,35 +2,50 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\BadgeSettingsController;
 use App\Http\Controllers\Admin\CatalogController as AdminCatalogController;
 use App\Http\Controllers\Admin\ContactMessageController;
 use App\Http\Controllers\Admin\ContentHealthController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\ManagedTestController;
 use App\Http\Controllers\Admin\NoteController as AdminNoteController;
 use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\QuestionReviewController;
+use App\Http\Controllers\Admin\QuestionTypeController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\RevenueController;
+use App\Http\Controllers\Admin\ReviewLogController;
+use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Admin\StaffRoleController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
+use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\TestLogController;
 use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\TwoFactorController;
-use App\Http\Controllers\BookmarkController;
+use App\Http\Controllers\BadgeController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\InsightsController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OverallRankingController;
 use App\Http\Controllers\ParentReportController;
 use App\Http\Controllers\PracticeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileCourseController;
 use App\Http\Controllers\PublicCatalogController;
+use App\Http\Controllers\PublishedTestController;
+use App\Http\Controllers\PyqController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\StreakController;
 use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\SupportTicketController;
+use App\Models\Question;
+use App\Models\QuestionType;
 use App\Services\Catalog\CatalogManagementService;
 use Illuminate\Support\Facades\Route;
 
@@ -77,7 +92,8 @@ Route::prefix('v1')->group(function () {
 
     Route::post('payments/razorpay/webhook', [SubscriptionController::class, 'webhook'])->middleware('throttle:60,1');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    // view.as: an admin reading a student's own pages, read-only (App\Http\Middleware\ViewAsStudent).
+    Route::middleware(['auth:sanctum', 'view.as'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/signout', [AuthController::class, 'signout']);
         Route::put('auth/password', [PasswordController::class, 'change'])->middleware('throttle:auth');
@@ -102,6 +118,10 @@ Route::prefix('v1')->group(function () {
             // ------------------------------------------------------------ testing
             Route::get('tests/config', [AttemptController::class, 'config']);
             Route::get('tests/modes', [AttemptController::class, 'modes']);
+            Route::get('published-tests', [PublishedTestController::class, 'index']);
+            Route::get('published-tests/{test}', [PublishedTestController::class, 'show'])->whereNumber('test');
+            Route::post('published-tests/{test}/start', [PublishedTestController::class, 'start'])->whereNumber('test')->middleware('throttle:attempt-start');
+            Route::get('published-tests/{test}/leaderboard', [PublishedTestController::class, 'leaderboard'])->whereNumber('test');
             Route::get('attempts', [AttemptController::class, 'index']);
             Route::get('attempts/active', [AttemptController::class, 'active']);
             Route::post('attempts', [AttemptController::class, 'store'])->middleware('throttle:attempt-start');
@@ -115,10 +135,7 @@ Route::prefix('v1')->group(function () {
             // ------------------------------------------------------------ practice extras
             Route::get('mistakes', [PracticeController::class, 'mistakes']);
             Route::get('leaderboard', [PracticeController::class, 'leaderboard']);
-            Route::get('bookmarks', [BookmarkController::class, 'index']);
-            Route::get('bookmarks/ids', [BookmarkController::class, 'ids']);
-            Route::post('bookmarks/{question}', [BookmarkController::class, 'store'])->whereNumber('question')->middleware('throttle:autosave');
-            Route::delete('bookmarks/{question}', [BookmarkController::class, 'destroy'])->whereNumber('question');
+            Route::get('leaderboard/overall', [OverallRankingController::class, 'index']);
 
             // ------------------------------------------------------------ referrals (parent reports are in the admin panel)
             Route::get('referrals', [ReferralController::class, 'show']);
@@ -129,6 +146,9 @@ Route::prefix('v1')->group(function () {
             Route::get('notes/{note}', [NoteController::class, 'show']);
             Route::get('notes/{note}/file', [NoteController::class, 'file']);
 
+            // ------------------------------------------------------------ PYQ archive (year-wise)
+            Route::get('pyqs', [PyqController::class, 'index']);
+
             Route::get('results/{attempt}', [ResultController::class, 'show']);
             Route::get('results/{attempt}/review', [ResultController::class, 'review']);
             Route::get('results/{attempt}/compare', [ResultController::class, 'compare']);
@@ -136,6 +156,8 @@ Route::prefix('v1')->group(function () {
             // ------------------------------------------------------------ insights
             Route::get('dashboard', [InsightsController::class, 'dashboard']);
             Route::get('streak', [StreakController::class, 'show']);
+            Route::get('badges', [BadgeController::class, 'show']);
+            Route::post('badges/seen', [BadgeController::class, 'seen']);
             Route::get('skill-score', [InsightsController::class, 'skill']);
             Route::get('progress', [InsightsController::class, 'progress']);
             Route::get('progress/subjects/{subject}', [InsightsController::class, 'progressSubject'])->whereNumber('subject');
@@ -156,110 +178,198 @@ Route::prefix('v1')->group(function () {
             Route::get('notifications', [NotificationController::class, 'index']);
             Route::post('notifications/read', [NotificationController::class, 'read']);
 
+            // ------------------------------------------------------------ Messages: student support tickets
+            Route::get('support/tickets', [SupportTicketController::class, 'index']);
+            Route::post('support/tickets', [SupportTicketController::class, 'store'])->middleware('throttle:contact');
+            Route::get('support/tickets/{ticket}', [SupportTicketController::class, 'show'])->whereNumber('ticket');
+            Route::post('support/tickets/{ticket}/messages', [SupportTicketController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1');
+            Route::post('support/tickets/{ticket}/close', [SupportTicketController::class, 'close'])->whereNumber('ticket');
+
             // ------------------------------------------------------------ admin (RBAC)
             Route::prefix('admin')->group(function () {
-                Route::get('analytics', [AdminController::class, 'analytics'])->middleware('permission:analytics.view');
-                Route::get('students', [AdminController::class, 'students'])->middleware('permission:students.manage');
-                Route::get('students/export', [ReportController::class, 'exportStudents'])->middleware(['permission:students.manage', 'throttle:export']);
-                Route::get('revenue', [ReportController::class, 'revenue'])->middleware('permission:subscriptions.manage');
-                Route::get('activity', [ActivityController::class, 'index'])->middleware('permission:students.manage');
-                Route::get('activity/summary', [ActivityController::class, 'summary'])->middleware('permission:students.manage');
-                Route::get('activity/students', [ActivityController::class, 'students'])->middleware('permission:students.manage');
-                Route::get('test-logs/students', [TestLogController::class, 'students'])->middleware('permission:results.view');
-                Route::get('test-logs', [TestLogController::class, 'index'])->middleware('permission:results.view');
-                Route::get('test-logs/{attempt}', [TestLogController::class, 'show'])->middleware('permission:results.view');
+                Route::get('analytics', [AdminController::class, 'analytics'])->middleware('permission:dashboard');
+                Route::get('overview', [AdminController::class, 'overview'])->middleware('permission:students');
+                Route::get('students', [AdminController::class, 'students'])->middleware('permission:students');
+                Route::get('courses', [AdminController::class, 'courses'])->middleware('permission:courses.view,students.view');
+                Route::get('students/export', [ReportController::class, 'exportStudents'])->middleware(['permission:students.view', 'throttle:export']);
+                Route::get('revenue', [RevenueController::class, 'summary'])->middleware('permission:revenue');
+                Route::get('revenue/analytics', [RevenueController::class, 'analytics'])->middleware('permission:revenue.view,dashboard.view');
+                Route::get('revenue/payments', [RevenueController::class, 'payments'])->middleware('permission:revenue');
+                Route::get('revenue/payments/{payment}', [RevenueController::class, 'show'])->whereNumber('payment')->middleware('permission:revenue');
+                Route::post('revenue/sync', [RevenueController::class, 'sync'])->middleware('permission:revenue.update');
+                Route::get('revenue/export', [RevenueController::class, 'export'])->middleware(['permission:revenue.view', 'throttle:export']);
+                Route::get('activity', [ActivityController::class, 'index'])->middleware('permission:activity');
+                Route::get('activity/dates', [ActivityController::class, 'dates'])->middleware('permission:activity');
+                Route::get('activity/summary', [ActivityController::class, 'summary'])->middleware('permission:activity');
+                Route::get('activity/students', [ActivityController::class, 'students'])->middleware('permission:activity');
+                Route::get('test-logs/students', [TestLogController::class, 'students'])->middleware('permission:test_logs');
+                Route::post('test-logs/review-flagged', [TestLogController::class, 'reviewFlagged'])->middleware('permission:test_logs.update');
+                Route::get('test-logs', [TestLogController::class, 'index'])->middleware('permission:test_logs');
+                Route::get('test-logs/{attempt}', [TestLogController::class, 'show'])->middleware('permission:test_logs');
 
                 // Study notes (text and/or PDF) per class / exam
-                Route::middleware('permission:catalog.manage')->group(function () {
-                    Route::get('notes', [AdminNoteController::class, 'index']);
-                    Route::post('notes', [AdminNoteController::class, 'store']);
-                    Route::post('notes/{note}', [AdminNoteController::class, 'update']);
-                    Route::put('notes/{note}/status', [AdminNoteController::class, 'updateStatus']);
-                    Route::delete('notes/{note}', [AdminNoteController::class, 'destroy']);
-                });
+                // "permission:section" takes the action from the method (GET view, POST add, PUT update, DELETE delete).
+                Route::get('notes', [AdminNoteController::class, 'index'])->middleware('permission:notes');
+                Route::post('notes', [AdminNoteController::class, 'store'])->middleware('permission:notes');
+                Route::post('notes/{note}', [AdminNoteController::class, 'update'])->middleware('permission:notes.update'); // POST: carries a file
+                Route::put('notes/{note}/status', [AdminNoteController::class, 'updateStatus'])->middleware('permission:notes');
+                Route::delete('notes/{note}', [AdminNoteController::class, 'destroy'])->middleware('permission:notes');
 
                 // Questions students reported as wrong / unclear
-                Route::middleware('permission:questions.manage')->group(function () {
+                Route::middleware('permission:reports')->group(function () {
                     Route::get('question-reports', [ReportController::class, 'questionReports']);
                     Route::put('question-reports/{report}', [ReportController::class, 'updateQuestionReport']);
+                });
+                Route::middleware('permission:questions.update')->group(function () {
                     Route::post('questions/{question}/image', [QuestionController::class, 'uploadImage']);
                     Route::delete('questions/{question}/image', [QuestionController::class, 'deleteImage']);
-                    Route::post('questions/{question}/options/{label}/image', [QuestionController::class, 'uploadOptionImage'])->whereIn('label', ['A', 'B', 'C', 'D']);
-                    Route::delete('questions/{question}/options/{label}/image', [QuestionController::class, 'deleteOptionImage'])->whereIn('label', ['A', 'B', 'C', 'D']);
+                    Route::post('questions/{question}/options/{label}/image', [QuestionController::class, 'uploadOptionImage'])->whereIn('label', Question::OPTION_LABELS);
+                    Route::delete('questions/{question}/options/{label}/image', [QuestionController::class, 'deleteOptionImage'])->whereIn('label', Question::OPTION_LABELS);
                 });
-                Route::put('students/{student}/status', [AdminController::class, 'updateStudentStatus'])->middleware('permission:students.manage');
-                Route::get('students/{student}/parent-report', [ParentReportController::class, 'show'])->middleware('permission:students.manage');
-                Route::post('students/{student}/parent-report/pdf', [ParentReportController::class, 'storePdf'])->middleware('permission:students.manage');
-                Route::put('students/{student}/parent', [ParentReportController::class, 'update'])->middleware('permission:students.manage');
+                Route::put('students/{student}/status', [AdminController::class, 'updateStudentStatus'])->middleware('permission:students');
+                Route::get('students/{student}/parent-report', [ParentReportController::class, 'show'])->middleware('permission:students');
+                Route::post('students/{student}/parent-report/pdf', [ParentReportController::class, 'storePdf'])->middleware('permission:students.view');
+                Route::put('students/{student}/parent', [ParentReportController::class, 'update'])->middleware('permission:students');
 
-                // Contact us messages and the details shown on the Contact page
-                Route::middleware('permission:students.manage')->group(function () {
+                // Messages: Queries (students' support tickets), Inquiries (Contact us from visitors) and the Contact page details
+                Route::middleware('permission:messages')->group(function () {
+                    Route::get('support-tickets', [AdminSupportTicketController::class, 'index']);
+                    Route::get('support-tickets/{ticket}', [AdminSupportTicketController::class, 'show'])->whereNumber('ticket');
+                    Route::post('support-tickets/{ticket}/messages', [AdminSupportTicketController::class, 'reply'])->whereNumber('ticket');
+                    Route::put('support-tickets/{ticket}', [AdminSupportTicketController::class, 'update'])->whereNumber('ticket');
+                    Route::delete('support-tickets/{ticket}', [AdminSupportTicketController::class, 'destroy'])->whereNumber('ticket');
                     Route::get('contact-messages', [ContactMessageController::class, 'index']);
                     Route::put('contact-messages/{message}', [ContactMessageController::class, 'update']);
+                    Route::delete('contact-messages/{message}', [ContactMessageController::class, 'destroy']);
                     Route::get('contact-details', [ContactMessageController::class, 'details']);
                     Route::put('contact-details', [ContactMessageController::class, 'updateDetails']);
                 });
-                Route::middleware('permission:results.view')->group(function () {
+                Route::middleware('permission:results')->group(function () {
                     Route::get('results', [AdminController::class, 'results']);
                     Route::get('results/students', [AdminController::class, 'resultStudents']);
                     Route::get('results/students/{student}', [AdminController::class, 'studentResults'])->whereNumber('student');
                 });
 
                 // Subscriptions, plans and the free-test allowance
-                Route::middleware('permission:subscriptions.manage')->group(function () {
-                    Route::get('subscriptions', [AdminSubscriptionController::class, 'index']);
+                Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])->middleware('permission:subscriptions');
+                Route::middleware('permission:subscriptions.update')->group(function () {
                     Route::post('subscriptions/{subscription}/approve', [AdminSubscriptionController::class, 'approve']);
                     Route::post('subscriptions/{subscription}/reject', [AdminSubscriptionController::class, 'reject']);
                     Route::post('subscriptions/{subscription}/cancel', [AdminSubscriptionController::class, 'cancel']);
                     Route::post('subscriptions/{subscription}/refund', [AdminSubscriptionController::class, 'refund']);
+                });
+                Route::post('students/{student}/subscriptions', [AdminSubscriptionController::class, 'grant'])->middleware('permission:subscriptions.add');
+                Route::middleware('permission:coupons')->group(function () {
                     Route::get('coupons', [CouponController::class, 'index']);
                     Route::post('coupons', [CouponController::class, 'store']);
                     Route::put('coupons/{coupon}', [CouponController::class, 'update']);
                     Route::put('coupons/{coupon}/status', [CouponController::class, 'updateStatus']);
                     Route::delete('coupons/{coupon}', [CouponController::class, 'destroy']);
-                    Route::post('students/{student}/subscriptions', [AdminSubscriptionController::class, 'grant']);
-                    Route::get('plans', [AdminSubscriptionController::class, 'plans']);
-                    Route::get('plans/meta', [AdminSubscriptionController::class, 'meta']);
-                    Route::post('plans/reset-defaults', [AdminSubscriptionController::class, 'resetDefaults']);
-                    Route::post('plans/batch-update', [AdminSubscriptionController::class, 'batchUpdate']);
-                    Route::post('plans', [AdminSubscriptionController::class, 'storePlan']);
-                    Route::put('plans/{plan}', [AdminSubscriptionController::class, 'updatePlan']);
-                    Route::put('plans/{plan}/status', [AdminSubscriptionController::class, 'updatePlanStatus']);
-                    Route::delete('plans/{plan}', [AdminSubscriptionController::class, 'destroyPlan']);
-                    Route::put('free-tests', [AdminSubscriptionController::class, 'updateFreeTests']);
                 });
-                Route::get('catalog/tree', [AdminController::class, 'catalogTree'])->middleware('permission:catalog.manage');
-                Route::get('content-health', ContentHealthController::class)->middleware('permission:catalog.manage,questions.manage');
+                // The plan list is also needed to give a student a plan.
+                Route::get('plans', [AdminSubscriptionController::class, 'plans'])->middleware('permission:plans.view,subscriptions.view,students.view');
+                Route::get('plans/meta', [AdminSubscriptionController::class, 'meta'])->middleware('permission:plans');
+                Route::get('plans/reset-preview', [AdminSubscriptionController::class, 'resetPreview'])->middleware('permission:plans');
+                Route::post('plans/reset-defaults', [AdminSubscriptionController::class, 'resetDefaults'])->middleware('permission:plans.update');
+                Route::post('plans/batch-update', [AdminSubscriptionController::class, 'batchUpdate'])->middleware('permission:plans.update');
+                Route::post('plans', [AdminSubscriptionController::class, 'storePlan'])->middleware('permission:plans');
+                Route::put('plans/{plan}', [AdminSubscriptionController::class, 'updatePlan'])->middleware('permission:plans');
+                Route::put('plans/{plan}/status', [AdminSubscriptionController::class, 'updatePlanStatus'])->middleware('permission:plans');
+                Route::delete('plans/{plan}', [AdminSubscriptionController::class, 'destroyPlan'])->middleware('permission:plans');
+                Route::put('free-tests', [AdminSubscriptionController::class, 'updateFreeTests'])->middleware('permission:plans');
+                Route::get('catalog/tree', [AdminController::class, 'catalogTree'])->middleware('permission:catalog.view,courses.view,tests.view,test_settings.view');
+                Route::get('content-health', ContentHealthController::class)->middleware('permission:content_health.view,questions.view');
 
                 // Catalog management: classes, boards, exams, subjects, topics
                 // Read access also for question editors (the question form is filled from it).
-                Route::get('catalog', [AdminCatalogController::class, 'index'])->middleware('permission:catalog.manage,questions.manage');
-                Route::middleware('permission:catalog.manage')->group(function () {
+                Route::get('catalog', [AdminCatalogController::class, 'index'])->middleware('permission:catalog.view,notes.view,questions.view,review.update,import.view,tests.view,test_settings.view');
+                Route::middleware('permission:catalog')->group(function () {
                     Route::post('catalog/{type}', [AdminCatalogController::class, 'store'])->whereIn('type', CatalogManagementService::TYPES);
                     Route::put('catalog/{type}/{id}', [AdminCatalogController::class, 'update'])->whereIn('type', CatalogManagementService::TYPES)->whereNumber('id');
                     Route::delete('catalog/{type}/{id}', [AdminCatalogController::class, 'destroy'])->whereIn('type', CatalogManagementService::TYPES)->whereNumber('id');
                 });
 
-                // Test rules: question count, duration, marking
-                Route::middleware('permission:tests.configure')->group(function () {
-                    Route::get('test-rules', [AdminCatalogController::class, 'testRules']);
+                // Test rules & centralized curated tests
+                Route::get('test-rules', [AdminCatalogController::class, 'testRules'])->middleware('permission:test_settings.view,tests.view');
+                Route::middleware('permission:test_settings')->group(function () {
                     Route::put('test-rules', [AdminCatalogController::class, 'updateTestRules']);
                     Route::put('test-rules/courses/{type}/{id}', [AdminCatalogController::class, 'updateCourseTestRules'])->whereIn('type', ['class', 'exam'])->whereNumber('id');
                 });
+                Route::middleware('permission:tests')->group(function () {
+                    Route::get('managed-tests', [ManagedTestController::class, 'index']);
+                    Route::get('managed-tests/meta', [ManagedTestController::class, 'meta']);
+                    Route::post('managed-tests', [ManagedTestController::class, 'store']);
+                    Route::get('managed-tests/{test}', [ManagedTestController::class, 'show'])->whereNumber('test');
+                    Route::get('managed-tests/{test}/preview', [ManagedTestController::class, 'preview'])->whereNumber('test');
+                    Route::put('managed-tests/{test}', [ManagedTestController::class, 'update'])->whereNumber('test');
+                    Route::delete('managed-tests/{test}', [ManagedTestController::class, 'destroy'])->whereNumber('test');
+                });
+                Route::middleware('permission:tests.update')->group(function () {
+                    Route::post('managed-tests/{test}/publish', [ManagedTestController::class, 'publish'])->whereNumber('test');
+                    Route::post('managed-tests/{test}/unpublish', [ManagedTestController::class, 'unpublish'])->whereNumber('test');
+                });
 
-                Route::middleware('permission:questions.manage')->group(function () {
+                // Question types (single / multiple correct): listed for the question editor too; the marking rule is set in Settings.
+                Route::get('question-types', [QuestionTypeController::class, 'index'])->middleware('permission:question_types.view,questions.view,review.view,import.view');
+                Route::put('question-types/{key}', [QuestionTypeController::class, 'update'])->whereIn('key', [QuestionType::SINGLE, QuestionType::MULTIPLE])->middleware('permission:question_types.update');
+
+                // Images inside the editor's text: writers, and reviewers correcting a question.
+                Route::post('questions/media', [QuestionController::class, 'uploadMedia'])->middleware(['permission:questions.add,questions.update,review.update', 'throttle:60,1']);
+                Route::middleware('permission:questions')->group(function () {
                     Route::get('questions', [QuestionController::class, 'index']);
                     Route::post('questions', [QuestionController::class, 'store']);
                     Route::put('questions/{question}', [QuestionController::class, 'update']);
                     Route::put('questions/{question}/status', [QuestionController::class, 'updateStatus']);
                     Route::delete('questions/{question}', [QuestionController::class, 'destroy']);
                 });
-                Route::post('questions/import', [QuestionController::class, 'import'])->middleware('permission:questions.import');
+                Route::middleware('permission:import')->group(function () {
+                    Route::post('questions/import/check', [QuestionController::class, 'checkImport'])->middleware('throttle:30,1');
+                    Route::post('questions/import', [QuestionController::class, 'import'])->middleware('throttle:10,1');
+                    Route::get('questions/import/template/{format}', [QuestionController::class, 'importTemplate'])->whereIn('format', ['csv', 'docx']);
+                });
 
-                Route::middleware('permission:adaptive.manage')->group(function () {
+                // Review before publishing: reviewers (and the super admin) publish or send back with a reason.
+                Route::get('review/dashboard', [QuestionReviewController::class, 'dashboard'])->middleware('permission:review_dashboard');
+                Route::post('review/questions/{question}/publish', [QuestionReviewController::class, 'publish'])->whereNumber('question')->middleware('permission:review.update');
+                Route::post('review/questions/{question}/reject', [QuestionReviewController::class, 'reject'])->whereNumber('question')->middleware('permission:review.update');
+                Route::middleware('permission:review')->group(function () {
+                    Route::get('review/questions', [QuestionReviewController::class, 'index']);
+                    // Correct / delete: only while the question has not been used in a test (409 question_in_use).
+                    Route::get('review/questions/{question}', [QuestionReviewController::class, 'show'])->whereNumber('question');
+                    Route::put('review/questions/{question}', [QuestionReviewController::class, 'update'])->whereNumber('question');
+                    Route::delete('review/questions/{question}', [QuestionReviewController::class, 'destroy'])->whereNumber('question');
+                });
+                // What every reviewer did: published / not published (with reasons), corrected (before → after), deleted.
+                Route::get('review/log', [ReviewLogController::class, 'index'])->middleware('permission:review_log');
+                Route::get('review/summary', [QuestionReviewController::class, 'summary'])->middleware('permission:review.view,review_dashboard.view,questions.view');
+
+                // The team: members and what each may do (super admin only — "team" is never given to a member).
+                Route::middleware('permission:team')->group(function () {
+                    Route::get('staff', [StaffController::class, 'index']);
+                    Route::get('staff/meta', [StaffController::class, 'meta']);
+                    Route::get('staff/roles', [StaffRoleController::class, 'index']);
+                    Route::post('staff/roles', [StaffRoleController::class, 'store']);
+                    Route::put('staff/roles/{role:key}', [StaffRoleController::class, 'update']);
+                    Route::delete('staff/roles/{role:key}', [StaffRoleController::class, 'destroy']);
+                    Route::get('staff/{user}', [StaffController::class, 'show'])->whereNumber('user');
+                    Route::post('staff', [StaffController::class, 'store']);
+                    Route::put('staff/{user}', [StaffController::class, 'update'])->whereNumber('user');
+                });
+
+                Route::middleware('permission:adaptive')->group(function () {
                     Route::get('adaptive/stats', [AdminController::class, 'adaptiveStats']);
                     Route::get('adaptive/config', [AdminController::class, 'adaptiveConfig']);
                     Route::put('adaptive/config', [AdminController::class, 'updateAdaptiveConfig']);
+                });
+
+                // Points & badges: who earns points, points per test, badge levels
+                Route::middleware('permission:badges')->group(function () {
+                    Route::get('badges', [BadgeSettingsController::class, 'show']);
+                    Route::put('badges', [BadgeSettingsController::class, 'update']);
+                });
+                Route::middleware('permission:badges.update')->group(function () {
+                    Route::post('badges/reset', [BadgeSettingsController::class, 'reset']);
+                    Route::post('badges/recalculate', [BadgeSettingsController::class, 'recalculate'])->middleware('throttle:6,1');
                 });
                 // The skill score is no longer shown (students see the overall percentage), so it has no admin settings page.
             });

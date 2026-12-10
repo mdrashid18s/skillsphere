@@ -28,6 +28,8 @@ interface Props {
   chips?: ReactNode;
   /** Panel on the right of the greeting (e.g. the overall percentage gauge), below it on small screens. */
   aside?: ReactNode;
+  /** The student's badge, on the right of the action buttons (e.g. "Bronze 4"). */
+  badge?: ReactNode;
 }
 
 const rise = (delay: number) => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.4, ease: [0.22, 1, 0.36, 1] as const } });
@@ -37,7 +39,7 @@ const rise = (delay: number) => ({ initial: { opacity: 0, y: 6 }, animate: { opa
  * key figures and the main actions on the left; the overall percentage gauge on the right, set apart by a hairline.
  * One faint indigo wash in the corner is the only decoration.
  */
-export function Greeting({ name, courseName, welcome, subtitle, action, chips, aside }: Props) {
+export function Greeting({ name, courseName, welcome, subtitle, action, chips, aside, badge }: Props) {
   const { t: tr } = usePrefs();
   const t = timeOfDay();
   const first = greetingName(name) || "there";
@@ -47,9 +49,10 @@ export function Greeting({ name, courseName, welcome, subtitle, action, chips, a
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_90%_at_100%_0%,rgba(62,85,200,0.07),transparent_70%)]" aria-hidden />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-royal-300/50 to-transparent" aria-hidden />
 
-      {/* Compact: greeting + one-line message on top, figures and actions in one row below; the gauge on the right. */}
-      <div className={cn("relative grid gap-5 px-5 py-4 sm:px-6 sm:py-5", aside && "lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center")}>
-        <div className="min-w-0">
+      {/* Greeting + one-line message, then the gauge, then the figures, buttons and badge.
+          Desktop: text and actions on the left, the gauge on the right across both rows. */}
+      <div className={cn("relative grid gap-4 px-5 py-4 sm:gap-5 sm:px-6 sm:py-5", aside && "lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-y-4")}>
+        <div className={cn("min-w-0", aside && "lg:self-end")}>
           {/* Time of day + Active course badge */}
           <div className="flex flex-wrap items-center gap-2.5">
             <motion.p {...rise(0)} className="flex items-center gap-2 text-[12.5px] font-medium text-navy-700">
@@ -87,18 +90,34 @@ export function Greeting({ name, courseName, welcome, subtitle, action, chips, a
               {subtitle}
             </motion.p>
           )}
-
-          {(chips || action) && (
-            <motion.div {...rise(0.15)} className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              {chips && <div className="flex flex-wrap items-center gap-x-5 gap-y-3">{chips}</div>}
-              {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
-            </motion.div>
-          )}
         </div>
 
+        {/* Phones and tablets: the badge sits right under the greeting, above the gauge; the buttons come last. */}
+        {badge && aside && (
+          <motion.div {...rise(0.12)} className="min-w-0 lg:hidden [&>a]:flex">
+            {badge}
+          </motion.div>
+        )}
+
         {aside && (
-          <motion.div {...rise(0.15)} className="flex justify-center border-t border-navy-100 pt-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <motion.div {...rise(0.15)} className="flex justify-center border-t border-navy-100 pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
             {aside}
+          </motion.div>
+        )}
+
+        {(chips || action) && (
+          <motion.div {...rise(0.15)} className={cn("flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3", aside && "lg:col-start-1 lg:row-start-2 lg:self-start")}>
+            {chips && <div className="flex flex-wrap items-center gap-x-5 gap-y-3">{chips}</div>}
+            {action && (
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                {/* Phones: the buttons share one row (two equal columns; a long label wraps inside its button). */}
+                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap [&>*:only-child]:col-span-2 max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-10 max-sm:[&>*]:gap-1.5 max-sm:[&>*]:whitespace-normal max-sm:[&>*]:px-2 max-sm:[&>*]:py-1.5 max-sm:[&>*]:text-center max-sm:[&>*]:text-[13.5px] max-sm:[&>*]:leading-tight max-[359px]:[&>*]:text-[12.5px] max-[359px]:[&_svg]:hidden">
+                  {action}
+                </div>
+                {/* The student's badge, a little apart on the right of the buttons (own row on phones). */}
+                {badge && <span className={cn("w-full sm:ml-6 sm:w-auto max-sm:[&>a]:flex", aside && "hidden lg:inline")}>{badge}</span>}
+              </div>
+            )}
           </motion.div>
         )}
       </div>

@@ -50,7 +50,7 @@ function Illustration({ kind }: { kind: TestCategory }) {
 export function CategorySelect({ onSelect }: { onSelect: (c: TestCategory) => void }) {
   const fill = useFillFacts();
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid grid-cols-2 gap-3 sm:gap-5">
       {CARDS.map((c, i) => (
         <motion.button
           key={c.key}
@@ -60,19 +60,21 @@ export function CategorySelect({ onSelect }: { onSelect: (c: TestCategory) => vo
           transition={{ delay: i * 0.08 }}
           whileHover={{ y: -4 }}
           whileTap={{ scale: 0.99 }}
-          className="group relative overflow-hidden rounded-3xl border border-navy-100 bg-white p-7 text-left shadow-card transition-shadow hover:shadow-lift focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200 sm:p-8"
+          className="group relative min-w-0 overflow-hidden rounded-3xl border border-navy-100 bg-white p-4 text-left shadow-card sm:p-7 transition-shadow hover:shadow-lift focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200 sm:p-8"
         >
           <div className={`absolute -right-16 -top-16 h-48 w-48 rounded-full ${c.glow} opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-60`} aria-hidden />
           <div className="relative flex items-start justify-between gap-4">
-            <span className={`grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${c.accent} text-white shadow-soft`}>
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl sm:h-12 sm:w-12 bg-gradient-to-br ${c.accent} text-white shadow-soft`}>
               <c.icon className="h-6 w-6" />
             </span>
-            <Illustration kind={c.key} />
+            <span className="hidden sm:block">
+              <Illustration kind={c.key} />
+            </span>
           </div>
-          <h2 className="relative mt-4 text-xl font-bold text-navy-900">{c.title}</h2>
-          <p className="relative mt-1.5 text-navy-500">{c.body}</p>
-          <p className="relative mt-4 text-xs font-medium text-navy-400">{fill(c.meta)}</p>
-          <span className="relative mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700">
+          <h2 className="relative mt-3 break-words text-[16px] font-bold leading-snug text-navy-900 sm:mt-4 sm:text-xl">{c.title}</h2>
+          <p className="relative mt-1 text-[13px] text-navy-500 sm:mt-1.5 sm:text-base">{c.body}</p>
+          <p className="relative mt-3 text-[11.5px] font-medium text-navy-400 sm:mt-4 sm:text-xs">{fill(c.meta)}</p>
+          <span className="relative mt-4 inline-flex sm:mt-6 items-center gap-1.5 text-sm font-semibold text-primary-700">
             Choose <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
           </span>
         </motion.button>

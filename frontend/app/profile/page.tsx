@@ -15,7 +15,7 @@ import { FreeTestsMeter } from "@/components/subscription/FreeTestsMeter";
 import { PurchasesCard } from "@/components/profile/PurchasesCard";
 import { ReferralCard } from "@/components/profile/ReferralCard";
 import { CourseSwitch } from "@/components/profile/CourseSwitch";
-import { ChangePasswordCard } from "@/components/common/ChangePasswordCard";
+import { BadgeProgress, useMyBadge } from "@/components/badges/Badges";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
 import { insightsService } from "@/services/insights.service";
@@ -50,6 +50,7 @@ export default function ProfilePage() {
   const toast = useToast();
   const access = useAsync(() => subscriptionService.summary(), []);
   const skill = useAsync(() => insightsService.dashboard(), []);
+  const myBadge = useMyBadge().data;
   const [saved, setSaved] = useState<Form | null>(null);
   const [form, setForm] = useState<Form>({ name: "", mobile: "", currentClass: "", board: "", targetExam: "", city: "", dateOfBirth: "", parentName: "", parentMobile: "", parentEmail: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -146,10 +147,10 @@ export default function ProfilePage() {
       <PageHeader title="My Profile" description="Your details, goals and plan in one place." />
 
       {/* ------------------------------------------------ header */}
-      <div className="no-hover mb-6 rounded-2xl border border-navy-100 bg-white px-5 py-4 shadow-card sm:px-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent-400 font-display text-lg font-bold text-white">
+      <div className="no-hover mb-6 rounded-2xl border border-navy-100 bg-white px-4 py-4 shadow-card sm:px-6">
+        <div className="flex flex-col gap-3.5 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-400 font-display text-base font-bold text-white sm:h-14 sm:w-14 sm:text-lg">
               {user.name
                 .split(/\s+/)
                 .slice(0, 2)
@@ -159,12 +160,12 @@ export default function ProfilePage() {
             </span>
             <div className="min-w-0">
               <p className="flex items-center gap-1.5">
-                <span className="truncate font-display text-[19px] font-bold capitalize tracking-[-0.01em] text-navy-900">{user.name}</span>
+                <span className="min-w-0 break-words font-display text-[17px] font-bold capitalize sm:text-[19px] sm:truncate tracking-[-0.01em] text-navy-900">{user.name}</span>
                 {user.emailVerifiedAt && <BadgeCheck className="h-[18px] w-[18px] shrink-0 text-success-600" aria-label="Verified" />}
               </p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-navy-500">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 shrink-0 text-navy-400" /> <span className="truncate">{user.email}</span>
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-navy-400" /> <span className="min-w-0 [overflow-wrap:anywhere] sm:truncate">{user.email.split("@")[0]}@<wbr />{user.email.split("@").slice(1).join("@")}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5 text-navy-400" /> Member since {formatDate(user.createdAt, { month: "short", year: "numeric" })}
@@ -174,25 +175,31 @@ export default function ProfilePage() {
           </div>
 
           {/* Quick figures, side by side with thin dividers. */}
-          <dl className="grid grid-cols-3 divide-x divide-navy-100 rounded-xl bg-surface/70 py-2.5 ring-1 ring-inset ring-navy-100 lg:min-w-[400px]">
-            <div className="px-4">
+          <dl className="grid grid-cols-3 divide-x divide-navy-100 rounded-xl bg-surface/70 py-2 ring-1 sm:py-2.5 ring-inset ring-navy-100 lg:min-w-[400px]">
+            <div className="min-w-0 px-3 sm:px-4">
               <dt className="text-[11.5px] font-medium text-navy-500">Overall</dt>
               <dd className="mt-0.5 font-display text-[18px] font-bold tabular-nums text-navy-900">{tests ? `${overall.toFixed(1)}%` : "—"}</dd>
             </div>
-            <div className="px-4">
+            <div className="min-w-0 px-3 sm:px-4">
               <dt className="text-[11.5px] font-medium text-navy-500">Tests taken</dt>
               <dd className="mt-0.5 font-display text-[18px] font-bold tabular-nums text-navy-900">{tests}</dd>
             </div>
-            <div className="min-w-0 px-4">
+            <div className="min-w-0 px-3 sm:px-4">
               <dt className="text-[11.5px] font-medium text-navy-500">Plan</dt>
-              <dd className="mt-0.5 truncate font-display text-[15px] font-bold leading-[27px] text-navy-900" title={access.data?.active.map((a) => a.planName).join(", ")}>
+              {/* A long plan name wraps onto a second line instead of being cut. */}
+              <dd className="mt-0.5 break-words font-display text-[14px] font-bold leading-tight text-navy-900 sm:text-[15px] sm:leading-[27px]" title={access.data?.active.map((a) => a.planName).join(", ")}>
                 {(access.data?.active.length ?? 0) > 1 ? `${access.data!.active.length} packages` : plan ? plan.planName : access.data ? `${access.data.freeRemaining} free left` : "—"}
               </dd>
             </div>
           </dl>
         </div>
-        {/* Small course switch (only when the student has more than one course). */}
-        <CourseSwitch />
+        {/* Course switch (only with more than one course) and, on the right, the badge with its points
+            (the same as on the dashboard); the badge opens the Badges page. */}
+        {/* Phones: course chips, then the badge across the full width, both lined up on the left. */}
+        <div className="mt-3.5 flex flex-col gap-3 border-t border-navy-100 pt-3 empty:hidden sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pt-3.5">
+          <CourseSwitch className="mt-0 border-t-0 pt-0" />
+          {myBadge && <BadgeProgress data={myBadge} className="w-full sm:ml-auto sm:w-auto" />}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -321,9 +328,6 @@ export default function ProfilePage() {
             </Card>
           </div>
 
-          {/* The packages bought, each with its receipt (right under the courses). */}
-          <PurchasesCard active={access.data?.active ?? []} />
-
           {/* Save bar: only when something changed. */}
           <div className={cn("sticky bottom-4 z-20 transition-all duration-200", dirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
             <div className="flex flex-col gap-3 rounded-2xl border border-navy-900 bg-navy-900 px-4 py-3 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between">
@@ -339,10 +343,6 @@ export default function ProfilePage() {
             </div>
           </div>
           </form>
-
-          <div id="security" className="scroll-mt-24">
-            <ChangePasswordCard />
-          </div>
         </div>
 
         {/* ------------------------------------------------ side */}
@@ -394,21 +394,26 @@ export default function ProfilePage() {
             <CardBody className="space-y-3 pt-3">
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-navy-500">Email</span>
-                <span className="truncate font-medium text-navy-900">{user.email}</span>
+                <span className="min-w-0 text-right font-medium text-navy-900 [overflow-wrap:anywhere] sm:truncate">{user.email.split("@")[0]}@<wbr />{user.email.split("@").slice(1).join("@")}</span>
               </div>
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-navy-500">Status</span>
                 {user.emailVerifiedAt ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Unverified</Badge>}
               </div>
-              <a href="#security" className="flex items-center justify-between rounded-xl border border-navy-100 px-3 py-2.5 text-sm font-semibold text-navy-800 hover:border-navy-300">
+              <Link href="/dashboard/settings#password" className="flex items-center justify-between rounded-xl border border-navy-100 px-3 py-2.5 text-sm font-semibold text-navy-800 hover:border-navy-300">
                 <span className="inline-flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-navy-400" /> {user.hasAutoPassword ? "Set your password" : "Change password"}
                 </span>
                 <span aria-hidden>→</span>
-              </a>
+              </Link>
             </CardBody>
           </Card>
         </aside>
+      </div>
+
+      {/* Full width row: the packages bought with their receipts. (Changing the password lives in Settings.) */}
+      <div className="mt-6">
+        <PurchasesCard active={access.data?.active ?? []} />
       </div>
     </>
   );

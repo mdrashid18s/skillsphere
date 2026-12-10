@@ -6,7 +6,8 @@ import { useSite } from "@/contexts/SiteContext";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Calculator, Code2, Dna, FlaskConical, Globe, GraduationCap, Microscope, Sigma, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, GraduationCap, Trophy } from "lucide-react";
+import { subjectVisual } from "@/components/common/SubjectVisual";
 import { LogoMark } from "@/components/common/Logo";
 import { Button } from "@/components/common/Button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,74 +29,6 @@ const DEFAULT_EXAMS = [
 
 type Track = "class" | "entrance";
 
-const SUBJECT_ICON = {
-  atom: Atom,
-  flask: FlaskConical,
-  sigma: Sigma,
-  dna: Dna,
-  microscope: Microscope,
-  book: BookOpen,
-} as const;
-
-const FALLBACK_CHIPS = [
-  "bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200/80",
-  "bg-purple-50 text-purple-600 ring-1 ring-inset ring-purple-200/80",
-  "bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200/80",
-  "bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/80",
-  "bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/80",
-];
-
-function subjectVisual(sub: Subject, index: number): { chip: string; icon: React.ReactNode } {
-  const n = sub.name.toLowerCase();
-  if (n.includes("hindi")) {
-    return {
-      chip: "bg-orange-50 text-orange-600 ring-1 ring-inset ring-orange-200/80",
-      icon: <span translate="no" className="font-display text-[18px] font-bold leading-none">अ</span>,
-    };
-  }
-  if (n.includes("urdu")) {
-    return {
-      chip: "bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/80",
-      icon: <span translate="no" className="font-display text-[21px] font-bold leading-none">ا</span>,
-    };
-  }
-  if (n.includes("sanskrit")) {
-    return {
-      chip: "bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/80",
-      icon: <span translate="no" className="font-display text-[16px] font-bold leading-none">सं</span>,
-    };
-  }
-  if (n.includes("english")) {
-    return {
-      chip: "bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-200/80",
-      icon: <span translate="no" className="font-display text-[15px] font-bold tracking-tight leading-none">Aa</span>,
-    };
-  }
-  if (n.includes("phys") || sub.icon === "atom") {
-    return { chip: "bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200/80", icon: <Atom className="h-[18px] w-[18px]" /> };
-  }
-  if (n.includes("chem") || sub.icon === "flask") {
-    return { chip: "bg-purple-50 text-purple-600 ring-1 ring-inset ring-purple-200/80", icon: <FlaskConical className="h-[18px] w-[18px]" /> };
-  }
-  if (n.includes("math") || n.includes("stat") || n.includes("account") || sub.icon === "sigma") {
-    const Icon = sub.icon === "sigma" ? Sigma : Calculator;
-    return { chip: "bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/80", icon: <Icon className="h-[18px] w-[18px]" /> };
-  }
-  if (n.includes("bio") || n.includes("botan") || n.includes("zool") || sub.icon === "dna") {
-    return { chip: "bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/80", icon: <Dna className="h-[18px] w-[18px]" /> };
-  }
-  if (n.includes("sci") || sub.icon === "microscope") {
-    return { chip: "bg-teal-50 text-teal-600 ring-1 ring-inset ring-teal-200/80", icon: <Microscope className="h-[18px] w-[18px]" /> };
-  }
-  if (/\b(computer|coding|it|informatics|programming)\b/.test(n)) {
-    return { chip: "bg-cyan-50 text-cyan-700 ring-1 ring-inset ring-cyan-200/80", icon: <Code2 className="h-[18px] w-[18px]" /> };
-  }
-  if (n.includes("social") || n.includes("sst") || n.includes("geo") || n.includes("hist") || n.includes("civics") || n.includes("econ") || n.includes("gk") || n.includes("general")) {
-    return { chip: "bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200/80", icon: <Globe className="h-[18px] w-[18px]" /> };
-  }
-  const Fallback = SUBJECT_ICON[sub.icon] ?? BookOpen;
-  return { chip: FALLBACK_CHIPS[index % FALLBACK_CHIPS.length], icon: <Fallback className="h-[18px] w-[18px]" /> };
-}
 
 const LEVEL_OPTIONS: {
   key: SubjectLevel;
@@ -292,7 +225,7 @@ export function OnboardingFlow({ onStepChange }: { onStepChange?: (step: number)
               <p className="text-sm font-semibold text-primary-700">Step 1 of 2</p>
               <h1 className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">What are you preparing for?</h1>
               <p className="mt-1 text-sm text-navy-500">This is required — we use it to set up your course and first test. You can change it later from your profile.</p>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3">
                 {(
                   [
                     { k: "class", icon: GraduationCap, t: "School curriculum", d: "Class 1 to 12" },
@@ -303,13 +236,13 @@ export function OnboardingFlow({ onStepChange }: { onStepChange?: (step: number)
                     key={o.k}
                     onClick={() => setTrack(o.k)}
                     aria-pressed={track === o.k}
-                    className={cn("flex items-center gap-3 rounded-2xl border p-4 text-left transition", track === o.k ? "border-primary-400 bg-primary-50 ring-4 ring-primary-100" : "border-navy-100 hover:border-navy-200 hover:bg-navy-50/60")}
+                    className={cn("flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border p-3.5 text-left transition sm:flex-row sm:items-center sm:gap-3 sm:p-4", track === o.k ? "border-primary-400 bg-primary-50 ring-4 ring-primary-100" : "border-navy-100 hover:border-navy-200 hover:bg-navy-50/60")}
                   >
-                    <span className={cn("grid h-10 w-10 place-items-center rounded-xl", track === o.k ? "bg-primary-700 text-white" : "bg-navy-50 text-navy-600")}>
+                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", track === o.k ? "bg-primary-700 text-white" : "bg-navy-50 text-navy-600")}>
                       <o.icon className="h-5 w-5" />
                     </span>
-                    <span>
-                      <span className="block font-semibold text-navy-900">{o.t}</span>
+                    <span className="min-w-0">
+                      <span className="block break-words text-[14.5px] font-semibold leading-snug text-navy-900 sm:text-base">{o.t}</span>
                       <span className="block text-xs text-navy-500">{o.d}</span>
                     </span>
                   </button>

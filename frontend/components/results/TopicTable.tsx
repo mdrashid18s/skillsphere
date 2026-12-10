@@ -9,8 +9,8 @@ export function TopicTable({ rows }: { rows: TopicPerformance[] }) {
 
   return (
     <div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
+      <div className="stack-table overflow-x-auto">
+        <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-navy-100 text-left text-xs uppercase tracking-wide text-navy-400">
               <th className="py-2.5 pr-4 font-semibold">Topic</th>

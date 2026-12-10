@@ -31,7 +31,7 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
           </div>
 
           {hasActive || hasPending ? (
-            <div className="mt-3.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               {summary.active.map((s) => {
                 const total = s.testCount ?? 100;
                 const used = s.testsUsed ?? 0;
@@ -39,9 +39,9 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
                 const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
 
                 return (
-                  <div key={s.id} className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-display text-base font-bold text-navy-950">{s.planName}</span>
+                  <div key={s.id} className="min-w-0 rounded-xl border border-navy-100 bg-navy-50/50 p-3 sm:p-3.5">
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-2">
+                      <span className="break-words font-display text-[14.5px] font-bold leading-snug text-navy-950 sm:text-base">{s.planName}</span>
                       <span className="text-xs font-bold tabular-nums text-royal-700">
                         {s.testsLeft === null ? "Unlimited tests" : `${left} of ${total} left`}
                       </span>
@@ -56,7 +56,7 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
                             style={{ width: `${Math.max(4, pct)}%` }}
                           />
                         </div>
-                        <div className="mt-1.5 flex justify-between text-[11px] text-navy-400">
+                        <div className="mt-1.5 flex flex-wrap justify-between gap-x-2 text-[11px] text-navy-400">
                           <span>{used} tests completed</span>
                           <span>{pct}% used</span>
                         </div>
@@ -68,7 +68,7 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
 
               {summary.pending.map((s) => (
                 // Only manual requests and online payments that got stuck reach this list (failed or cancelled ones don't).
-                <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-navy-100 bg-amber-50/50 p-3 text-xs">
+                <div key={s.id} className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border border-navy-100 bg-amber-50/50 p-3 text-xs sm:col-span-1">
                   <span className="min-w-0">
                     <span className="block font-semibold text-navy-900">{s.planName}</span>
                     {s.awaiting === "payment" && <span className="mt-0.5 block text-[11.5px] text-navy-500">Your payment is being confirmed by the bank. If it doesn’t go through, the money is returned.</span>}
@@ -90,21 +90,21 @@ export function AccessStatus({ summary }: { summary: AccessSummary }) {
         </div>
 
         {/* Action Link at Bottom */}
-        <div className="mt-4 pt-3 border-t border-navy-100 flex items-center justify-between">
-          <span className="text-xs text-navy-500">
+        <div className="mt-4 pt-3 border-t border-navy-100 flex items-center justify-between gap-3">
+          <span className="min-w-0 text-xs text-navy-500">
             {hasActive ? "Package tests are ready to attempt" : "Need more tests?"}
           </span>
           {hasActive ? (
             <Link
               href="/dashboard/tests"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-900 hover:text-royal-700 transition"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-navy-900 hover:text-royal-700 transition"
             >
               Start a test <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
             <a
               href="#packages"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-royal-700 hover:underline"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-royal-700 hover:underline"
             >
               View packages <ArrowRight className="h-3.5 w-3.5" />
             </a>

@@ -48,6 +48,12 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => User::ROLE_CONTENT_MANAGER]);
     }
 
+    /** Question reviewer (reads and publishes questions only). */
+    public function reviewer(): static
+    {
+        return $this->state(fn () => ['role' => User::ROLE_REVIEWER]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

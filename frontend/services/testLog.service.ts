@@ -14,6 +14,8 @@ export interface TestLogAttempt {
   warnings: number;
   maxWarnings: number;
   screenLock: boolean;
+  flagged?: boolean;
+  flaggedReviewedAt?: string | null;
   score: number | null;
   maxScore: number;
   accuracy: number | null;
@@ -38,10 +40,13 @@ export interface TestLogStudentSummary {
   email: string;
   mobile: string | null;
   courses: string[];
+  /** Plans in use now (the list shows how many). */
+  plans: string[];
   testsCount: number;
   inProgressCount: number;
   warningsCount: number;
   leftWindowCount: number;
+  unreviewedFlaggedCount?: number;
   lastTestAt: string | null;
 }
 
@@ -51,6 +56,10 @@ export interface TestLogStudentInfo {
   email: string;
   mobile: string | null;
   courses: string[];
+  /** Each plan the student has or took tests on, with how many tests (to pick whose logs to see). */
+  plans?: { id: string; name: string; status: string; tests: number }[];
+  /** Tests taken free (no plan). */
+  freeTests?: number;
 }
 
 export interface TestLogEvent {
@@ -70,31 +79,38 @@ export interface TestLogStats {
   inProgress: number;
   withWarnings: number;
   leftWindow: number;
+  unreviewedFlagged?: number;
 }
 
 export interface TestLogQuery {
   page?: number;
   userId?: string;
+  /** A plan (subscription) id, or "free". */
+  plan?: string;
   q?: string;
   status?: string;
   flagged?: boolean;
+  unreviewed?: boolean;
+  days?: number;
 }
 
 export const testLogService = {
   students: (q: TestLogQuery) =>
     http.page<TestLogStudentSummary>("/admin/test-logs/students", {
-      query: { ...q, flagged: q.flagged ? 1 : undefined, perPage: 30 } as Record<string, string | number | undefined>,
+      query: { ...q, flagged: q.flagged ? 1 : undefined, unreviewed: q.unreviewed ? 1 : undefined, perPage: 30 } as Record<string, string | number | undefined>,
     }) as Promise<{
       data: TestLogStudentSummary[];
       meta: { page: number; perPage: number; total: number; stats: TestLogStats };
     }>,
   list: (q: TestLogQuery) =>
     http.page<TestLogAttempt>("/admin/test-logs", {
-      query: { ...q, flagged: q.flagged ? 1 : undefined, perPage: 30 } as Record<string, string | number | undefined>,
+      query: { ...q, flagged: q.flagged ? 1 : undefined, unreviewed: q.unreviewed ? 1 : undefined, perPage: 30 } as Record<string, string | number | undefined>,
     }) as Promise<{
       data: TestLogAttempt[];
       meta: { page: number; perPage: number; total: number; stats: TestLogStats; student?: TestLogStudentInfo | null };
     }>,
   show: (attemptId: string): Promise<{ attempt: TestLogAttempt; events: TestLogEvent[] }> =>
     http.get(`/admin/test-logs/${encodeURIComponent(attemptId)}`),
+  reviewFlagged: (payload: { attemptId?: string; days?: number } = {}): Promise<{ reviewed: number }> =>
+    http.post("/admin/test-logs/review-flagged", payload),
 };

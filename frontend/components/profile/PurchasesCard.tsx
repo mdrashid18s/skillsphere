@@ -49,13 +49,13 @@ export function PurchasesCard({ active }: { active: Subscription[] }) {
                   const isClass = (i.course ?? "").toLowerCase().startsWith("class");
                   const Icon = isClass ? GraduationCap : Trophy;
                   return (
-                    <div key={i.subscriptionId} className={cn("flex items-center gap-3.5 px-4 py-3", idx > 0 && "border-t border-navy-100")}>
+                    <div key={i.subscriptionId} className={cn("flex items-center gap-3 px-3.5 py-3 sm:gap-3.5 sm:px-4", idx > 0 && "border-t border-navy-100")}>
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-royal-50 text-royal-700 ring-1 ring-inset ring-royal-100">
                         <Icon className="h-[18px] w-[18px]" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-semibold text-navy-900">{i.name}</p>
-                        <p className="truncate text-[12.5px] text-navy-500">{[i.course, i.tests ? `${i.tests} tests` : "Unlimited tests"].filter(Boolean).join(" · ")}</p>
+                        <p className="break-words text-[14px] font-semibold leading-snug text-navy-900 sm:truncate">{i.name}</p>
+                        <p className="break-words text-[12.5px] text-navy-500 sm:truncate">{[i.course, i.tests ? `${i.tests} tests` : "Unlimited tests"].filter(Boolean).join(" · ")}</p>
                       </div>
                       <span
                         className={cn(

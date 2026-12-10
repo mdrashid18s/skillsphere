@@ -1,48 +1,39 @@
-import type { Difficulty, OptionKey } from "@/types/test";
+import type { PracticeLevel } from "@/types/catalog";
 import { http } from "./http";
 
 /* ------------------------------------------------------------------ test types (topic test / practice test) */
 
-export type TestMode = "topic" | "practice" | "mock" | "pattern" | "paper";
+export type TestMode = "topic" | "practice" | "pyq" | "mock" | "pattern" | "paper";
 
-/** The two test types for a subject; the length of each is set by the super admin. */
+export interface PracticeLevelInfo {
+  available: boolean;
+  questions: number;
+  minutes: number;
+  open?: boolean;
+  best?: number | null;
+  tests?: number;
+}
+
+/** The test types for a subject; the length of each is set by the super admin. */
 export interface TestModes {
   topic: { questions: number; minutes: number };
   /** Practice test (whole subject): shorter when the subject holds fewer questions. */
-  practice: { available: boolean; questions: number; minutes: number; topics: number };
+  practice: {
+    available: boolean;
+    questions: number;
+    minutes: number;
+    topics: number;
+    /** Each level: only questions of that difficulty; open = unlocked for this student, best = their best %. */
+    levels?: Record<PracticeLevel, PracticeLevelInfo>;
+    /** Score more than this (%) at a level to open the next one. */
+    unlockPercent?: number;
+  };
+  /** Previous Year Questions (Intermediate / Advance plans). */
+  pyq?: { available: boolean; questions: number; testQuestions?: number; minutes: number; years: { year: number; questions: number }[] };
 }
 
 export const testModeService = {
   forSubject: (subjectId: string): Promise<TestModes> => http.get(`/tests/modes?subject_id=${encodeURIComponent(subjectId)}`),
-};
-
-/* ------------------------------------------------------------------ bookmarks */
-
-export interface BookmarkItem {
-  questionId: string;
-  savedAt: string;
-  note: string | null;
-  text: string;
-  textHi: string | null;
-  imageUrl: string | null;
-  options: { key: OptionKey; text: string; textHi: string | null; imageUrl?: string | null }[];
-  /** False until a test containing the question was submitted: answer and explanation stay hidden. */
-  revealed: boolean;
-  selected: OptionKey | null;
-  correctOption: OptionKey | null;
-  explanation: string | null;
-  explanationHi: string | null;
-  subject: string | null;
-  topic: string | null;
-  difficulty: Difficulty;
-}
-
-export const bookmarkService = {
-  list: (subjectId?: string): Promise<{ subjects: { id: string; name: string; total: number }[]; items: BookmarkItem[] }> =>
-    http.get(subjectId ? `/bookmarks?subjectId=${subjectId}` : "/bookmarks"),
-  ids: (): Promise<string[]> => http.get("/bookmarks/ids"),
-  save: (questionId: string, note?: string): Promise<{ saved: true }> => http.post(`/bookmarks/${questionId}`, { note: note || null }),
-  remove: (questionId: string): Promise<{ saved: false }> => http.delete(`/bookmarks/${questionId}`),
 };
 
 /* ------------------------------------------------------------------ parent report (super admin) */

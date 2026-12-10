@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAuthModal, type AuthModalView } from "@/contexts/AuthModalContext";
 import { afterSignIn } from "./RedirectIfSignedIn";
 
-const VIEWS: AuthModalView[] = ["signin", "signup", "verify"];
+const VIEWS: AuthModalView[] = ["signin", "signup", "verify", "forgot"];
 
 /**
  * Sign-in and sign-up live only in the pop-up (AuthModal). A link with ?auth=signin|signup|verify

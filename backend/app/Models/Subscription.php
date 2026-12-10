@@ -26,11 +26,26 @@ class Subscription extends Model
     /** Money returned: the package stopped and is left out of revenue. */
     public const REFUNDED = 'refunded';
 
-    protected $fillable = ['user_id', 'plan_id', 'class_id', 'entrance_exam_id', 'plan_name', 'amount', 'test_count', 'features', 'duration_days', 'status', 'starts_at', 'ends_at', 'note', 'approved_by', 'coupon_id', 'coupon_code', 'list_price'];
+    protected $fillable = [
+        'user_id', 'plan_id', 'class_id', 'entrance_exam_id', 'plan_name', 'amount', 'test_count', 'features',
+        'duration_days', 'includes_pyq', 'status', 'starts_at', 'ends_at', 'note', 'approved_by',
+        'coupon_id', 'coupon_code', 'list_price', 'payment_provider', 'payment_order_id', 'payment_id',
+        'paid_at', 'refunded_at', 'refund_amount', 'refund_id', 'payment_record_id',
+    ];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'paid_at' => 'datetime', 'refunded_at' => 'datetime', 'refund_amount' => 'integer', 'list_price' => 'integer', 'amount' => 'integer', 'test_count' => 'integer', 'features' => 'array', 'duration_days' => 'integer'];
+        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'paid_at' => 'datetime', 'refunded_at' => 'datetime', 'refund_amount' => 'integer', 'list_price' => 'integer', 'amount' => 'integer', 'test_count' => 'integer', 'features' => 'array', 'duration_days' => 'integer', 'includes_pyq' => 'boolean'];
+    }
+
+    /** Whether this package unlocks Previous Year Questions (Intermediate / Advance = true, Basic = false). */
+    public function includesPyq(): bool
+    {
+        if ($this->includes_pyq !== null) {
+            return (bool) $this->includes_pyq;
+        }
+
+        return ! str_ends_with(strtolower((string) $this->plan_name), ' basic');
     }
 
     public function user(): BelongsTo
@@ -41,6 +56,11 @@ class Subscription extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    public function paymentRecord(): BelongsTo
+    {
+        return $this->belongsTo(Payment::class, 'payment_record_id');
     }
 
     /** Tests started with this package. */
@@ -91,6 +111,7 @@ class Subscription extends Model
             'testsLeft' => $left,
             'features' => array_values($this->features ?? []),
             'durationDays' => $this->duration_days,
+            'includesPyq' => $this->includesPyq(),
             'status' => $status,
             'startsAt' => $this->starts_at?->toIso8601String(),
             'endsAt' => $this->ends_at?->toIso8601String(),

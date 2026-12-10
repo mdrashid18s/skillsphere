@@ -7,7 +7,6 @@ use App\Models\Question;
 use App\Models\SchoolClass;
 use App\Models\Subscription;
 use App\Models\Subtopic;
-use App\Models\TestAttempt;
 use App\Models\User;
 use App\Notifications\ParentReportNotification;
 use App\Services\Authentication\ReferralService;
@@ -20,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Full mock test, exam-pattern and practice papers, bookmarks, parent report, referrals and Hindi-medium questions. */
+/** Full mock test, exam-pattern and practice papers, parent report, referrals and Hindi-medium questions. */
 class ReviewFeaturesTest extends TestCase
 {
     use RefreshDatabase;
@@ -34,7 +33,7 @@ class ReviewFeaturesTest extends TestCase
         parent::setUp();
         $this->seed(CatalogSeeder::class);
         (new SampleQuestionSeeder)->run(8);
-        $this->student = User::factory()->create();
+        $this->student = $this->withPackages(User::factory()->create());
         $this->subtopic = Subtopic::query()->where('slug', 'projectile-motion')
             ->whereHas('topic.subject', fn ($q) => $q->where('class_id', SchoolClass::query()->where('level', 12)->value('id')))
             ->with('topic')->firstOrFail();
@@ -75,10 +74,12 @@ class ReviewFeaturesTest extends TestCase
             ->assertJsonPath('data.labels.topic', 'Full subject')
             ->json('data');
 
-        $this->assertStringEndsWith('Practice test · Full subject', $attempt['title']);
+        // Without a level it is the Easy practice test (easy questions only).
+        $this->assertStringEndsWith('Practice test · Easy', $attempt['title']);
         $this->assertArrayNotHasKey('subtopicIds', $attempt['selection']);
         // Questions come from more than one topic of the subject, and only from this subject.
-        $picked = Question::query()->whereIn('id', collect($attempt['questions'])->pluck('id'))->get(['topic_id', 'subject_id']);
+        $picked = Question::query()->whereIn('id', collect($attempt['questions'])->pluck('id'))->get(['topic_id', 'subject_id', 'difficulty']);
+        $this->assertSame(['easy'], $picked->pluck('difficulty')->unique()->values()->all());
         $this->assertGreaterThan(1, $picked->pluck('topic_id')->unique()->count());
         $this->assertSame([$subjectId], $picked->pluck('subject_id')->unique()->values()->all());
     }
@@ -110,36 +111,12 @@ class ReviewFeaturesTest extends TestCase
             ->assertJsonMissingPath('data.papers');
     }
 
-    public function test_previous_year_papers_are_no_longer_offered(): void
+    public function test_previous_year_questions_mode_is_returned_in_subject_modes(): void
     {
         $this->actingAs($this->student)->getJson('/api/v1/tests/modes?subject_id='.$this->subtopic->topic->subject_id)
-            ->assertOk()->assertJsonMissingPath('data.pyq');
-        $this->postJson('/api/v1/attempts', $this->base() + ['mode' => 'pyq'])->assertStatus(422)->assertJsonValidationErrors('mode');
-        $this->getJson('/api/v1/public/catalog')->assertOk()->assertJsonMissingPath('data.classes.0.pyqCount')->assertJsonMissingPath('data.rules.pyqFromYear');
-    }
-
-    public function test_bookmarks_hide_the_answer_until_the_test_is_submitted(): void
-    {
-        $sel = $this->base() + ['topic_id' => $this->subtopic->topic_id, 'subtopic_id' => $this->subtopic->id];
-        $attempt = $this->actingAs($this->student)->postJson('/api/v1/attempts', $sel)->assertCreated()->json('data');
-        $qid = $attempt['questions'][0]['id'];
-
-        $this->postJson("/api/v1/bookmarks/{$qid}", ['note' => 'revise'])->assertCreated();
-        $this->getJson('/api/v1/bookmarks/ids')->assertJsonPath('data', [$qid]);
-        $this->getJson('/api/v1/bookmarks')->assertJsonPath('data.items.0.revealed', false)->assertJsonPath('data.items.0.correctOption', null);
-
-        $this->postJson("/api/v1/attempts/{$attempt['id']}/submit")->assertOk();
-        $item = $this->getJson('/api/v1/bookmarks')->assertOk()->json('data.items.0');
-        $this->assertTrue($item['revealed']);
-        $this->assertNotNull($item['correctOption']);
-        $this->assertSame('revise', $item['note']);
-
-        // Only questions the student was given can be saved.
-        $other = Question::query()->whereNotIn('id', TestAttempt::query()->firstOrFail()->answers()->pluck('question_id'))->value('id');
-        $this->postJson("/api/v1/bookmarks/{$other}")->assertNotFound();
-
-        $this->deleteJson("/api/v1/bookmarks/{$qid}")->assertOk();
-        $this->getJson('/api/v1/bookmarks/ids')->assertJsonPath('data', []);
+            ->assertOk()
+            ->assertJsonPath('data.pyq.available', false)
+            ->assertJsonPath('data.pyq.questions', 0);
     }
 
     public function test_student_adds_their_parents_whatsapp_number_in_the_profile(): void
@@ -240,10 +217,12 @@ class ReviewFeaturesTest extends TestCase
         $payload = [
             'category' => 'class', 'classId' => $q->class_id, 'subjectId' => $q->subject_id, 'topicId' => $q->topic_id, 'subtopicId' => $q->subtopic_id,
             'difficulty' => $q->difficulty, 'text' => $q->text, 'options' => $q->options->pluck('text', 'label')->all(), 'correctOption' => $q->correctLabel(),
-            'explanation' => $q->explanation ?: 'Because.', 'marks' => 4, 'status' => 'active',
+            'explanation' => $q->explanation ?: 'Because.', 'marks' => 4, 'status' => 'review',
             'textHi' => 'प्रक्षेप्य का परास क्या है?', 'optionsHi' => ['A' => 'क', 'B' => 'ख', 'C' => 'ग', 'D' => 'घ'], 'explanationHi' => 'क्योंकि।',
         ];
         $this->actingAs($admin)->putJson("/api/v1/admin/questions/{$q->id}", $payload)->assertOk()->assertJsonPath('data.textHi', 'प्रक्षेप्य का परास क्या है?');
+        // Edited questions go live again once a reviewer publishes them.
+        $this->postJson("/api/v1/admin/review/questions/{$q->id}/publish")->assertOk()->assertJsonPath('data.status', 'active');
 
         $attempt = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->base() + ['topic_id' => $this->subtopic->topic_id, 'subtopic_id' => $this->subtopic->id])->json('data');
         $served = collect($attempt['questions'])->firstWhere('id', (string) $q->id);

@@ -66,6 +66,7 @@ class PlatformFeaturesTest extends TestCase
     /** Starts a test, answers the first question wrongly and submits. Returns the attempt. */
     private function takeTestWithAMistake(): TestAttempt
     {
+        $this->withPackages($this->student);
         $id = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertCreated()->json('data.id');
         $attempt = TestAttempt::query()->where('public_id', $id)->firstOrFail();
         $answer = StudentAnswer::query()->where('test_attempt_id', $attempt->id)->where('position', 1)->with('question.options')->firstOrFail();
@@ -216,6 +217,28 @@ class PlatformFeaturesTest extends TestCase
         $this->putJson("/api/v1/admin/question-reports/{$reportId}", ['status' => 'resolved'])->assertOk()->assertJsonPath('data.status', 'resolved');
     }
 
+    public function test_a_question_can_be_reported_during_the_test(): void
+    {
+        $this->withPackages($this->student);
+        $start = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertCreated()
+            ->assertJsonPath('data.questions.0.reported', false);
+        $id = $start->json('data.id');
+        $questionId = $start->json('data.questions.0.id');
+
+        $this->postJson("/api/v1/questions/{$questionId}/report", ['reason' => 'wrong_options', 'message' => 'Two options are the same'])->assertCreated();
+        $this->postJson("/api/v1/questions/{$questionId}/report", ['reason' => 'nonsense'])->assertUnprocessable();
+
+        // The test keeps running and shows the question as reported (e.g. after a reload).
+        $this->getJson("/api/v1/attempts/{$id}")->assertOk()
+            ->assertJsonPath('data.status', 'in_progress')
+            ->assertJsonPath('data.questions.0.reported', true)
+            ->assertJsonPath('data.questions.1.reported', false);
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/question-reports')->assertOk()
+            ->assertJsonPath('data.items.0.reason', 'wrong_options')
+            ->assertJsonPath('data.items.0.message', 'Two options are the same');
+    }
+
     public function test_a_student_cannot_report_a_question_they_were_never_given(): void
     {
         $questionId = StudentAnswer::query()->value('question_id') ?? Question::query()->value('id');
@@ -225,6 +248,7 @@ class PlatformFeaturesTest extends TestCase
 
     public function test_a_running_test_answers_only_from_the_device_that_started_it(): void
     {
+        $this->withPackages($this->student);
         $phone = $this->student->createToken('spa')->plainTextToken;
         $laptop = $this->student->createToken('spa')->plainTextToken;
 
@@ -245,17 +269,17 @@ class PlatformFeaturesTest extends TestCase
         $this->withToken($phone)->postJson("/api/v1/attempts/{$id}/submit")->assertStatus(409);
     }
 
-    public function test_starting_a_free_test_reports_the_free_tests_left(): void
+    public function test_starting_a_custom_test_reports_the_package_it_used(): void
     {
+        $this->withPackages($this->student);
         $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertCreated()
-            ->assertJsonPath('data.access.paidWith', 'free')
-            ->assertJsonPath('data.access.freeTestLimit', 5)
-            ->assertJsonPath('data.access.freeRemaining', 4)
-            ->assertJsonPath('data.access.packageName', null);
+            ->assertJsonPath('data.access.paidWith', 'package')
+            ->assertJsonPath('data.access.packageTestsLeft', null);
     }
 
     public function test_leaving_the_test_window_is_counted(): void
     {
+        $this->withPackages($this->student);
         $id = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertCreated()->json('data.id');
 
         $this->postJson("/api/v1/attempts/{$id}/focus-lost")->assertOk()->assertJsonPath('data.focusLosses', 1);
@@ -263,6 +287,28 @@ class PlatformFeaturesTest extends TestCase
         $this->postJson("/api/v1/attempts/{$id}/submit")->assertOk();
 
         $this->actingAs($this->admin)->getJson('/api/v1/admin/results')->assertJsonPath('data.0.focusLosses', 2);
+    }
+
+    public function test_leaving_once_more_after_the_last_warning_submits_the_test(): void
+    {
+        $this->withPackages($this->student);
+        $id = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertCreated()->json('data.id');
+        $max = $this->getJson("/api/v1/attempts/{$id}")->json('data.integrity.maxWarnings');
+
+        // Every warning: the test keeps running.
+        for ($i = 1; $i <= $max; $i++) {
+            $this->postJson("/api/v1/attempts/{$id}/focus-lost")->assertOk();
+            $this->assertSame('in_progress', TestAttempt::query()->where('public_id', $id)->value('status'));
+        }
+
+        // One more leave: the server ends the test itself (even if the browser never submits).
+        $this->postJson("/api/v1/attempts/{$id}/focus-lost")->assertOk();
+        $attempt = TestAttempt::query()->where('public_id', $id)->firstOrFail();
+        $this->assertSame('auto_submitted', $attempt->status);
+        $this->assertSame(TestAttempt::REASON_LEFT_WINDOW, $attempt->submit_reason);
+
+        // The browser's own submit right after gets the same result, not an error.
+        $this->postJson("/api/v1/attempts/{$id}/submit", ['reason' => 'left_window'])->assertOk();
     }
 
     public function test_admin_revenue_and_student_export(): void

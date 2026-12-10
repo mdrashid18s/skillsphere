@@ -1,7 +1,9 @@
 "use client";
 
 import { useSite } from "@/contexts/SiteContext";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useToast } from "@/contexts/ToastContext";
+import { downloadPagePdf, pdfFileName } from "@/utils/pagePdf";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Download, FileSearch } from "lucide-react";
@@ -13,9 +15,17 @@ import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedba
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { ReviewQuestion } from "@/components/results/ReviewQuestion";
 import { cn } from "@/utils/cn";
+import { answerStatus } from "@/utils/answerKeys";
+import type { ReviewedQuestion } from "@/types/result";
 import { QuestionLangToggle } from "@/components/test/QuestionLang";
 
 type Filter = "all" | "correct" | "wrong" | "skipped";
+
+/** Partly right (multiple correct) is listed with the wrong ones, as in the result's count. */
+const statusOf = (q: ReviewedQuestion): Exclude<Filter, "all"> => {
+  const s = answerStatus(q);
+  return s === "partial" ? "wrong" : s;
+};
 
 export default function AnalysisPage() {
   const { href } = useSite();
@@ -28,9 +38,7 @@ export default function AnalysisPage() {
     const c = { all: 0, correct: 0, wrong: 0, skipped: 0 };
     (data ?? []).forEach((q) => {
       c.all++;
-      if (!q.selected) c.skipped++;
-      else if (q.selected === q.correctOption) c.correct++;
-      else c.wrong++;
+      c[statusOf(q)]++;
     });
     return c;
   }, [data]);
@@ -40,12 +48,29 @@ export default function AnalysisPage() {
   const list = useMemo(
     () =>
       (data ?? []).filter((q) => {
-        const st = !q.selected ? "skipped" : q.selected === q.correctOption ? "correct" : "wrong";
+        const st = statusOf(q);
         return (filter === "all" || filter === st) && (topic === "all" || q.topic === topic);
       }),
     [data, filter, topic],
   );
   const pager = usePagination(list, 10);
+
+  // "Download PDF": every question of the current filter (not just this page), as a real PDF file.
+  const toast = useToast();
+  const pdfRef = useRef<HTMLDivElement>(null);
+  const [pdfing, setPdfing] = useState(false);
+  const downloadPdf = async () => {
+    setPdfing(true);
+    try {
+      // Let the full list render off-screen first.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (pdfRef.current) await downloadPagePdf(pdfRef.current, pdfFileName("Detailed analysis", filter !== "all" ? filter : null, topic !== "all" ? topic : null));
+    } catch (e) {
+      toast.error("Couldn’t make the PDF", e instanceof Error ? e.message : undefined);
+    } finally {
+      setPdfing(false);
+    }
+  };
 
   const tabs: { k: Filter; label: string }[] = [
     { k: "all", label: "All" },
@@ -63,14 +88,14 @@ export default function AnalysisPage() {
         title="Detailed analysis"
         description="Every question with the correct answer and a worked explanation."
         action={
-          <Button variant="outline" size="sm" className="print:hidden" leftIcon={<Download className="h-4 w-4" />} onClick={() => window.print()}>
-            Download PDF
+          <Button variant="outline" size="sm" className="print:hidden" leftIcon={<Download className="h-4 w-4" />} loading={pdfing} disabled={!list.length} onClick={() => void downloadPdf()}>
+            {pdfing ? "Preparing PDF…" : "Download PDF"}
           </Button>
         }
       />
       <div className="sticky top-16 z-20 print:hidden -mx-4 mb-6 border-b border-navy-100 bg-surface/90 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:bg-white/90">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" className="flex gap-1 overflow-x-auto">
+          <div role="tablist" className="flex flex-wrap gap-1">
             {tabs.map((t) => (
               <button key={t.k} role="tab" aria-selected={filter === t.k} onClick={() => { setFilter(t.k); pager.setPage(1); }} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition", filter === t.k ? "bg-primary-700 text-white" : "text-navy-600 hover:bg-navy-100")}>
                 {t.label} <span className="ml-1 tabular-nums opacity-70">{counts[t.k]}</span>
@@ -116,6 +141,19 @@ export default function AnalysisPage() {
               className="border-t-0"
             />
           </div>
+        </div>
+      )}
+
+      {/* Off-screen copy of the whole list, only while the PDF is being made. */}
+      {pdfing && (
+        <div ref={pdfRef} aria-hidden className="fixed left-[-10000px] top-0 w-[820px] space-y-4 bg-white p-2">
+          <div className="pb-2">
+            <p className="font-display text-xl font-bold text-navy-900">Detailed analysis</p>
+            <p className="text-sm text-navy-500">{`${list.length} ${list.length === 1 ? "question" : "questions"} · ${counts.correct} correct · ${counts.wrong} incorrect · ${counts.skipped} unattempted`}</p>
+          </div>
+          {list.map((q) => (
+            <ReviewQuestion key={q.id} q={q} />
+          ))}
         </div>
       )}
     </>

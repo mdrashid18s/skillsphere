@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/tests/", "/contact", "/privacy", "/terms", "/refund-policy", "/site-map"],
+        allow: ["/", "/courses", "/how-it-works", "/pricing", "/about", "/classes", "/tests/", "/contact", "/privacy", "/terms", "/refund-policy", "/site-map"],
         disallow: [
           "/super-admin/",
           "/super-admin",
@@ -19,7 +19,6 @@ export default function robots(): MetadataRoute.Robots {
           "/subscription",
           "/notes",
           "/leaderboard",
-          "/bookmarks",
           "/cart",
           "/receipt/",
           "/thank-you",

@@ -21,6 +21,7 @@ export function ImageDrop({
   label,
   compact = false,
   error,
+  pendingNote = "uploads on save",
 }: {
   file: File | null;
   /** The image already saved on the question (null once removed). */
@@ -30,6 +31,8 @@ export function ImageDrop({
   label: string;
   compact?: boolean;
   error?: string;
+  /** Shown after a picked file's name and size. */
+  pendingNote?: string;
 }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -60,7 +63,7 @@ export function ImageDrop({
         {/* eslint-disable-next-line @next/next/no-img-element -- local preview or API image */}
         <img src={src} alt={label} className={cn("w-full rounded-lg object-contain", compact ? "h-28" : "max-h-64")} />
         <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
-          <span className="min-w-0 truncate text-[11px] text-navy-500">{file ? `${file.name} · ${(file.size / 1024).toFixed(0)} KB · uploads on save` : "Saved image"}</span>
+          <span className="min-w-0 truncate text-[11px] text-navy-500">{file ? `${file.name} · ${(file.size / 1024).toFixed(0)} KB · ${pendingNote}` : "Saved image"}</span>
           <span className="flex shrink-0 gap-1">
             <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-navy-700 hover:bg-navy-50">
               <RefreshCw className="h-3 w-3" /> Replace

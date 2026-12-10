@@ -64,24 +64,24 @@ function StatusCard({ s, onExpire }: { s: StreakSummary; onExpire: () => void })
 
   return (
     <Card className="tone-orange tint no-hover overflow-hidden">
-      <CardBody className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
-        <div className="flex items-center gap-4">
+      <CardBody className="grid gap-4 p-4 sm:gap-6 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center">
+        <div className="flex items-center gap-3 sm:gap-4">
           <span
             className={cn(
-              "grid h-16 w-16 shrink-0 place-items-center rounded-2xl ring-1 ring-inset",
+              "grid h-12 w-12 shrink-0 place-items-center rounded-xl ring-1 ring-inset sm:h-16 sm:w-16 sm:rounded-2xl",
               s.isActive ? "bg-[var(--tone-bg)] text-[var(--tone-solid)] ring-[var(--tone-ring)]" : "bg-navy-50 text-navy-400 ring-navy-200",
             )}
           >
-            <Flame className="h-8 w-8" />
+            <Flame className="h-6 w-6 sm:h-8 sm:w-8" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-navy-500">Current streak</p>
-            <p className="font-display text-[34px] font-bold leading-tight tracking-tight text-navy-900">{daysLabel(s.days)}</p>
-            <p className="text-[13px] text-navy-500">{s.isActive ? "Your streak is active." : "You don't have an active streak right now."}</p>
+            <p className="text-[13px] font-medium text-navy-500 sm:text-sm">Current streak</p>
+            <p className="font-display text-[28px] font-bold leading-tight tracking-tight text-navy-900 sm:text-[34px]">{daysLabel(s.days)}</p>
+            <p className="text-[12.5px] leading-snug text-navy-500 sm:text-[13px]">{s.isActive ? "Your streak is active." : "You don't have an active streak right now."}</p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-navy-100 bg-white/80 p-4">
+        <div className="rounded-xl border border-navy-100 bg-white/80 p-3.5 sm:p-4">
           {s.isActive && s.expiresAt ? (
             <>
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-navy-600">
@@ -103,28 +103,28 @@ function StatusCard({ s, onExpire }: { s: StreakSummary; onExpire: () => void })
               <p className="mt-1 text-[12.5px] text-navy-500">Each test keeps it going for the next 30 hours.</p>
             </>
           )}
-          <ButtonLink href={href("/test/start")} size="sm" variant="primary" className="mt-3" leftIcon={<PlayCircle className="h-4 w-4" />}>
+          <ButtonLink href={href("/test/start")} size="sm" variant="primary" className="mt-3 w-full sm:w-auto" leftIcon={<PlayCircle className="h-4 w-4" />}>
             {s.isActive ? "Take today's test" : "Start a test"}
           </ButtonLink>
         </div>
       </CardBody>
 
-      <dl className="grid grid-cols-1 divide-y divide-navy-100 border-t border-navy-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="flex items-center gap-3 px-5 py-3.5">
+      <dl className="grid grid-cols-2 border-t border-navy-100 sm:grid-cols-3 sm:divide-x sm:divide-navy-100 [&>div:nth-child(1)]:max-sm:border-r [&>div:nth-child(2)]:max-sm:order-last [&>div:nth-child(2)]:max-sm:col-span-2 [&>div:nth-child(2)]:max-sm:border-t [&>div]:border-navy-100">
+        <div className="flex min-w-0 items-center gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
           <Trophy className="h-4 w-4 shrink-0 text-gold-600" />
           <div>
             <dt className="text-[12px] text-navy-500">Longest streak</dt>
             <dd className="text-sm font-semibold text-navy-900">{daysLabel(s.longestDays)}</dd>
           </div>
         </div>
-        <div className="flex items-center gap-3 px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
           <Clock3 className="h-4 w-4 shrink-0 text-info-600" />
           <div>
             <dt className="text-[12px] text-navy-500">Last test</dt>
             <dd className="text-sm font-semibold text-navy-900">{s.lastTestAt ? dateTime(s.lastTestAt) : "No tests yet"}</dd>
           </div>
         </div>
-        <div className="flex items-center gap-3 px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
           <CalendarCheck className="h-4 w-4 shrink-0 text-success-600" />
           <div>
             <dt className="text-[12px] text-navy-500">Streak started</dt>
@@ -213,9 +213,9 @@ export default function StreakPage() {
       <Card className="no-hover">
         <CardHeader title="Tips to keep it going" action={<Lightbulb className="h-5 w-5 text-warning-500" />} />
         <CardBody>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {TIPS.map((t) => (
-              <li key={t} className="flex gap-2.5 rounded-xl bg-surface p-3 text-[13.5px] leading-snug text-navy-700">
+              <li key={t} className="flex min-w-0 flex-col gap-2 rounded-xl bg-surface p-3 text-[12.5px] leading-snug text-navy-700 sm:flex-row sm:gap-2.5 sm:text-[13.5px]">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
                 <span>{t}</span>
               </li>

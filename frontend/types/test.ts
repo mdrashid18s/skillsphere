@@ -1,7 +1,11 @@
 import type { SelectionLabels, TestSelection } from "./catalog";
 
 export type Difficulty = "easy" | "medium" | "hard";
-export type OptionKey = "A" | "B" | "C" | "D";
+/** Option letters. A question has 2 to 6 options: always the first ones (A, B, C…), never gaps. */
+export type OptionKey = "A" | "B" | "C" | "D" | "E" | "F";
+export const OPTION_KEYS: OptionKey[] = ["A", "B", "C", "D", "E", "F"];
+export const MIN_OPTIONS = 2;
+export const MAX_OPTIONS = 6;
 
 /**
  * Question as delivered DURING an attempt.
@@ -10,13 +14,19 @@ export type OptionKey = "A" | "B" | "C" | "D";
 export interface AttemptQuestion {
   id: string;
   number: number;
+  /** The student has already reported this question. */
+  reported?: boolean;
+  /** Multiple correct: more than one option is right; the student ticks every one. */
+  multiple?: boolean;
   text: string;
   /** Hindi-medium text, when the question has one. */
+  /** Rich text from the question editor (cleaned on the server). */
+  textHtml?: string | null;
   textHi?: string | null;
   /** Diagram / photo shown with the question. */
   imageUrl?: string | null;
   /** imageUrl: the option is (or includes) an image. */
-  options: { key: OptionKey; text: string; textHi?: string | null; imageUrl?: string | null }[];
+  options: { key: OptionKey; text: string; html?: string | null; textHi?: string | null; imageUrl?: string | null }[];
   marks: number;
   topic: string;
   difficulty: Difficulty;
@@ -26,7 +36,8 @@ export type QuestionStatus = "not_visited" | "unanswered" | "answered" | "marked
 
 export interface AnswerState {
   questionId: string;
-  selected: OptionKey | null;
+  /** "B", or every ticked option of a multiple-correct question ("AC"). null = not answered. */
+  selected: string | null;
   markedForReview: boolean;
   visited: boolean;
   /** Seconds spent on the question (client-measured, informational only). */
@@ -37,6 +48,10 @@ export type AttemptStatus = "in_progress" | "submitted" | "auto_submitted" | "ex
 
 export interface TestAttempt {
   id: string;
+  /** The test (paper) this attempt is of; for an admin-published test, its published-test id. */
+  testId?: string;
+  /** A test the admin published (free / plan test), not one the student built. */
+  isAdminManaged?: boolean;
   title: string;
   selection: TestSelection;
   labels: SelectionLabels;
@@ -64,7 +79,7 @@ export interface StartTestPayload extends TestSelection {}
 
 export interface SaveAnswerPayload {
   questionId: string;
-  selected: OptionKey | null;
+  selected: string | null;
   markedForReview: boolean;
   timeSpent: number;
   /** When the answer was chosen, on the server's clock. Lets answers made offline count if they reach the server after time is up. */
@@ -132,7 +147,9 @@ export interface AttemptListItem {
   title: string;
   subject: string;
   category: "class" | "entrance";
-  mode?: "topic" | "practice" | "mock" | "pattern" | "paper";
+  mode?: "topic" | "practice" | "mock" | "pattern" | "paper" | "pyq" | "curated";
+  /** The plan (subscription) the test was taken on; null = a free test. */
+  subscriptionId?: string | null;
   status: AttemptStatus;
   score: number;
   maxScore: number;

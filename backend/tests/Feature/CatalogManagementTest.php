@@ -18,7 +18,7 @@ class CatalogManagementTest extends TestCase
     {
         parent::setUp();
         $this->seed(CatalogSeeder::class);
-        $this->actingAs(User::factory()->superAdmin()->create());
+        $this->actingAs($this->withPackages(User::factory()->superAdmin()->create()));
     }
 
     public function test_full_hierarchy_can_be_created_and_shows_up_for_students(): void

@@ -23,9 +23,11 @@ export const testService = {
           board_id: sel.boardId,
           exam_id: sel.examId,
           subject_id: sel.subjectId,
-          // Topic test: the whole topic. Practice test: the whole subject.
-          topic_id: sel.mode === "practice" ? undefined : sel.topicId,
-          mode: sel.mode === "practice" ? "practice" : "topic",
+          // Topic test: the whole topic. Practice test: whole subject. PYQ: previous year questions (+ optional year).
+          topic_id: sel.mode === "practice" || sel.mode === "pyq" ? undefined : sel.topicId,
+          mode: sel.mode === "practice" || sel.mode === "pyq" ? sel.mode : "topic",
+          level: sel.mode === "practice" ? (sel.level ?? "easy") : undefined,
+          year: sel.mode === "pyq" && sel.year && sel.year !== "all" ? Number(sel.year) : undefined,
         }),
 
   /** GET /attempts/active – the student's in-progress attempt, if any. */
@@ -50,5 +52,6 @@ export const testService = {
     DEMO_MODE ? demoTests.submit(id) : http.post(`/attempts/${id}/submit`, reason ? { reason } : undefined, { keepalive: !!reason }),
 
   /** GET /attempts – the student's history. */
-  list: (): Promise<AttemptListItem[]> => (DEMO_MODE ? demoTests.list() : http.get("/attempts")),
+  /** `viewAs`: an admin reading one student's tests (every course, read-only). */
+  list: (viewAs?: string): Promise<AttemptListItem[]> => (DEMO_MODE ? demoTests.list() : http.get("/attempts", { viewAs })),
 };

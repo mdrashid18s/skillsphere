@@ -114,18 +114,19 @@ class DatabaseGapsTest extends TestCase
         $this->postJson('/api/v1/notifications/read')->assertOk()->assertJsonPath('data.unread', 0);
     }
 
-    public function test_questions_take_a_source_but_previous_year_questions_are_gone(): void
+    public function test_questions_take_a_source_including_pyq(): void
     {
         $sub = Subtopic::query()->with('topic.subject')->whereHas('topic.subject', fn ($q) => $q->whereNotNull('class_id'))->firstOrFail();
         $base = [
             'category' => 'class', 'classId' => $sub->topic->subject->class_id, 'subjectId' => $sub->topic->subject_id, 'topicId' => $sub->topic_id, 'subtopicId' => $sub->id,
             'difficulty' => 'easy', 'text' => 'What is the value of 2 + 2 in base ten?', 'options' => ['A' => '3', 'B' => '4', 'C' => '5', 'D' => '6'],
-            'correctOption' => 'B', 'explanation' => '2 + 2 = 4', 'marks' => 4, 'status' => 'active',
+            'correctOption' => 'B', 'explanation' => '2 + 2 = 4', 'marks' => 4, 'status' => 'review',
         ];
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/questions', $base + ['source' => 'pyq'])->assertStatus(422)->assertJsonValidationErrors('source');
-        $this->postJson('/api/v1/admin/questions', $base + ['source' => 'ncert'])->assertCreated()
-            ->assertJsonPath('data.source', 'ncert')->assertJsonMissingPath('data.year');
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/questions', $base + ['source' => 'pyq', 'year' => 2024])->assertCreated()
+            ->assertJsonPath('data.source', 'pyq')->assertJsonPath('data.year', 2024);
+        $this->postJson('/api/v1/admin/questions', $base + ['source' => 'ncert', 'text' => 'What is 3 + 3 in base ten?'])->assertCreated()
+            ->assertJsonPath('data.source', 'ncert')->assertJsonPath('data.year', null);
         $this->getJson('/api/v1/admin/questions?source=ncert')->assertOk()->assertJsonPath('meta.total', 1);
     }
 }

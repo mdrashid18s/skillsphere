@@ -18,25 +18,26 @@ const kb = (n?: number) => (n ? (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(
 
 function NoteCard({ n, onRead, onOpenFile }: { n: NoteItem; onRead: () => void; onOpenFile: () => void }) {
   return (
-    <div className={cn("flex flex-col rounded-2xl border bg-white p-5 shadow-card", n.locked ? "border-navy-100" : "border-navy-100 hover:border-navy-300")}>
-      <div className="flex items-start gap-3">
-        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", n.locked ? "bg-navy-50 text-navy-400" : "icon-chip")}>
+    <div className={cn("flex min-w-0 flex-col rounded-2xl border bg-white p-3.5 shadow-card sm:p-5", n.locked ? "border-navy-100" : "border-navy-100 hover:border-navy-300")}>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+        <span className={cn("grid h-9 w-9 shrink-0 sm:h-10 sm:w-10 place-items-center rounded-xl", n.locked ? "bg-navy-50 text-navy-400" : "icon-chip")}>
           {n.locked ? <Lock className="h-[18px] w-[18px]" /> : n.hasFile ? <FileText className="h-[18px] w-[18px]" /> : <BookOpenText className="h-[18px] w-[18px]" />}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-[15px] font-semibold leading-snug text-navy-900">{n.title}</p>
-          <p className="mt-0.5 truncate text-xs text-navy-500">{[n.topicName, n.hasFile ? `PDF ${kb(n.fileSize)}` : null].filter(Boolean).join(" · ") || "Notes"}</p>
+        <div className="order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1">
+          <p className="break-words font-display text-[14px] font-semibold leading-snug text-navy-900 sm:text-[15px]">{n.title}</p>
+          <p className="mt-0.5 break-words text-xs text-navy-500 sm:truncate">{[n.topicName, n.hasFile ? `PDF ${kb(n.fileSize)}` : null].filter(Boolean).join(" · ") || "Notes"}</p>
         </div>
-        {n.isFree && <span className="rounded-full bg-success-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-success-700">Free</span>}
+        {n.isFree && <span className="ml-auto shrink-0 rounded-full bg-success-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-success-700">Free</span>}
       </div>
-      {n.excerpt && <p className={cn("mt-3 line-clamp-3 text-sm text-navy-600", n.locked && "select-none blur-[3px]")}>{n.excerpt}</p>}
+      {n.excerpt && <p className={cn("mt-3 line-clamp-3 text-[13px] text-navy-600 sm:text-sm", n.locked && "select-none blur-[3px]")}>{n.excerpt}</p>}
       <div className="mt-4 flex-1" />
       {n.locked ? (
-        <ButtonLink href="/subscription" variant="outline" size="sm" leftIcon={<Crown className="h-4 w-4" />}>
-          Unlock with the package
+        <ButtonLink href="/subscription" variant="outline" size="sm" className="px-2" leftIcon={<Crown className="h-4 w-4" />}>
+          <span className="sm:hidden">Unlock</span>
+          <span className="hidden sm:inline">Unlock with the package</span>
         </ButtonLink>
       ) : (
-        <div className="flex gap-2">
+        <div className="grid gap-2 sm:flex">
           {n.excerpt && (
             <Button size="sm" variant="outline" className="flex-1" onClick={onRead}>
               Read
@@ -92,7 +93,7 @@ export default function NotesPage() {
       <PageHeader title="Notes" description="Chapter-wise notes for your class or exam." />
 
       {loading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <CardSkeleton key={i} lines={3} />
           ))}
@@ -150,7 +151,7 @@ export default function NotesPage() {
               {groups.map(([subject, notes]) => (
                 <section key={subject}>
                   <h2 className="mb-3 font-display text-lg font-semibold text-navy-900">{subject}</h2>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                     {notes.map((n) => (
                       <NoteCard key={n.id} n={n} onRead={() => void read(n)} onOpenFile={() => void openFile(n)} />
                     ))}

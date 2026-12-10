@@ -36,7 +36,10 @@ class ProfileController extends Controller
             } elseif (array_key_exists('targetExam', $v) && $v['targetExam'] && empty($v['currentClass'])) {
                 $profile['active_track'] = 'exam';
             }
-            $user->profile()->updateOrCreate(['user_id' => $user->id], $profile);
+            // Staff (My profile) change only their name and mobile: no student profile is made for them.
+            if ($profile !== [] || ! $user->isStaff()) {
+                $user->profile()->updateOrCreate(['user_id' => $user->id], $profile);
+            }
         });
 
         return $this->ok((new SessionResource($user->fresh('profile'), null))->resolve($request));

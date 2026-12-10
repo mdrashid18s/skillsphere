@@ -1,8 +1,9 @@
 "use client";
 
-import { scoreColor } from "@/utils/scoreColor";
-import { useMemo, useState } from "react";
-import { Download, Loader2, Users } from "lucide-react";
+import { useMemo, useState, type MouseEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CircleCheck, Download, Loader2, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { adminSubscriptionService } from "@/services/subscription.service";
@@ -13,12 +14,13 @@ import { Card } from "@/components/common/Card";
 import { Badge } from "@/components/common/Badge";
 import { Avatar } from "@/components/common/Avatar";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
-import { formatDate, formatRelative } from "@/utils/format";
 import { StudentActions } from "@/components/admin/StudentActions";
-import { StudentDetailsPanel } from "@/components/admin/StudentDetailsPanel";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/contexts/ToastContext";
 import { adminReportsService } from "@/services/extras.service";
+
+/** Clicks on a cell's own controls (status, plans, actions) don't open the student's page. */
+const stop = (e: MouseEvent) => e.stopPropagation();
 
 /** All students as a CSV file that opens in Excel. */
 function ExportStudentsButton() {
@@ -54,8 +56,7 @@ export default function AdminStudentsPage() {
   const [scope, setScope] = useState("all");
   const [status, setStatus] = useState("all");
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  // The student whose details (with parent and WhatsApp report) are open.
-  const [openId, setOpenId] = useState<string | null>(null);
+  const router = useRouter();
 
   const toggleStudentStatus = async (s: NonNullable<typeof data>[number]) => {
     if (togglingId) return;
@@ -95,7 +96,7 @@ export default function AdminStudentsPage() {
       (data ?? []).filter((s) => {
         const t = q.trim().toLowerCase();
         const matchQ = !t || s.name.toLowerCase().includes(t) || s.email.toLowerCase().includes(t);
-        const matchStatus = status === "all" || (status === "unverified" ? !s.verified : s.status === status);
+        const matchStatus = status === "all" || s.status === status;
         if (!matchQ || !matchStatus) return false;
 
         if (track === "class") {
@@ -113,22 +114,23 @@ export default function AdminStudentsPage() {
   );
 
   return (
-    <RequirePermission perm="students.manage">
-      <PageHeader title="Students" description="Every registered student with their tests, free tests and plan. Click a name for their parent and the WhatsApp report." action={<ExportStudentsButton />} />
+    <RequirePermission perm="students">
+      <PageHeader title="Students" description="Every registered student. A gold crown means they have a plan. Click a student for their tests, marks, rank, free tests and plans." action={<ExportStudentsButton />} />
       <Card>
         <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput value={q} onChange={setQ} placeholder="Search name or email" />
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Phones: the filters sit two per row under the search box. */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <select
               value={track}
               onChange={(e) => {
                 setTrack(e.target.value as "all" | "class" | "entrance");
                 setScope("all");
               }}
-              className={selectSm}
+              className={`${selectSm} w-full min-w-0 sm:w-auto`}
               aria-label="Filter by Class or Entrance"
             >
-              <option value="all">Class & Entrance (All)</option>
+              <option value="all">Class & Entrance</option>
               <option value="class">Class</option>
               <option value="entrance">Entrance</option>
             </select>
@@ -137,7 +139,7 @@ export default function AdminStudentsPage() {
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
-                className={selectSm}
+                className={`${selectSm} w-full min-w-0 sm:w-auto`}
                 aria-label="Filter by specific class"
               >
                 <option value="all">All classes</option>
@@ -153,7 +155,7 @@ export default function AdminStudentsPage() {
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
-                className={selectSm}
+                className={`${selectSm} w-full min-w-0 sm:w-auto`}
                 aria-label="Filter by specific entrance exam"
               >
                 <option value="all">All entrance exams</option>
@@ -165,11 +167,10 @@ export default function AdminStudentsPage() {
               </select>
             )}
 
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectSm} aria-label="Filter by status">
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${selectSm} w-full min-w-0 sm:w-auto`} aria-label="Filter by status">
               <option value="all">All students</option>
               <option value="active">Active</option>
               <option value="suspended">Inactive</option>
-              <option value="unverified">Unverified email</option>
             </select>
           </div>
         </div>
@@ -181,96 +182,59 @@ export default function AdminStudentsPage() {
           </div>
         ) : (
           <DataTable
+            dense
             rows={rows}
             rowKey={(r) => r.id}
+            onRowClick={(r) => router.push(`/super-admin/students/${r.id}`)}
             empty={<EmptyState icon={<Users className="h-5 w-5" />} title="No students found" description="Try a different search or filter." />}
             columns={[
               {
                 key: "name",
                 header: "Student",
                 cell: (r) => (
-                  <button type="button" onClick={() => setOpenId(r.id)} className="group flex items-center gap-3 text-left" title="Student, parent and WhatsApp report">
+                  <Link href={`/super-admin/students/${r.id}`} onClick={stop} className="group flex items-center gap-2.5 text-left" title="Open the student's page">
                     <Avatar name={r.name} size="sm" />
-                    <div>
-                      <p className="font-medium text-navy-900 group-hover:text-royal-700 group-hover:underline">{r.name}</p>
-                      <p className="text-xs text-navy-500">
-                        {r.email}
+                    <div className="min-w-0 max-w-[240px] leading-tight">
+                      <p className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-medium capitalize text-navy-900 group-hover:text-royal-700 group-hover:underline">{r.name}</span>
                         {(r.currentClass || r.targetExam) && (
-                          <span className="text-navy-400"> · {[r.currentClass ? `Class ${r.currentClass}` : null, r.targetExam].filter(Boolean).join(" · ")}</span>
+                          <span className="shrink-0 rounded bg-navy-50 px-1.5 text-[10px] font-semibold text-navy-500">{[r.currentClass ? `Class ${r.currentClass}` : null, r.targetExam].filter(Boolean).join(" · ")}</span>
                         )}
                       </p>
+                      {/* Only OTP-verified students are listed. */}
+                      <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-navy-500" title={`${r.email} · email verified`}>
+                        <span className="truncate">{r.email}</span>
+                        <CircleCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Email verified" />
+                      </p>
                     </div>
-                  </button>
+                  </Link>
                 ),
               },
-              { key: "mobile", header: "Mobile", cell: (r) => r.mobile },
-              { key: "verified", header: "Email", cell: (r) => (r.verified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Unverified</Badge>) },
-              { key: "tests", header: "Tests", align: "right", cell: (r) => r.testsTaken },
-              {
-                key: "plan",
-                header: "Plans",
-                cell: (r) => (
-                  <div className="flex max-w-[260px] flex-wrap gap-1">
-                    {(r.plans ?? []).map((p) => (
-                      <Badge key={p.planName} tone="accent">
-                        {p.planName} · {p.testsLeft === null ? "unlimited" : `${p.testsLeft} tests left`}
-                      </Badge>
-                    ))}
-                    {(r.pendingPlans ?? []).map((p) => (
-                      <Badge key={p} tone="warning">
-                        {p} requested
-                      </Badge>
-                    ))}
-                    {!r.plans?.length && !r.pendingPlans?.length && <span className="text-xs text-navy-400">No plan</span>}
-                  </div>
-                ),
-              },
-              {
-                key: "free",
-                header: "Free left",
-                cell: (r) => (
-                  <span className="whitespace-nowrap text-xs text-navy-600">
-                    {r.freeTestsLeft ?? 0} left · {r.freeTrack === "class" ? "Class" : r.freeTrack === "entrance" ? "Entrance" : "not started"}
-                  </span>
-                ),
-              },
-              {
-                key: "overall",
-                header: "Overall %",
-                align: "right",
-                cell: (r) =>
-                  r.testsTaken && r.overallPercent != null ? (
-                    <span className="font-semibold tabular-nums" style={{ color: scoreColor(r.overallPercent, 100) }}>
-                      {Number(r.overallPercent).toFixed(1)}%
-                    </span>
-                  ) : (
-                    "—"
-                  ),
-              },
-              { key: "active", header: "Last active", cell: (r) => formatRelative(r.lastActiveAt) },
+              { key: "mobile", header: "Mobile", className: "px-3", cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.mobile || <span className="text-navy-400">—</span>}</span> },
+              // Only the count here: marks, free tests and plan details are on the student's page.
+              { key: "tests", header: "Tests", align: "right", className: "px-3", cell: (r) => <span className="font-semibold text-navy-900">{r.testsTaken}</span> },
               {
                 key: "status",
                 header: "Status",
+                className: "px-3",
                 cell: (r) => {
                   const busy = togglingId === r.id;
                   const active = r.status === "active";
                   return (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void toggleStudentStatus(r)}
-                      title={active ? "Click to mark Inactive" : "Click to mark Active"}
-                      aria-label={active ? `Mark ${r.name} inactive` : `Mark ${r.name} active`}
-                      className="cursor-pointer disabled:cursor-wait"
-                    >
-                      <Badge
-                        tone={active ? "primary" : "danger"}
-                        className="transition hover:opacity-85"
-                        icon={busy ? <Loader2 className="h-3 w-3 animate-spin" /> : undefined}
+                    <div onClick={stop} className="whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void toggleStudentStatus(r)}
+                        title={active ? "Click to mark Inactive" : "Click to mark Active"}
+                        aria-label={active ? `Mark ${r.name} inactive` : `Mark ${r.name} active`}
+                        className="cursor-pointer disabled:cursor-wait"
                       >
-                        {active ? "Active" : "Inactive"}
-                      </Badge>
-                    </button>
+                        <Badge tone={active ? "primary" : "danger"} className="transition hover:opacity-85" icon={busy ? <Loader2 className="h-3 w-3 animate-spin" /> : undefined}>
+                          {active ? "Active" : "Inactive"}
+                        </Badge>
+                      </button>
+                    </div>
                   );
                 },
               },
@@ -279,19 +243,30 @@ export default function AdminStudentsPage() {
                 header: "Plan",
                 align: "right",
                 cell: (r) => (
-                  <StudentActions
-                    student={r}
-                    onChanged={() => {
-                      void adminService.students().then(setData).catch(() => {});
-                    }}
-                  />
+                  // Phone cards: the negative margin lines the button's text up with its label; the tap area stays.
+                  <div onClick={stop} className="-my-1.5 -ml-2 inline-flex align-top md:m-0">
+
+                    <StudentActions
+                      student={r}
+                      showStatus
+                      onChanged={() => {
+                        // Refresh only this student's row (the rest of the table stays as it is).
+                        void adminService
+                          .students()
+                          .then((list) => {
+                            const fresh = list.find((x) => x.id === r.id);
+                            if (fresh) setData((prev) => (prev ?? []).map((x) => (x.id === r.id ? fresh : x)));
+                          })
+                          .catch(() => {});
+                      }}
+                    />
+                  </div>
                 ),
               },
             ]}
           />
         )}
       </Card>
-      <StudentDetailsPanel studentId={openId} onClose={() => setOpenId(null)} />
     </RequirePermission>
   );
 }

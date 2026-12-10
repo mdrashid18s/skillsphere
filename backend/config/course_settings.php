@@ -157,15 +157,16 @@ return [
     | Standard Course Package Tiers (Basic, Intermediate, Advance)
     |--------------------------------------------------------------------------
     | Every class and entrance exam offers exactly these 3 transparent tiers:
-    |  - Basic: ₹99 (30 tests)
-    |  - Intermediate: ₹149 (75 tests + practice tests)
-    |  - Advance: ₹249 (150 tests + practice tests + Advanced Adaptive)
+    |  - Basic: ₹99 (30 tests, no PYQ)
+    |  - Intermediate: ₹149 (75 tests + practice tests + PYQs)
+    |  - Advance: ₹249 (150 tests + full PYQ bank + Advanced Adaptive)
     */
     'course_tiers' => [
         'basic' => [
             'tier_name' => 'Basic',
             'price' => 99,
             'test_count' => 30,
+            'includes_pyq' => false,
             'features' => [
                 '30 Practice tests for your syllabus',
                 'Chapter & topic-wise tests',
@@ -177,10 +178,11 @@ return [
             'tier_name' => 'Intermediate',
             'price' => 149,
             'test_count' => 75,
+            'includes_pyq' => true,
             'features' => [
                 '75 Practice tests for your syllabus',
+                'Previous Year Questions (PYQ) included',
                 'Practice tests from any topics you pick',
-                'Topic tests to make every topic strong',
                 'Step-by-step detailed solutions',
                 'Target score & weak area insights',
             ],
@@ -189,9 +191,10 @@ return [
             'tier_name' => 'Advance',
             'price' => 249,
             'test_count' => 150,
+            'includes_pyq' => true,
             'features' => [
                 '150 Practice tests for your syllabus',
-                'Practice tests from any topics you pick',
+                'Full Previous Year Questions (PYQ) bank & year-wise tests',
                 'High-difficulty adaptive challenge papers',
                 'Practice tests across all core subjects',
                 'Priority detailed solutions & performance gap analysis',
@@ -212,6 +215,8 @@ return [
         'Detailed solutions & result analysis',
         'Overall percentage & topic mastery',
         'Topic tests for every topic',
+        'Previous Year Questions (PYQ) included',
+        'Full Previous Year Questions (PYQ) bank & year-wise tests',
         'Practice tests from any topics you pick',
         'Exam pattern negative marking',
         'Step-by-step hints & formulas',

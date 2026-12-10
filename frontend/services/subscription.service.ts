@@ -1,4 +1,4 @@
-import type { AccessSummary, AdminSubscriptions, Plan, PlanInput, PlanMeta, Subscription } from "@/types/subscription";
+import type { AccessSummary, AdminSubscriptions, Plan, PlanInput, PlanMeta, PlanResetPreview, Subscription } from "@/types/subscription";
 import { ApiError } from "@/types/api";
 import { DEMO_MODE } from "@/utils/config";
 import { http, tokenStore } from "./http";
@@ -90,7 +90,8 @@ export const subscriptionService = {
     } catch {}
     return { freeTestLimit: 5, plans: DEMO_PLANS };
   },
-  summary: (track?: "class" | "entrance"): Promise<AccessSummary> => {
+  /** `viewAs`: an admin reading one student's free tests and plans (read-only). */
+  summary: (track?: "class" | "entrance", viewAs?: string): Promise<AccessSummary> => {
     if (DEMO_MODE) return Promise.resolve(DEMO_SUMMARY);
     if (!tokenStore.get()) {
       return Promise.resolve({
@@ -107,7 +108,7 @@ export const subscriptionService = {
         plans: [],
       });
     }
-    return http.get("/subscription", { query: track ? { track } : undefined });
+    return http.get("/subscription", { query: track ? { track } : undefined, viewAs });
   },
   request: (planId: string, coupon?: string): Promise<AccessSummary> => (DEMO_MODE ? demoOnly() : http.post("/subscription/requests", { planId: Number(planId), coupon: coupon || undefined })),
 };
@@ -130,6 +131,9 @@ export const adminSubscriptionService = {
           defaultConfig: { freeTestLimit: 5, testRules: {} },
         })
       : http.get("/admin/plans/meta"),
+  /** What "Reset" would change (nothing is changed): price and other differences, plans added / removed. */
+  resetPreview: (): Promise<PlanResetPreview> =>
+    DEMO_MODE ? Promise.resolve({ isDefault: true, changed: [], added: [], removed: [] }) : http.get("/admin/plans/reset-preview"),
   resetDefaults: (): Promise<{ message: string; plans: Plan[] }> => (DEMO_MODE ? Promise.resolve({ message: "Reset in demo", plans: DEMO_PLANS }) : http.post("/admin/plans/reset-defaults")),
   batchUpdate: (plans: Array<{ id: string; price: number; testCount?: number | null; features?: string[]; isActive?: boolean; durationDays?: number | null }>): Promise<Plan[]> =>
     http.post("/admin/plans/batch-update", { plans }),

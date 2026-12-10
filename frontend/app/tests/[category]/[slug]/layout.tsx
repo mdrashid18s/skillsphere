@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { EXAM_SEO_MAP, fetchCatalog, getClassSeo, pageMetadata } from "@/utils/seo";
+import { catalogItemPath } from "@/utils/catalogPaths";
 
 /** Per class / per exam title, description, OG tags and canonical URL from the database. */
 export async function generateMetadata({ params }: { params: Promise<{ category: string; slug: string }> }): Promise<Metadata> {
@@ -8,7 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const free = c?.freeTestLimit ?? 5;
   const q = c?.rules.totalQuestions ?? 50;
   const m = c?.rules.durationMinutes ?? 60;
-  const path = `/tests/${category}/${slug}`;
+  const path = category === "class" || category === "entrance" ? catalogItemPath(category, slug) : `/tests/${category}/${slug}`;
 
   if (category === "entrance") {
     const e = c?.exams.find((x) => x.slug === slug);

@@ -123,7 +123,11 @@ class SubscriptionController extends Controller
     /** POST /payments/razorpay/webhook — server-to-server, signed with the webhook secret. */
     public function webhook(Request $request): JsonResponse
     {
-        $ok = $this->payments->webhook($request->getContent(), $request->header('X-Razorpay-Signature'));
+        $ok = $this->payments->webhook(
+            $request->getContent(),
+            $request->header('X-Razorpay-Signature'),
+            $request->header('X-Razorpay-Event-Id'),
+        );
 
         return response()->json(['ok' => $ok], $ok ? 200 : 400);
     }

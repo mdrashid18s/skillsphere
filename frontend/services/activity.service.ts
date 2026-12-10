@@ -40,6 +40,7 @@ export interface ActivitySummary {
 
 export interface ActivityQuery {
   page?: number;
+  perPage?: number;
   userId?: string;
   sessionId?: string;
   userType?: string;
@@ -48,10 +49,17 @@ export interface ActivityQuery {
   q?: string;
   from?: string;
   to?: string;
+  days?: number;
+}
+
+export interface ActivityDateGroup {
+  date: string;
+  count: number;
 }
 
 export const activityService = {
-  list: (q: ActivityQuery) => http.page<ActivityItem>("/admin/activity", { query: { ...q, perPage: 50 } as Record<string, string | number | undefined> }),
+  list: (q: ActivityQuery) => http.page<ActivityItem>("/admin/activity", { query: { perPage: 50, ...q } as Record<string, string | number | undefined> }),
+  dates: (q: ActivityQuery): Promise<ActivityDateGroup[]> => http.get("/admin/activity/dates", { query: q as Record<string, string | number | undefined> }),
   summary: (days = 7, userId?: string): Promise<ActivitySummary> => http.get("/admin/activity/summary", { query: { days, userId } }),
   /** Find a student by ID, name, email or mobile. */
   students: (q: string): Promise<ActivityStudent[]> => http.get("/admin/activity/students", { query: { q } }),

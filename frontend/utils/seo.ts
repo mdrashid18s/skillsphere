@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { PublicCatalog, PublicOwnerDetail } from "@/services/publicCatalog.service";
 import { API_BASE_URL } from "./config";
+import { CLASSES_PATH } from "./catalogPaths";
 
 export const SITE_NAME = "SkillSphere";
 /** Public site address used in sitemap, canonical links, Open Graph and JSON-LD. Set NEXT_PUBLIC_SITE_URL when deploying. */
@@ -287,7 +288,7 @@ export function webSiteJsonLd() {
     inLanguage: "en-IN",
     publisher: { "@id": `${SITE_URL}/#organization` },
     hasPart: [
-      { "@type": "SiteNavigationElement", name: "School Classes (1–12)", url: pageUrl("/tests/class") },
+      { "@type": "SiteNavigationElement", name: "School Classes (1–12)", url: pageUrl(CLASSES_PATH) },
       { "@type": "SiteNavigationElement", name: "Entrance Exams (NEET, JEE, BITSAT, CUET)", url: pageUrl("/tests/entrance") },
       { "@type": "SiteNavigationElement", name: "Contact Us", url: pageUrl("/contact") },
       { "@type": "SiteNavigationElement", name: "Sitemap", url: pageUrl("/site-map") },

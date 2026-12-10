@@ -36,7 +36,7 @@ class AdminAccessTest extends TestCase
             'correctOption' => 'A',
             'explanation' => 'V = IR = 10 V.',
             'marks' => 4,
-            'status' => 'active',
+            'status' => 'review',
         ])->assertCreated()->json('data');
 
         $this->assertSame('A', $created['correctOption']);
@@ -44,8 +44,49 @@ class AdminAccessTest extends TestCase
         $this->deleteJson("/api/v1/admin/questions/{$created['id']}")->assertNoContent();
     }
 
+    public function test_courses_list_each_student_under_their_own_course(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $admin = User::factory()->superAdmin()->create();
+        $classStudent = User::factory()->create(['name' => 'Asha']);
+        $classStudent->profile()->create(['current_class' => 10]);
+        $examStudent = User::factory()->create(['name' => 'Ravi']);
+        $examStudent->profile()->create(['target_exam' => 'NEET']);
+        User::factory()->create(['name' => 'Nobody']);
+        User::factory()->unverified()->create(['name' => 'Unverified']);
+
+        $courses = collect($this->actingAs($admin)->getJson('/api/v1/admin/courses')->assertOk()->json('data'));
+        $names = fn (string $course) => collect($courses->firstWhere('name', $course)['students'])->pluck('name')->all();
+
+        $this->assertSame(['Asha'], $names('Class 10'));
+        $this->assertSame(['Ravi'], $names('NEET'));
+        $this->assertSame(['Nobody'], $names('No course yet'));
+        $this->assertSame([], $names('Class 9'));
+        $asha = $courses->firstWhere('name', 'Class 10')['students'][0];
+        $this->assertSame((string) $classStudent->id, $asha['id']);
+        $this->assertSame(0, $asha['testsTaken']);
+        $this->assertNull($asha['overallPercent']);
+
+        $this->actingAs($classStudent)->getJson('/api/v1/admin/courses')->assertForbidden();
+    }
+
     public function test_the_skill_score_settings_page_is_gone(): void
     {
         $this->actingAs(User::factory()->superAdmin()->create())->getJson('/api/v1/admin/skill-config')->assertNotFound();
+    }
+
+    public function test_analytics_returns_plain_arrays_from_serialized_database_cache(): void
+    {
+        config(['cache.default' => 'database']);
+        $admin = User::factory()->superAdmin()->create();
+
+        $first = $this->actingAs($admin)->getJson('/api/v1/admin/analytics')->assertOk()->json('data');
+        $second = $this->actingAs($admin)->getJson('/api/v1/admin/analytics')->assertOk()->json('data');
+
+        $this->assertSame($first, $second);
+        $this->assertIsList($second['attemptsByDay']);
+        $this->assertIsList($second['subjectAccuracy']);
+        $this->assertIsArray($second['difficultyMix']);
+        $this->assertIsList($second['questionBreakdown']['topSubjects']);
     }
 }

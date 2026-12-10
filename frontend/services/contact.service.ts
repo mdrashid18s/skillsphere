@@ -55,14 +55,16 @@ export interface ContactMessageItem {
 
 export const contactService = {
   details: (): Promise<ContactDetails> => http.get("/public/contact"),
-  send: (form: ContactForm): Promise<{ id: string }> => http.post("/public/contact", form),
+  /** A logged-in student's message becomes a support ticket (ticketId) in their Messages. */
+  send: (form: ContactForm): Promise<{ id: string; ticketId?: string }> => http.post("/public/contact", form),
   captcha: (): Promise<CaptchaChallenge> => http.get("/public/captcha"),
 };
 
 export const adminContactService = {
-  messages: (status: ContactStatus | "all" = "new"): Promise<{ counts: Partial<Record<ContactStatus, number>>; items: ContactMessageItem[] }> =>
-    http.get("/admin/contact-messages", { query: { status } }),
+  messages: (status: ContactStatus | "all" = "new", search?: string): Promise<{ counts: Partial<Record<ContactStatus, number>>; items: ContactMessageItem[] }> =>
+    http.get("/admin/contact-messages", { query: { status, search: search || undefined } }),
   setStatus: (id: string, status: ContactStatus): Promise<ContactMessageItem> => http.put(`/admin/contact-messages/${id}`, { status }),
+  remove: (id: string): Promise<{ deleted: boolean }> => http.delete(`/admin/contact-messages/${id}`),
   details: (): Promise<ContactDetails> => http.get("/admin/contact-details"),
   saveDetails: (d: ContactDetails): Promise<ContactDetails> => http.put("/admin/contact-details", d),
 };

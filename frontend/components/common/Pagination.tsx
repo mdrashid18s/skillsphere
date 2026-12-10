@@ -144,7 +144,7 @@ export function PaginationBar({
       </div>
 
       {pages > 1 && (
-        <nav className="flex items-center gap-1" aria-label="Pagination">
+        <nav className="flex min-w-0 flex-wrap items-center gap-1" aria-label="Pagination">
           <button
             type="button"
             onClick={() => onPageChange(current - 1)}

@@ -34,6 +34,8 @@ return [
         'key_id' => env('RAZORPAY_KEY_ID'),
         'key_secret' => env('RAZORPAY_KEY_SECRET'),
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
+        'sync_cron' => env('RAZORPAY_SYNC_CRON', '*/5 * * * *'),
+        'pending_expiry_minutes' => (int) env('RAZORPAY_PENDING_EXPIRY_MINUTES', 15),
     ],
 
     'slack' => [

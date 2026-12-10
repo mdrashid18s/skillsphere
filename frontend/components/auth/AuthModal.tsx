@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -30,12 +31,14 @@ import { useToast } from "@/contexts/ToastContext";
 import { Button } from "@/components/common/Button";
 import { Field, PasswordField } from "@/components/common/Input";
 import { OtpInput } from "./OtpInput";
+import { PasswordStrength } from "./PasswordStrength";
 import { Logo } from "@/components/common/Logo";
 import { signup, checkEmailExists, verifyEmail, resendOtp, sendEmailOtp, verifyEmailCode } from "@/services/auth.service";
+import { passwordService } from "@/services/extras.service";
 import { ApiError } from "@/types/api";
 import { DEMO_MODE } from "@/utils/config";
 import { cn } from "@/utils/cn";
-import { EMAIL_RE, cleanEmail, cleanMobile, cleanName, hasErrors, validateSignup, validateSignin, type FieldErrors, type SignupForm as SForm, type SigninForm as LForm } from "@/utils/validation";
+import { EMAIL_RE, cleanEmail, cleanMobile, cleanName, emailError, hasErrors, passwordError, validateSignup, validateSignin, type FieldErrors, type SignupForm as SForm, type SigninForm as LForm } from "@/utils/validation";
 import { signupDraft } from "@/utils/signupDraft";
 import { writeJSON } from "@/utils/storage";
 import { greetingName } from "@/utils/format";
@@ -89,6 +92,18 @@ export function AuthModal() {
   const [signinError, setSigninError] = useState<string | null>(null);
   const [signinLoading, setSigninLoading] = useState(false);
   const [remember, setRemember] = useState(true);
+
+  // Forgot / reset password state
+  const [forgotStep, setForgotStep] = useState<"email" | "reset">("email");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotCode, setForgotCode] = useState("");
+  const [forgotPassword, setForgotPassword] = useState("");
+  const [forgotErrors, setForgotErrors] = useState<{ email?: string; code?: string; password?: string }>({});
+  const [forgotError, setForgotError] = useState<string | null>(null);
+  const [forgotDemoOtp, setForgotDemoOtp] = useState<string | null>(null);
+  const [forgotWait, setForgotWait] = useState(0);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotUnverified, setForgotUnverified] = useState(false);
 
   // Verification state
   const [verificationEmail, setVerificationEmail] = useState("");
@@ -178,6 +193,7 @@ export function AuthModal() {
       if (initialEmail) {
         setSignupForm((f) => ({ ...f, email: initialEmail }));
         setSigninForm((f) => ({ ...f, email: initialEmail }));
+        setForgotEmail(cleanEmail(initialEmail));
         // Opened straight on "verify" (e.g. from a link or the forgot-password page): verify this email.
         if (view === "verify") setVerificationEmail(initialEmail);
       }
@@ -187,6 +203,12 @@ export function AuthModal() {
       }
       setEmailExistsFlash(false);
       setSigninError(null);
+      setForgotError(null);
+      setForgotErrors({});
+      if (view === "forgot") {
+        setForgotStep("email");
+        setForgotUnverified(false);
+      }
     }
   }, [isOpen, initialEmail, referralCode, view]);
 
@@ -196,6 +218,13 @@ export function AuthModal() {
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [cooldown]);
+
+  // Cooldown timer for forgot-password resend
+  useEffect(() => {
+    if (forgotWait <= 0) return;
+    const t = setTimeout(() => setForgotWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [forgotWait]);
 
   // Handle ESC key to close
   useEffect(() => {
@@ -387,6 +416,95 @@ export function AuthModal() {
     }
     setEmailExistsFlash(false);
     setView("signup");
+  };
+
+  const switchToForgot = () => {
+    const e = cleanEmail(signinForm.email || initialEmail || "");
+    if (e) setForgotEmail(e);
+    setForgotStep("email");
+    setForgotCode("");
+    setForgotPassword("");
+    setForgotErrors({});
+    setForgotError(null);
+    setForgotUnverified(false);
+    setView("forgot");
+  };
+
+  const handleForgotSend = async (resend = false) => {
+    const clean = cleanEmail(forgotEmail);
+    const e = emailError(clean);
+    setForgotErrors({ email: e });
+    if (e) return;
+
+    setForgotLoading(true);
+    setForgotError(null);
+    try {
+      const res = await passwordService.forgot(clean, resend);
+      setForgotEmail(res.email || clean);
+      setForgotDemoOtp(res.demoOtp ?? null);
+      setForgotWait(res.resendAvailableIn);
+      if (!resend) setForgotCode("");
+      setForgotStep("reset");
+      toast.success(resend ? "New reset code sent" : "Reset code sent", `Check ${clean} for your 6-digit code.`);
+    } catch (err) {
+      if (err instanceof ApiError && (err.code === "account_not_found" || err.code === "email_unverified")) {
+        setForgotStep("email");
+        setForgotUnverified(err.code === "email_unverified");
+        setForgotErrors({ email: err.message });
+        setForgotError(null);
+      } else {
+        setForgotError(err instanceof Error ? err.message : "Couldn't send the reset code.");
+      }
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleForgotReset = async (e: FormEvent) => {
+    e.preventDefault();
+    if (forgotStep === "email") {
+      await handleForgotSend(false);
+      return;
+    }
+
+    const v = {
+      code: /^\d{6}$/.test(forgotCode) ? undefined : "Enter the 6-digit code from your email.",
+      password: passwordError(forgotPassword),
+    };
+    setForgotErrors(v);
+    if (v.code || v.password) return;
+
+    setForgotLoading(true);
+    setForgotError(null);
+    try {
+      const session = await passwordService.reset(forgotEmail.trim(), forgotCode, forgotPassword);
+      acceptSession(session, true);
+      closeAuthModal();
+      toast.success(`Password updated! Welcome back, ${greetingName(session.user.name)}.`);
+      const staff = session.user.role !== "student";
+      if (onSuccess && !staff) {
+        onSuccess();
+      } else {
+        router.replace(afterSignIn(session.user.role, returnUrl));
+      }
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : "Couldn't reset your password.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleForgotVerifyNow = async () => {
+    const clean = cleanEmail(forgotEmail);
+    try {
+      await resendOtp(clean);
+    } catch {
+      /* an active code may still be valid */
+    }
+    setVerificationEmail(clean);
+    setOtpCode("");
+    setOtpError(null);
+    setView("verify");
   };
 
   if (!isOpen) return null;
@@ -815,10 +933,7 @@ export function AuthModal() {
                       </label>
                       <button
                         type="button"
-                        onClick={() => {
-                          closeAuthModal();
-                          router.push(`/forgot-password${signinForm.email ? `?email=${encodeURIComponent(signinForm.email)}` : ""}`);
-                        }}
+                        onClick={switchToForgot}
                         className="font-semibold text-royal-600 hover:underline"
                       >
                         Forgot password?
@@ -875,6 +990,161 @@ export function AuthModal() {
                       Register for free
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* View: FORGOT / RESET PASSWORD */}
+              {view === "forgot" && (
+                <div className="mt-3">
+                  <div className="text-left">
+                    <h3 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-navy-950">
+                      {forgotStep === "email" ? "Reset your password" : "Create new password"}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-navy-500">
+                      {forgotStep === "email"
+                        ? "Enter your registered email and we'll send a 6-digit verification code."
+                        : `Enter the 6-digit code sent to ${forgotEmail} along with your new password.`}
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleForgotReset} noValidate className="mt-4 space-y-3.5">
+                    {forgotStep === "email" ? (
+                      <>
+                        <Field
+                          label="Email address"
+                          type="email"
+                          autoComplete="email"
+                          icon={<Mail className="h-4 w-4" />}
+                          placeholder="you@example.com"
+                          value={forgotEmail}
+                          onChange={(e) => {
+                            setForgotEmail(cleanEmail(e.target.value));
+                            setForgotErrors({});
+                            setForgotError(null);
+                            setForgotUnverified(false);
+                          }}
+                          error={forgotErrors.email}
+                        />
+
+                        {forgotUnverified && (
+                          <button
+                            type="button"
+                            onClick={() => void handleForgotVerifyNow()}
+                            className="w-full rounded-xl border border-accent-300 bg-accent-50 px-3.5 py-2.5 text-xs font-bold text-navy-900 transition hover:bg-accent-100"
+                          >
+                            Verify this email now &rarr;
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-navy-100 bg-surface px-3.5 py-2.5 text-xs text-navy-600">
+                          <span className="min-w-0 truncate">
+                            Code sent to <b className="text-navy-900">{forgotEmail}</b>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotStep("email");
+                              setForgotError(null);
+                              setForgotErrors({});
+                            }}
+                            className="shrink-0 font-bold text-royal-700 hover:underline"
+                          >
+                            Change
+                          </button>
+                        </div>
+
+                        {DEMO_MODE && forgotDemoOtp && (
+                          <button
+                            type="button"
+                            onClick={() => setForgotCode(forgotDemoOtp)}
+                            className="w-full rounded-xl border border-accent-200 bg-accent-50/80 p-2.5 text-left text-xs text-navy-800"
+                          >
+                            <p className="font-semibold text-royal-700">Demo Mode OTP (tap to fill):</p>
+                            <p className="mt-0.5 font-mono text-base font-bold tracking-widest text-navy-900">{forgotDemoOtp}</p>
+                          </button>
+                        )}
+
+                        <div>
+                          <div className="mb-2 flex items-center justify-between text-xs">
+                            <label className="font-semibold uppercase tracking-wider text-navy-600">
+                              Enter 6-Digit Code
+                            </label>
+                            {forgotWait > 0 ? (
+                              <span className="text-[11px] font-medium text-navy-400">Resend in {forgotWait}s</span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={forgotLoading}
+                                onClick={() => void handleForgotSend(true)}
+                                className="inline-flex items-center gap-1 font-bold text-royal-700 hover:underline disabled:opacity-50"
+                              >
+                                <RotateCw className="h-3 w-3" /> Resend code
+                              </button>
+                            )}
+                          </div>
+                          <OtpInput
+                            length={6}
+                            value={forgotCode}
+                            onChange={(v) => {
+                              setForgotCode(v);
+                              if (forgotErrors.code) setForgotErrors((er) => ({ ...er, code: undefined }));
+                            }}
+                            disabled={forgotLoading}
+                          />
+                          {forgotErrors.code && (
+                            <p className="mt-1.5 text-xs font-medium text-danger-600">{forgotErrors.code}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <PasswordField
+                            label="New password"
+                            autoComplete="new-password"
+                            icon={<Lock className="h-4 w-4" />}
+                            placeholder="At least 8 characters, letters and numbers"
+                            value={forgotPassword}
+                            onChange={(e) => {
+                              setForgotPassword(e.target.value);
+                              if (forgotErrors.password) setForgotErrors((er) => ({ ...er, password: undefined }));
+                            }}
+                            error={forgotErrors.password}
+                          />
+                          <PasswordStrength password={forgotPassword} />
+                        </div>
+                      </>
+                    )}
+
+                    {forgotError && (
+                      <div role="alert" className="rounded-xl border border-danger-500/20 bg-danger-50 px-3 py-2 text-xs text-danger-700">
+                        {forgotError}
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="w-full h-11 font-bold shadow-soft"
+                      loading={forgotLoading}
+                    >
+                      {forgotStep === "email" ? "Send Reset Code" : "Reset Password & Sign In"}
+                    </Button>
+
+                    <div className="border-t border-navy-100 pt-2.5 text-center text-xs text-navy-500">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (forgotEmail) setSigninForm((s) => ({ ...s, email: forgotEmail }));
+                          setSigninError(null);
+                          setView("signin");
+                        }}
+                        className="inline-flex items-center gap-1.5 font-bold text-royal-700 hover:underline"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
+                      </button>
+                    </div>
+                  </form>
                 </div>
               )}
             </>

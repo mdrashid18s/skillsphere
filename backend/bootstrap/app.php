@@ -3,13 +3,17 @@
 use App\Exceptions\ApiException;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\ViewAsStudent;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -24,7 +28,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => EnsurePermission::class,
             'verified.api' => EnsureEmailIsVerified::class,
+            'view.as' => ViewAsStudent::class,
         ]);
+        // Check admin access right after sign-in, before route-model binding: no access is a 403, never a 404.
+        $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsurePermission::class);
+        // The API has no sign-in page to redirect to: a missing or expired token is a 401 (never a 500).
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -40,4 +49,27 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (AuthenticationException $e, Request $r) => $r->is('api/*') ? $json(401, 'Your session has expired. Please sign in again.', 'unauthenticated') : null);
         $exceptions->render(fn (NotFoundHttpException $e, Request $r) => $r->is('api/*') ? $json(404, $e->getPrevious() instanceof ModelNotFoundException ? 'Not found.' : ($e->getMessage() ?: 'Not found.'), 'not_found') : null);
         $exceptions->render(fn (TooManyRequestsHttpException $e, Request $r) => $r->is('api/*') ? $json(429, 'Too many requests. Please slow down.', 'rate_limited') : null);
+        // Anything else never shows its technical message (SQL, file paths…) to the person using the site,
+        // even with APP_DEBUG on: they get a plain message; the details are in storage/logs/laravel.log.
+        $exceptions->render(function (Throwable $e, Request $r) use ($json) {
+            if (! $r->is('api/*')) {
+                return null;
+            }
+            if ($e instanceof HttpExceptionInterface) {
+                $status = $e->getStatusCode();
+
+                return $json($status, match (true) {
+                    $status === 403 => 'You do not have permission to do this.',
+                    $status === 405 => 'This action is not available.',
+                    $status === 413 => 'The file is too large.',
+                    $status === 503 => 'The site is being updated. Please try again in a few minutes.',
+                    $status < 500 => 'This request could not be completed.',
+                    default => 'Something went wrong. Please try again in a moment.',
+                }, $status === 403 ? 'forbidden' : 'http_error');
+            }
+
+            return $e instanceof QueryException || $e instanceof PDOException
+                ? $json(503, 'Something went wrong on our side. Please try again in a moment.', 'service_unavailable')
+                : $json(500, 'Something went wrong. Please try again in a moment.', 'server_error');
+        });
     })->create();

@@ -27,6 +27,12 @@ class ProgressService
 
     public const PROGRESSING = 60;
 
+    /** @var array<int, int|null> Class id by level, looked up once per instance (courseFor() runs for many students on admin lists). */
+    private array $classIdByLevel = [];
+
+    /** @var array<string, int|null> Exam id by short name or name, looked up once per instance. */
+    private array $examIdByName = [];
+
     /** proficient (80+), progressing (60–79) or attention (below 60). */
     public static function band(?float $pct): ?string
     {
@@ -49,8 +55,12 @@ class ProgressService
     public function courseFor(User $user): ?array
     {
         $profile = $user->loadMissing('profile')->profile;
-        $class = $profile?->current_class ? SchoolClass::query()->where('level', $profile->current_class)->value('id') : null;
-        $exam = $profile?->target_exam ? EntranceExam::query()->where('short_name', $profile->target_exam)->orWhere('name', $profile->target_exam)->value('id') : null;
+        $class = $profile?->current_class
+            ? ($this->classIdByLevel[(int) $profile->current_class] ??= SchoolClass::query()->where('level', $profile->current_class)->value('id'))
+            : null;
+        $exam = $profile?->target_exam
+            ? ($this->examIdByName[(string) $profile->target_exam] ??= EntranceExam::query()->where('short_name', $profile->target_exam)->orWhere('name', $profile->target_exam)->value('id'))
+            : null;
 
         // Switched in My Profile: exactly that course.
         if ($profile?->active_track === 'class' && $class) {
@@ -437,8 +447,8 @@ class ProgressService
 
     /**
      * One topic across every submitted test of the student: how many of its questions were right,
-     * wrong or left blank, and each wrong or blank question with the student's answer, the correct
-     * answer and the explanation (newest test first).
+     * wrong or left blank, and each question (right, wrong or blank) with the student's answer, the
+     * correct answer and the explanation (newest test first).
      *
      * @return array{topic: array{id: string, name: string}, subject: array{id: string, name: string}, counts: array{tests: int, total: int, correct: int, wrong: int, unanswered: int}, questions: list<array<string, mixed>>}
      */
@@ -465,9 +475,10 @@ class ProgressService
                 'wrong' => $answers->filter($wrong)->count(),
                 'unanswered' => $answers->filter($blank)->count(),
             ],
-            'questions' => $answers->filter(fn (StudentAnswer $a) => $blank($a) || $wrong($a))->take(300)
+            // Every question, right ones too (the page filters by correct / wrong / unanswered).
+            'questions' => $answers->take(500)
                 ->map(fn (StudentAnswer $a) => (new ReviewQuestionResource($a))->resolve($request) + [
-                    'status' => $blank($a) ? 'unanswered' : 'wrong',
+                    'status' => $blank($a) ? 'unanswered' : ($wrong($a) ? 'wrong' : 'correct'),
                     'attemptId' => $a->attempt->public_id,
                     'testTitle' => $a->attempt->test->title,
                     'date' => $a->attempt->submitted_at?->toIso8601String(),

@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A student flags a question as wrong or unclear; the super admin resolves or dismisses it. */
 class QuestionReport extends Model
 {
-    public const REASONS = ['wrong_answer', 'typo', 'unclear', 'other'];
+    /** wrong_answer is offered only after the test (the answer isn't shown during it); wrong_options and image also during it. */
+    public const REASONS = ['wrong_answer', 'wrong_options', 'typo', 'unclear', 'image', 'other'];
 
     protected $fillable = ['question_id', 'user_id', 'attempt_id', 'reason', 'message', 'status', 'resolved_by', 'resolved_at'];
 

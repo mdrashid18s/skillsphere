@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { paymentService } from "@/services/extras.service";
-import { Button } from "@/components/common/Button";
+import { DownloadPdfButton } from "@/components/common/DownloadPdfButton";
+import { pdfFileName } from "@/utils/pagePdf";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { ReceiptDocument } from "@/components/subscription/ReceiptDocument";
 
@@ -23,6 +24,7 @@ function ReceiptView() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const { data, loading, error, reload } = useAsync(() => paymentService.receipt(id), [id]);
+  const receiptRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!data) return;
@@ -39,9 +41,7 @@ function ReceiptView() {
         <Link href="/profile#purchases" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
           <ArrowLeft className="h-4 w-4" /> My purchases
         </Link>
-        <Button size="sm" leftIcon={<Download />} onClick={() => window.print()} disabled={!data}>
-          Download PDF
-        </Button>
+        <DownloadPdfButton size="sm" target={receiptRef} fileName={pdfFileName("Receipt", data?.number)} disabled={!data} />
       </div>
       {loading ? (
         <div className="mx-auto max-w-[780px]">
@@ -52,7 +52,9 @@ function ReceiptView() {
           <ErrorState message={error?.message ?? "Couldn’t load this receipt."} onRetry={reload} />
         </div>
       ) : (
-        <ReceiptDocument receipt={data} />
+        <div ref={receiptRef}>
+          <ReceiptDocument receipt={data} />
+        </div>
       )}
     </main>
   );

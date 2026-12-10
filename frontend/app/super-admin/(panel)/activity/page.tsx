@@ -1,13 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, Eye, FileText, Footprints, LogIn, LogOut, MousePointerClick, PlayCircle, Route, Timer, Undo2, Users, Wallet, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  ChevronDown,
+  Eye,
+  FileText,
+  Footprints,
+  LogIn,
+  LogOut,
+  MousePointerClick,
+  PlayCircle,
+  RotateCcw,
+  Route,
+  Search,
+  Timer,
+  Undo2,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
-import { activityService, type ActivityItem, type ActivityStudent } from "@/services/activity.service";
+import { activityService, type ActivityItem, type ActivityQuery, type ActivityStudent } from "@/services/activity.service";
 import { StudentPicker } from "@/components/admin/StudentPicker";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { SearchInput, selectSm } from "@/components/admin/DataTable";
+import { selectSm } from "@/components/admin/DataTable";
 import { PageHeader } from "@/components/dashboard/StudentShell";
+import { StatStrip } from "@/components/dashboard/StatStrip";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Avatar } from "@/components/common/Avatar";
 import { Card } from "@/components/common/Card";
@@ -22,8 +42,27 @@ const seconds = (ms: number | null) => {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 };
+
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" });
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+function localIsoDate(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+}
+
+function formatDayHeading(isoDate: string): { primary: string; tag?: string } {
+  const todayIso = localIsoDate(0);
+  const yesterdayIso = localIsoDate(-1);
+  const formatted = new Date(`${isoDate}T12:00:00`).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  if (isoDate === todayIso) return { primary: formatted, tag: "Today" };
+  if (isoDate === yesterdayIso) return { primary: formatted, tag: "Yesterday" };
+  return { primary: formatted };
+}
 
 /** Icon and a readable sentence for one event. */
 function describe(a: ActivityItem): { icon: typeof Eye; text: string; tone: string } {
@@ -62,68 +101,208 @@ function describe(a: ActivityItem): { icon: typeof Eye; text: string; tone: stri
   }
 }
 
+function DateActivityContent({
+  date,
+  filterQuery,
+  filterKey,
+  onChooseStudent,
+  onSelectSession,
+}: {
+  date: string;
+  filterQuery: ActivityQuery;
+  filterKey: string;
+  onChooseStudent: (a: ActivityItem) => void;
+  onSelectSession: (sessionId: string) => void;
+}) {
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey, date]);
+
+  const log = useAsync(
+    () =>
+      activityService.list({
+        ...filterQuery,
+        from: date,
+        to: date,
+        page,
+        perPage: 50,
+      }),
+    [date, page, filterKey],
+  );
+
+  if (log.loading && !log.data) {
+    return <CardSkeleton lines={5} className="border-0 shadow-none" />;
+  }
+  if (log.error) {
+    return (
+      <div className="p-4">
+        <ErrorState message={log.error.message} onRetry={log.reload} />
+      </div>
+    );
+  }
+
+  const items = log.data?.data ?? [];
+  const total = log.data?.meta.total ?? 0;
+
+  if (!items.length) {
+    return <p className="px-4 py-6 text-center text-sm text-navy-400">No matching events on this date.</p>;
+  }
+
+  return (
+    <div className="border-t border-navy-100 bg-white">
+      <ol className="divide-y divide-navy-50">
+        {items.map((a) => {
+          const x = describe(a);
+          return (
+            <li key={a.id} className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-surface/70">
+              <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg", x.tone)}>
+                <x.icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-sm text-navy-800">{x.text}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-navy-400">
+                  <span className="tabular-nums font-medium text-navy-500">{time(a.at)}</span>
+                  {a.userId ? (
+                    <button
+                      type="button"
+                      onClick={() => onChooseStudent(a)}
+                      className="font-semibold text-navy-700 hover:text-royal-700 hover:underline"
+                      title="Show only this student"
+                    >
+                      {a.name ?? a.email}
+                    </button>
+                  ) : (
+                    <span>Guest</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onSelectSession(a.sessionId)}
+                    className="rounded bg-navy-50 px-1.5 py-0.5 font-mono text-[11px] text-navy-500 hover:bg-navy-100 hover:text-navy-800"
+                    title="Inspect this whole visit"
+                  >
+                    {a.sessionId.slice(-8)}
+                  </button>
+                  {a.device && <span className="capitalize">{a.device}</span>}
+                  {a.status !== "info" && <Badge tone={a.status === "error" ? "danger" : a.status === "warning" ? "warning" : "success"}>{a.status}</Badge>}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {total > 50 && (
+        <div className="border-t border-navy-100">
+          <PaginationBar page={page} pageSize={50} total={total} onPageChange={setPage} loading={log.loading} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Where students go, what they do, where they go back or leave. Data from the activity_logs table. */
 export default function ActivityPage() {
   const [days, setDays] = useState(7);
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [status, setStatus] = useState("");
   const [userType, setUserType] = useState("");
   const [student, setStudent] = useState<ActivityStudent | null>(null);
   const userId = student?.id;
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [activeOpen, setActiveOpen] = useState(false);
-  const [page, setPage] = useState(1);
+  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const uid = p.get("userId");
     // Opened from the Students list: load that student into the search box.
-    if (uid)
+    if (uid) {
       activityService
         .students(uid)
         .then((r) => setStudent(r.find((x) => x.id === uid) ?? null))
         .catch(() => undefined);
+    }
     setSessionId(p.get("sessionId") ?? undefined);
   }, []);
+
   useEffect(() => {
     const t = setTimeout(() => setSearch(q.trim()), 350);
     return () => clearTimeout(t);
   }, [q]);
-  useEffect(() => setPage(1), [search, category, status, userType, userId, sessionId]);
+
+  const filterQuery = useMemo<ActivityQuery>(
+    () => ({
+      days: sessionId ? undefined : days,
+      q: search || undefined,
+      category: category || undefined,
+      userType: userType || undefined,
+      userId,
+      sessionId,
+    }),
+    [days, search, category, userType, userId, sessionId],
+  );
+
+  const filterKey = useMemo(
+    () => JSON.stringify(filterQuery),
+    [filterQuery],
+  );
 
   const summary = useAsync(() => activityService.summary(days, userId), [days, userId]);
-  const log = useAsync(
-    () => activityService.list({ page, q: search || undefined, category: category || undefined, status: status || undefined, userType: userType || undefined, userId, sessionId }),
-    [page, search, category, status, userType, userId, sessionId],
-  );
-  const items = log.data?.data ?? [];
-  const total = log.data?.meta.total ?? 0;
-  const who = items[0] && sessionId ? items[0].name ?? items[0].email ?? "Guest" : null;
-  const chooseFromLog = (a: ActivityItem) => a.userId && setStudent({ id: a.userId, name: a.name ?? a.email ?? "Student", email: a.email ?? "", mobile: a.phone, events: 0, lastSeen: a.at });
+  const datesRes = useAsync(() => activityService.dates(filterQuery), [filterKey]);
 
-  // Group the timeline by day.
-  const groups: [string, ActivityItem[]][] = [];
-  for (const a of items) {
-    const d = day(a.at);
-    const last = groups[groups.length - 1];
-    if (last && last[0] === d) last[1].push(a);
-    else groups.push([d, [a]]);
-  }
+  const dateList = datesRes.data ?? [];
 
+  // Whenever dateList updates (new filters or initial load), keep ONLY the most recent date expanded by default.
+  useEffect(() => {
+    if (!dateList.length) {
+      setExpandedDates({});
+      return;
+    }
+    setExpandedDates({ [dateList[0].date]: true });
+  }, [filterKey, dateList.length > 0 ? dateList[0].date : ""]);
+
+  const toggleDate = (date: string) => {
+    setExpandedDates((prev) => ({ ...prev, [date]: !prev[date] }));
+  };
+
+  const chooseFromLog = (a: ActivityItem) => {
+    if (!a.userId) return;
+    setStudent({ id: a.userId, name: a.name ?? a.email ?? "Student", email: a.email ?? "", mobile: a.phone, events: 0, lastSeen: a.at });
+    setSessionId(undefined);
+    window.history.replaceState(null, "", `${window.location.pathname}?userId=${a.userId}`);
+  };
+
+  const resetFilters = () => {
+    setQ("");
+    setSearch("");
+    setCategory("");
+    setUserType("");
+    setSessionId(undefined);
+    setStudent(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  };
+
+  const hasFilters = Boolean(q || search || category || userType || sessionId || student);
+  const totalEvents = dateList.reduce((acc, item) => acc + item.count, 0);
   const s = summary.data;
   const activeUsersPager = usePagination(s?.activeUsers ?? [], 10);
 
   return (
-    <RequirePermission perm="students.manage">
+    <RequirePermission perm="activity">
       <PageHeader
         title="Student activity"
         description="Pages students visit, how long they stay and what they do."
         action={
-          <div className="inline-flex rounded-xl border border-navy-100 bg-white p-1">
+          <div className="inline-flex rounded-xl border border-navy-100 bg-white p-1 shadow-card">
             {[1, 7, 30].map((d) => (
-              <button key={d} onClick={() => setDays(d)} className={cn("rounded-lg px-3 py-1.5 text-xs font-semibold", days === d ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}>
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDays(d)}
+                className={cn("rounded-lg px-3 py-1.5 text-xs font-semibold transition", days === d ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}
+              >
                 {d === 1 ? "Today" : `${d} days`}
               </button>
             ))}
@@ -131,8 +310,9 @@ export default function ActivityPage() {
         }
       />
 
-      <div className={cn("mb-6 flex flex-col gap-4", !student && "lg:flex-row lg:items-center lg:justify-between lg:gap-6")}>
-        <div className={cn("min-w-0", !student && "lg:order-2 lg:max-w-md lg:flex-1")}>
+      {/* Balanced top summary & student lookup row */}
+      {student ? (
+        <div className="mb-6">
           <StudentPicker
             value={student}
             onChange={(st) => {
@@ -141,184 +321,261 @@ export default function ActivityPage() {
               window.history.replaceState(null, "", st ? `${window.location.pathname}?userId=${st.id}` : window.location.pathname);
             }}
             meta={
-              student && (
-                <div className="flex items-center gap-2.5 border-l border-navy-200/80 pl-4 pr-1">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-royal-50 text-royal-600 ring-1 ring-royal-200/70">
-                    <Eye className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-navy-500">Pages opened</p>
-                    <p className="font-display text-lg font-bold leading-tight tabular-nums text-navy-900">
-                      {s ? s.pageViews.toLocaleString("en-IN") : "…"}
-                      <span className="ml-1.5 text-xs font-medium text-navy-400">
-                        {days === 1 ? "today" : `in last ${days} days`}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              )
-            }
-          />
-        </div>
-
-        {!student &&
-          (summary.loading && !s ? (
-            <div className="h-12 w-full max-w-md animate-pulse rounded-xl bg-navy-100/70 lg:order-1" />
-          ) : summary.error || !s ? (
-            <ErrorState message={summary.error?.message ?? "Couldn't load the summary."} onRetry={summary.reload} />
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:order-1">
-              <button
-                type="button"
-                onClick={() => setActiveOpen(true)}
-                className="group -ml-2 flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-navy-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
-                title="View active users"
-              >
-                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-600 ring-1 ring-success-200/70 transition group-hover:ring-success-300">
-                  <Users className="h-4 w-4" />
-                  <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-success-500 ring-2 ring-surface" />
-                </span>
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500 group-hover:text-navy-700">Active students</p>
-                  <div className="mt-0.5 flex items-baseline gap-2">
-                    <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy-900">
-                      {s.students.toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-xs font-medium text-navy-400">
-                      {days === 1 ? "today" : `in last ${days} days`}
-                    </span>
-                  </div>
-                </div>
-              </button>
-
-              <div className="hidden h-9 w-px bg-navy-200/80 sm:block" aria-hidden />
-
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-royal-50 text-royal-600 ring-1 ring-royal-200/70">
+              <div className="flex items-center gap-2.5 border-l border-navy-200/80 pl-4 pr-1">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-royal-50 text-royal-600 ring-1 ring-royal-200/70">
                   <Eye className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500">Pages opened by students</p>
-                  <div className="mt-0.5 flex items-baseline gap-2">
-                    <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy-900">
-                      {s.pageViews.toLocaleString("en-IN")}
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-navy-500">Pages opened</p>
+                  <p className="font-display text-lg font-bold leading-tight tabular-nums text-navy-900">
+                    {s ? s.pageViews.toLocaleString("en-IN") : "…"}
+                    <span className="ml-1.5 text-xs font-medium text-navy-400">
+                      {days === 1 ? "today" : `in last ${days} days`}
                     </span>
-                    {s.students > 0 && (
-                      <span className="text-xs font-medium text-navy-400">
-                        ~{Math.round((s.pageViews / s.students) * 10) / 10} per student
-                      </span>
-                    )}
-                  </div>
+                  </p>
                 </div>
               </div>
-            </div>
-          ))}
-      </div>
+            }
+          />
+        </div>
+      ) : (
+        <div className="mb-6 grid gap-3 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-7">
+            {summary.loading && !s ? (
+              <div className="h-[74px] animate-pulse rounded-2xl bg-navy-100/70" />
+            ) : summary.error || !s ? (
+              <ErrorState message={summary.error?.message ?? "Couldn't load the summary."} onRetry={summary.reload} />
+            ) : (
+              <StatStrip className="grid-cols-1 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveOpen(true)}
+                  className="group flex items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-navy-50/60 focus-visible:bg-navy-50 focus-visible:outline-none"
+                  title="View active students"
+                >
+                  <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-50 text-success-600 ring-1 ring-success-200/70">
+                    <Users className="h-4 w-4" />
+                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-success-500 ring-2 ring-white" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500 group-hover:text-navy-700">Active students</p>
+                    <div className="mt-0.5 flex items-baseline gap-2">
+                      <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy-900">
+                        {s.students.toLocaleString("en-IN")}
+                      </span>
+                      <span className="truncate text-xs font-medium text-navy-400">
+                        {days === 1 ? "today" : `in last ${days} days`}
+                      </span>
+                    </div>
+                  </div>
+                </button>
 
-      <Card className="mt-8">
-        <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-3.5 px-5 py-4">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-royal-50 text-royal-600 ring-1 ring-royal-200/70">
+                    <Eye className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500">Pages opened by students</p>
+                    <div className="mt-0.5 flex items-baseline gap-2">
+                      <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy-900">
+                        {s.pageViews.toLocaleString("en-IN")}
+                      </span>
+                      {s.students > 0 && (
+                        <span className="truncate text-xs font-medium text-navy-400">
+                          ~{Math.round((s.pageViews / s.students) * 10) / 10} per student
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </StatStrip>
+            )}
+          </div>
+
+          <div className="min-w-0 lg:col-span-5">
+            <StudentPicker
+              value={student}
+              onChange={(st) => {
+                setStudent(st);
+                setSessionId(undefined);
+                window.history.replaceState(null, "", st ? `${window.location.pathname}?userId=${st.id}` : window.location.pathname);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      <Card className="overflow-hidden">
+        {/* Clean card title row */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-5 py-4">
           <div>
             <h3 className="font-display text-[15px] font-semibold text-navy-900">Journey log</h3>
-            <p className="text-sm text-navy-500">Newest first. Click a session to see that whole visit in order.</p>
+            <p className="text-xs text-navy-500">
+              Latest date is expanded automatically. Click any older date below to open its activity.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <SearchInput value={q} onChange={setQ} placeholder="Page or button" />
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className={selectSm} aria-label="Event type">
-              <option value="">All events</option>
-              <option value="page">Pages</option>
-              <option value="navigation">Back / forward</option>
-              <option value="click">Clicks</option>
-              <option value="auth">Sign in / sign up</option>
-              <option value="test">Tests</option>
-              <option value="payment">Packages</option>
-              <option value="notes">Notes</option>
-              <option value="form">Forms</option>
-              <option value="error">Errors</option>
-            </select>
-            {!student && (
-            <select value={userType} onChange={(e) => setUserType(e.target.value)} className={selectSm} aria-label="Visitor">
-              <option value="">Everyone</option>
-              <option value="student">Students</option>
-              <option value="guest">Guests (not signed in)</option>
-            </select>
+            {!datesRes.loading && dateList.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-navy-100 bg-surface px-2.5 py-1 text-xs font-semibold tabular-nums text-navy-700">
+                <span>{totalEvents.toLocaleString("en-IN")} events</span>
+                <span className="text-navy-300">·</span>
+                <span>{dateList.length} {dateList.length === 1 ? "date" : "dates"}</span>
+              </span>
             )}
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectSm} aria-label="Status">
-              <option value="">Any status</option>
-              <option value="success">Success</option>
-              <option value="warning">Warning</option>
-              <option value="error">Error</option>
-            </select>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:border-navy-300 hover:bg-surface"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset filters
+              </button>
+            )}
           </div>
         </div>
 
+        {/* One row from tablets up; on phones the search on its own line and the two filters side by side. */}
+        <div className="grid grid-cols-2 gap-2 border-b border-navy-100 bg-surface/60 px-3 py-3 sm:flex sm:items-center sm:gap-2.5 sm:px-5">
+          <div className="relative col-span-2 min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search page, button, student…"
+              aria-label="Search activity"
+              className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-10 pr-8 text-sm text-navy-800 placeholder:text-navy-400 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
+            />
+            {q && (
+              <button
+                type="button"
+                onClick={() => setQ("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-navy-400 hover:bg-navy-100 hover:text-navy-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(selectSm, "w-full min-w-0 shrink-0 sm:w-48", student && "col-span-2")} aria-label="Event type">
+            <option value="">All events</option>
+            <option value="page">Pages opened</option>
+            <option value="test">Tests</option>
+            <option value="click">Button & link clicks</option>
+            <option value="auth">Sign in / sign up</option>
+            <option value="payment">Packages & payments</option>
+            <option value="notes">Notes</option>
+            <option value="error">Errors</option>
+            <option value="navigation">Back / forward</option>
+            <option value="form">Forms</option>
+          </select>
+
+          {!student && (
+            <select value={userType} onChange={(e) => setUserType(e.target.value)} className={cn(selectSm, "w-full min-w-0 shrink-0 sm:w-40")} aria-label="Visitor type">
+              <option value="">Everyone</option>
+              <option value="student">Students only</option>
+              <option value="guest">Guests only</option>
+            </select>
+          )}
+        </div>
+
         {sessionId && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-navy-100 bg-surface px-4 py-2.5 text-sm">
-            <span className="text-navy-600">
-              Showing one visit
-              {who ? `: ${who}` : ""}
-              {sessionId ? ` · session ${sessionId}` : ""}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-100 bg-royal-50/50 px-5 py-2.5 text-sm">
+            <span className="text-navy-700">
+              Showing session <span className="font-mono font-semibold text-navy-900">{sessionId.slice(-8)}</span>
             </span>
             <button
+              type="button"
               onClick={() => {
                 setSessionId(undefined);
-                window.history.replaceState(null, "", window.location.pathname);
+                window.history.replaceState(null, "", student ? `${window.location.pathname}?userId=${student.id}` : window.location.pathname);
               }}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-navy-700 hover:bg-navy-100"
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-navy-700 ring-1 ring-navy-200 hover:bg-surface"
             >
               <X className="h-3.5 w-3.5" /> Show all visits
             </button>
           </div>
         )}
 
-        {log.loading && !log.data ? (
-          <CardSkeleton lines={8} className="border-0 shadow-none" />
-        ) : log.error ? (
+        {/* Recent date expanded + older dates listed as collapsible dropdowns */}
+        {datesRes.loading && !datesRes.data ? (
+          <CardSkeleton lines={6} className="border-0 shadow-none" />
+        ) : datesRes.error ? (
           <div className="p-4">
-            <ErrorState message={log.error.message} onRetry={log.reload} />
+            <ErrorState message={datesRes.error.message} onRetry={datesRes.reload} />
           </div>
-        ) : !items.length ? (
-          <EmptyState icon={<Footprints className="h-5 w-5" />} title="No activity yet" description="Visits are recorded as students and visitors use the site." className="m-4" />
+        ) : !dateList.length ? (
+          <EmptyState
+            icon={<Footprints className="h-5 w-5" />}
+            title="No activity found"
+            description={hasFilters ? "Try clearing your filters or expanding the time window." : "Visits are recorded as students and visitors use the site."}
+            className="m-4"
+          />
         ) : (
           <div className="divide-y divide-navy-100">
-            {groups.map(([d, list]) => (
-              <section key={d}>
-                <p className="border-b border-navy-100 bg-surface/80 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-navy-500">{d}</p>
-                <ol>
-                  {list.map((a) => {
-                    const x = describe(a);
-                    return (
-                      <li key={a.id} className="flex gap-3 px-4 py-2.5 hover:bg-surface/70">
-                        <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg", x.tone)}>
-                          <x.icon className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm text-navy-800">{x.text}</p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-navy-400">
-                            <span className="tabular-nums">{time(a.at)}</span>
-                            {a.userId ? (
-                              <button onClick={() => chooseFromLog(a)} className="font-semibold text-navy-600 hover:underline" title="Show only this student">
-                                {a.name ?? a.email}
-                              </button>
-                            ) : (
-                              <span>Guest</span>
-                            )}
-                            <button onClick={() => setSessionId(a.sessionId)} className="font-mono hover:text-navy-700 hover:underline" title="See this whole visit">
-                              {a.sessionId.slice(-8)}
-                            </button>
-                            {a.device && <span className="capitalize">{a.device}</span>}
-                            {a.status !== "info" && <Badge tone={a.status === "error" ? "danger" : a.status === "warning" ? "warning" : "success"}>{a.status}</Badge>}
-                          </p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </section>
-            ))}
+            {dateList.map(({ date, count }, idx) => {
+              const isLatest = idx === 0;
+              const isOpen = Boolean(expandedDates[date]);
+              const label = formatDayHeading(date);
+
+              return (
+                <section key={date}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleDate(date)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors",
+                      isOpen ? "bg-surface/90 hover:bg-surface" : "bg-white hover:bg-surface/60",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={cn(
+                          "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
+                          isLatest ? "bg-navy-900 text-white" : "bg-navy-100 text-navy-600",
+                        )}
+                      >
+                        <CalendarDays className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-navy-900">{label.primary}</span>
+                        {label.tag && (
+                          <span className="rounded-md bg-royal-50 px-2 py-0.5 text-[11px] font-semibold text-royal-700 ring-1 ring-royal-200/70">
+                            {label.tag}
+                          </span>
+                        )}
+                        {isLatest && (
+                          <span className="rounded-md bg-success-50 px-2 py-0.5 text-[11px] font-semibold text-success-700 ring-1 ring-success-200/70">
+                            Latest
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-navy-600">
+                        {count.toLocaleString("en-IN")} {count === 1 ? "event" : "events"}
+                      </span>
+                      <ChevronDown className={cn("h-4 w-4 text-navy-400 transition-transform duration-200", isOpen && "rotate-180 text-navy-700")} />
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <DateActivityContent
+                      date={date}
+                      filterQuery={filterQuery}
+                      filterKey={filterKey}
+                      onChooseStudent={chooseFromLog}
+                      onSelectSession={(sid) => setSessionId(sid)}
+                    />
+                  )}
+                </section>
+              );
+            })}
           </div>
         )}
-
-        <PaginationBar page={page} pageSize={50} total={total} onPageChange={setPage} loading={log.loading} />
       </Card>
 
       <Modal

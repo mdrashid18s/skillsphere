@@ -10,8 +10,8 @@ export interface Crumb {
 /** Visual breadcrumb of the choices made so far; filled crumbs are clickable to jump back. */
 export function SelectionBreadcrumb({ crumbs, activeKey, onJump }: { crumbs: Crumb[]; activeKey?: string; onJump?: (key: string) => void }) {
   return (
-    <nav aria-label="Your selection" className="overflow-x-auto scrollbar-thin">
-      <ol className="flex min-w-max items-center gap-1.5 text-sm">
+    <nav aria-label="Your selection">
+      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm">
         {crumbs.map((c, i) => (
           <li key={c.key} className="flex items-center gap-1.5">
             {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-navy-300" aria-hidden />}

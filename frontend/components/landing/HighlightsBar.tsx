@@ -15,16 +15,17 @@ export function HighlightsBar() {
   ];
   return (
     <section aria-label="Highlights" className="relative border-y border-white/5 bg-navy-900">
-      <ul className="container relative grid grid-cols-1 divide-white/10 py-1 min-[480px]:grid-cols-2 lg:grid-cols-4 lg:divide-x">
+      {/* Two per row from the smallest phone (icon above the text under 480px), four in a row on desktop. */}
+      <ul className="container relative grid grid-cols-2 gap-x-3 divide-white/10 py-2 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:py-1">
         {ITEMS.map((i) => (
-          <li key={i.value} className="flex items-center gap-3.5 px-2 py-4 sm:px-6">
+          <li key={i.value} className="flex min-w-0 flex-col items-start gap-2 px-1 py-3.5 min-[480px]:flex-row min-[480px]:items-center min-[480px]:gap-3.5 min-[480px]:px-2 min-[480px]:py-4 sm:px-6">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.07] ring-1 ring-inset ring-white/10">
               {/* Colour on the icon itself: the dark-card rule in globals.css greys the tile's own colour. */}
               <i.icon className={`h-5 w-5 ${i.color}`} />
             </span>
             <div className="min-w-0">
-              <p className="truncate font-display text-[15px] font-bold text-white">{i.value}</p>
-              <p className="truncate text-[12.5px] text-navy-300">{i.label}</p>
+              <p className="font-display text-[14.5px] font-bold leading-snug text-white min-[480px]:truncate min-[480px]:text-[15px]">{i.value}</p>
+              <p className="text-[12px] leading-snug text-navy-300 min-[480px]:truncate min-[480px]:text-[12.5px]">{i.label}</p>
             </div>
           </li>
         ))}

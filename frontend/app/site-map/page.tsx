@@ -6,6 +6,8 @@ import { Footer } from "@/components/landing/Footer";
 import { PageHero } from "@/components/landing/TestsPageParts";
 import { JsonLd } from "@/components/common/JsonLd";
 import { breadcrumbJsonLd, EXAM_SEO_MAP, fetchCatalog, getClassSeo, pageMetadata, pageUrl, webPageJsonLd } from "@/utils/seo";
+import { CLASSES_PATH, catalogItemPath, ENTRANCE_PATH } from "@/utils/catalogPaths";
+import { LANDING_PAGES } from "@/utils/sitePages";
 
 export const revalidate = 3600;
 
@@ -32,7 +34,7 @@ export default async function SitemapPage() {
     { slug: "bitsat", name: "BITSAT", shortName: "BITSAT", subjectCount: 0 },
   ];
 
-  const classLinks = [...classes].sort((a, b) => a.level - b.level).map((c) => ({ label: c.name, href: `/tests/class/${c.slug}`, level: c.level, stage: c.stage, subjects: c.subjectCount }));
+  const classLinks = [...classes].sort((a, b) => a.level - b.level).map((c) => ({ label: c.name, href: catalogItemPath("class", c.slug), level: c.level, stage: c.stage, subjects: c.subjectCount }));
   // Classes grouped by stage (Primary, Middle school …) in class order; one group if stages are unknown.
   const stages = classLinks.reduce<{ name: string; items: typeof classLinks }[]>((acc, c) => {
     const name = c.stage || "Classes";
@@ -47,7 +49,7 @@ export default async function SitemapPage() {
       title: "Entrance Exams",
       icon: Trophy,
       description: "Topic tests and practice tests for every competitive exam.",
-      links: exams.map((e) => ({ label: e.shortName, href: `/tests/entrance/${e.slug}` })),
+      links: exams.map((e) => ({ label: e.shortName, href: catalogItemPath("entrance", e.slug) })),
     },
     {
       title: "Platform",
@@ -55,9 +57,13 @@ export default async function SitemapPage() {
       description: "Overview, courses and ways to reach our team.",
       links: [
         { label: "Home", href: "/" },
-        { label: "All School Classes", href: "/tests/class" },
-        { label: "All Entrance Exams", href: "/tests/entrance" },
-        { label: "Contact Us", href: "/contact" },
+        { label: "Explore Courses", href: LANDING_PAGES.courses },
+        { label: "How It Works", href: LANDING_PAGES.howItWorks },
+        { label: "Pricing", href: LANDING_PAGES.pricing },
+        { label: "About", href: LANDING_PAGES.about },
+        { label: "All School Classes", href: CLASSES_PATH },
+        { label: "All Entrance Exams", href: ENTRANCE_PATH },
+        { label: "Contact Us", href: LANDING_PAGES.contact },
       ],
     },
     {
@@ -129,7 +135,7 @@ export default async function SitemapPage() {
                   </div>
                 </div>
                 <Link
-                  href="/tests/class"
+                  href={CLASSES_PATH}
                   title="Class 1 to 12 Online Practice Tests — CBSE, ICSE & State Boards"
                   aria-label="Browse all school classes 1 to 12 tests"
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-[#1C2541]"
@@ -149,14 +155,14 @@ export default async function SitemapPage() {
                             href={c.href}
                             title={getClassSeo(c.href.split("/").pop() ?? "", c.label, stage.name, c.subjects).tooltip}
                             aria-label={`${c.label} online practice tests`}
-                            className="group flex items-center gap-3 rounded-xl border border-navy-100 px-3 py-2.5 transition hover:border-accent-400 hover:shadow-soft"
+                            className="group flex items-center gap-2.5 rounded-xl border border-navy-100 px-2.5 py-2.5 transition hover:border-accent-400 hover:shadow-soft sm:gap-3 sm:px-3"
                           >
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-50 font-display text-sm font-bold tabular-nums text-navy-700 transition group-hover:bg-accent-400 group-hover:text-white">
+                            <span className="grid h-8 w-8 shrink-0 max-[359px]:hidden sm:h-9 sm:w-9 place-items-center rounded-lg bg-navy-50 font-display text-sm font-bold tabular-nums text-navy-700 transition group-hover:bg-accent-400 group-hover:text-white">
                               {c.level}
                             </span>
                             <span className="min-w-0">
                               <span className="block truncate text-sm font-semibold text-navy-900">{c.label}</span>
-                              {c.subjects > 0 && <span className="block text-xs text-navy-400">{`${c.subjects} ${c.subjects === 1 ? "subject" : "subjects"}`}</span>}
+                              {c.subjects > 0 && <span className="block whitespace-nowrap text-xs text-navy-400">{`${c.subjects} ${c.subjects === 1 ? "subject" : "subjects"}`}</span>}
                             </span>
                           </Link>
                         </li>
@@ -184,7 +190,7 @@ export default async function SitemapPage() {
                         <Link
                           href={item.href}
                           title={
-                            item.href.startsWith("/tests/entrance/")
+                            item.href.startsWith(`${ENTRANCE_PATH}/`)
                               ? (EXAM_SEO_MAP[item.href.split("/").pop() ?? ""]?.tooltip ?? `${item.label} Free Mock Tests — SkillSphere`)
                               : `${item.label} — SkillSphere Adaptive Online Test Portal`
                           }

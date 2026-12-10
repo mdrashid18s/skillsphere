@@ -11,152 +11,35 @@ import type { Progress } from "@/services/insights.service";
 import { BAND } from "@/components/dashboard/SubjectPerformance";
 import { formatOneDecimal } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { NO_TIER_COLOR, tierForRank, type RankTier } from "@/config/rankTiers";
 
 /*
  * Performance page header: overall percentage with its band, the rank tiers (the student's own tier
  * lights up, with "Rank X of N students"), and a strip with practice tests, topic tests and the best score.
  */
 
-type Tier = {
-  key: string;
-  badge: string;
-  label: string;
-  note: string;
-  max: number;
-  kind: "cup" | "medal";
-  color: [string, string, string];
-  pill: string;
-};
-
-// Colours: [light, main, dark] for the trophy / medal art.
-const TIERS: Tier[] = [
-  {
-    key: "1",
-    badge: "1st",
-    label: "Top 1",
-    note: "Champion",
-    max: 1,
-    kind: "cup",
-    color: ["#FDE68A", "#F59E0B", "#B45309"],
-    pill: "bg-amber-100 text-amber-900",
-  },
-  {
-    key: "2",
-    badge: "2nd",
-    label: "Top 2",
-    note: "Excellent",
-    max: 2,
-    kind: "cup",
-    color: ["#F8FAFC", "#CBD5E1", "#64748B"],
-    pill: "bg-slate-200 text-slate-800",
-  },
-  {
-    key: "3",
-    badge: "3rd",
-    label: "Top 3",
-    note: "Great",
-    max: 3,
-    kind: "cup",
-    color: ["#FED7AA", "#EA8A4B", "#9A3412"],
-    pill: "bg-orange-100 text-orange-900",
-  },
-  {
-    key: "10",
-    badge: "Top 10",
-    label: "",
-    note: "Good",
-    max: 10,
-    kind: "medal",
-    color: ["#BFDBFE", "#3B82F6", "#1D4ED8"],
-    pill: "bg-blue-100 text-blue-900",
-  },
-  {
-    key: "50",
-    badge: "Top 50",
-    label: "",
-    note: "Better",
-    max: 50,
-    kind: "medal",
-    color: ["#E9D5FF", "#A855F7", "#7E22CE"],
-    pill: "bg-purple-100 text-purple-900",
-  },
-  {
-    key: "100",
-    badge: "Top 100",
-    label: "",
-    note: "Well done",
-    max: 100,
-    kind: "medal",
-    color: ["#BFDBFE", "#3B82F6", "#1D4ED8"],
-    pill: "bg-blue-100 text-blue-900",
-  },
-];
-
-/** The tier a rank falls in (null above 100). */
-function tierOf(position: number | undefined): string | null {
-  if (!position) return null;
-  return TIERS.find((t) => position <= t.max)?.key ?? null;
+/** The tier of a rank: badge ("1st", "Top 10") and name ("Top 1 · Champion", "Good"); null below the last tier. */
+export function rankTier(position: number | undefined): { badge: string; name: string } | null {
+  const t = tierForRank(position);
+  return t ? { badge: t.badge, name: t.label ? `${t.label} · ${t.note}` : t.note } : null;
 }
 
-/** The tier of a rank: badge ("1st", "Top 10") and name ("Top 1 · Champion", "Good"); null above 100. */
-export function rankTier(
-  position: number | undefined,
-): { badge: string; name: string } | null {
-  const t = TIERS.find((x) => x.key === tierOf(position));
-  return t
-    ? { badge: t.badge, name: t.label ? `${t.label} · ${t.note}` : t.note }
-    : null;
-}
-
-/** The trophy (top 3) or medal (top 10 / 50 / 100) for a rank; a grey medal below that. */
-export function RankArt({
-  position,
-  className,
-}: {
-  position: number;
-  className?: string;
-}) {
-  const t = TIERS.find((x) => x.key === tierOf(position));
+/** The cup or medal for a rank, as set in config/rankTiers.ts (a grey medal below the last tier). */
+export function RankArt({ position, className }: { position: number; className?: string }) {
+  const t = tierForRank(position);
   return (
-    <span
-      className={cn(
-        "block drop-shadow-[0_6px_10px_rgba(0,0,0,0.15)]",
-        className,
-      )}
-      aria-hidden
-    >
-      {t ? (
-        t.kind === "cup" ? (
-          <Cup tierKey={t.key} />
-        ) : (
-          <Medal c={t.color} id={`art-${t.key}`} />
-        )
+    <span className={cn("block drop-shadow-[0_6px_10px_rgba(0,0,0,0.15)]", className)} aria-hidden>
+      {t?.image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small static picture from /public
+        <img src={t.image} alt="" className="h-full w-full select-none object-contain" draggable={false} />
       ) : (
-        <Medal c={["#E2E8F0", "#94A3B8", "#64748B"]} id="art-none" />
+        <Medal c={t?.color ?? NO_TIER_COLOR} id={`art-${t?.key ?? "none"}`} />
       )}
     </span>
   );
 }
 
-const CUP_SRC: Record<string, string> = {
-  "1": "/rank-1-cup.png",
-  "2": "/rank-2-cup.png",
-  "3": "/rank-3-cup.png",
-};
-
-function Cup({ tierKey }: { tierKey: string }) {
-  return (
-    <img
-      src={CUP_SRC[tierKey] ?? "/rank-1-cup.png"}
-      alt=""
-      className="h-full w-full select-none object-contain"
-      draggable={false}
-      aria-hidden
-    />
-  );
-}
-
-function Medal({ c, id }: { c: Tier["color"]; id: string }) {
+function Medal({ c, id }: { c: RankTier["color"]; id: string }) {
   return (
     <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden>
       <defs>
@@ -171,26 +54,15 @@ function Medal({ c, id }: { c: Tier["color"]; id: string }) {
       <path d="M44 4H34l-6 18h10z" fill={c[1]} />
       {/* disc */}
       <circle cx="32" cy="40" r="18" fill={`url(#medal-${id})`} />
-      <circle
-        cx="32"
-        cy="40"
-        r="13"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="2"
-        opacity=".6"
-      />
-      <path
-        d="M32 31.5l2.7 5.5 6 .9-4.35 4.2 1 6-5.35-2.8-5.35 2.8 1-6-4.35-4.2 6-.9z"
-        fill="#fff"
-      />
+      <circle cx="32" cy="40" r="13" fill="none" stroke="#fff" strokeWidth="2" opacity=".6" />
+      <path d="M32 31.5l2.7 5.5 6 .9-4.35 4.2 1 6-5.35-2.8-5.35 2.8 1-6-4.35-4.2 6-.9z" fill="#fff" />
     </svg>
   );
 }
 
-export function PerformanceSummary({ p }: { p: Progress }) {
+/** `rank`: the leaderboard rank (useOverallStanding); null until the student is ranked. */
+export function PerformanceSummary({ p, rank }: { p: Progress; rank: { position: number; of: number } | null }) {
   const band = p.overall ? BAND[p.overall.band] : null;
-  const tier = TIERS.find((t) => t.key === tierOf(p.rank?.position)) ?? null;
   const practice = p.tests.filter((t) => t.mode === "practice").length;
   const topic = p.tests.filter((t) => t.mode === "topic").length;
   const bestTest = p.tests.length
@@ -267,36 +139,27 @@ export function PerformanceSummary({ p }: { p: Progress }) {
             </p>
           </div>
 
-          {p.rank && (
+          {rank && (
             <Link
               href="/leaderboard"
               title="Your rank · open the leaderboard"
               className="group flex shrink-0 items-center gap-5 sm:mr-4"
             >
-              <span className="h-36 w-36 drop-shadow-[0_10px_16px_rgba(0,0,0,0.18)] transition group-hover:scale-105">
-                {tier ? (
-                  tier.kind === "cup" ? (
-                    <Cup tierKey={tier.key} />
-                  ) : (
-                    <Medal c={tier.color} id={tier.key} />
-                  )
-                ) : (
-                  <Medal c={["#E2E8F0", "#94A3B8", "#64748B"]} id="none" />
-                )}
-              </span>
+              <RankArt position={rank.position} className="h-36 w-36 drop-shadow-[0_10px_16px_rgba(0,0,0,0.18)] transition group-hover:scale-105" />
               <span>
                 <span className="block font-display text-[48px] font-extrabold leading-none tabular-nums text-navy-900">
-                  #{p.rank.position}
+                  #{rank.position}
                 </span>
-                <span className="mt-1.5 block text-sm font-medium text-navy-500">{`of ${p.rank.of} ${p.rank.of === 1 ? "student" : "students"}`}</span>
+                <span className="mt-1.5 block text-sm font-medium text-navy-500">{`of ${rank.of} ${rank.of === 1 ? "student" : "students"}`}</span>
               </span>
             </Link>
           )}
         </div>
       </div>
 
-      {/* Practice tests · topic tests · best score: one look for all three, only the icon differs. */}
-      <div className="grid divide-y divide-navy-100 border-t border-navy-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      {/* Practice tests · topic tests · best score: one look for all three, only the icon differs.
+          Always one row of three; phones put the icon above the text so each cell stays readable. */}
+      <div className="grid grid-cols-3 divide-x divide-navy-100 border-t border-navy-100">
         {[
           {
             icon: ClipboardList,
@@ -319,19 +182,19 @@ export function PerformanceSummary({ p }: { p: Progress }) {
         ].map((s) => (
           <div
             key={s.title}
-            className="flex items-center gap-4 px-5 py-4 sm:px-6"
+            className="flex min-w-0 flex-col items-start gap-2 px-3 py-3.5 sm:flex-row sm:items-center sm:gap-4 sm:px-6 sm:py-4"
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-royal-50 text-royal-600">
-              <s.icon className="h-5 w-5" />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-royal-50 text-royal-600 sm:h-11 sm:w-11 sm:rounded-xl">
+              <s.icon className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-navy-900">{s.title}</p>
+              <p className="break-words text-[12px] font-semibold leading-tight text-navy-900 sm:text-sm">{s.title}</p>
               <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="font-display text-2xl font-bold tabular-nums text-navy-900">
+                <span className="font-display text-[20px] font-bold tabular-nums text-navy-900 sm:text-2xl">
                   {s.value}
                 </span>
                 {s.unit && (
-                  <span className="text-xs font-medium text-navy-500">{s.unit}</span>
+                  <span className="min-w-0 break-words text-[11px] font-medium text-navy-500 sm:text-xs">{s.unit}</span>
                 )}
               </p>
             </div>

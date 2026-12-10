@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 /** Where a signed-in user belongs: students on their dashboard, staff in the admin panel. */
 export function homeFor(role: string | undefined): string {
+  if (role === "reviewer") return "/super-admin/review-dashboard";
   return role && role !== "student" ? "/super-admin" : "/dashboard";
 }
 

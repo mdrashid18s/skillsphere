@@ -12,6 +12,7 @@ use App\Models\TestAttempt;
 use App\Models\TestAttemptEvent;
 use App\Services\Scoring\ProgressService;
 use App\Services\Testing\AttemptService;
+use App\Services\Testing\PracticeLevelService;
 use App\Services\Testing\TestGenerationService;
 use App\Services\Testing\TestLogService;
 use App\Services\Testing\TestRules;
@@ -29,20 +30,30 @@ class AttemptController extends Controller
         return $this->ok($rules->toApi($request->integer('class_id') ?: null, $request->integer('exam_id') ?: null));
     }
 
-    /** GET /tests/modes?subject_id= — the topic test and practice test of a subject (their length, set by the super admin). */
-    public function modes(Request $request, TestGenerationService $generator): JsonResponse
+    /**
+     * GET /tests/modes?subject_id= — the topic test and practice test of a subject (their length, set
+     * by the super admin), and each practice level for this student: open or locked, best score.
+     */
+    public function modes(Request $request, TestGenerationService $generator, PracticeLevelService $levels): JsonResponse
     {
         $subject = Subject::query()->where('is_active', true)->findOrFail($request->integer('subject_id'));
+        $modes = $generator->modesFor($subject);
+        foreach ($levels->levelsFor($request->user(), $subject->id) as $mine) {
+            $modes['practice']['levels'][$mine['level']] += $mine;
+        }
+        $modes['practice']['unlockPercent'] = PracticeLevelService::unlockPercent();
 
-        return $this->ok($generator->modesFor($subject));
+        return $this->ok($modes);
     }
 
     /** GET /attempts — the student's tests in the course chosen in My Profile only (that class, or that exam). */
     public function index(Request $request, ProgressService $progress): JsonResponse
     {
         $user = $request->user();
+        // The student sees the course they study now; an admin looking at the student sees every course.
+        $course = $request->attributes->has('viewed_by') ? null : $progress->courseFor($user);
 
-        return $this->ok($this->attempts->history($user, course: $progress->courseFor($user)));
+        return $this->ok($this->attempts->history($user, course: $course));
     }
 
     /** GET /attempts/active */

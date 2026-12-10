@@ -7,7 +7,7 @@ import { TwoFactorCard } from "@/components/admin/TwoFactorCard";
 export default function AdminAccountPage() {
   return (
     <>
-      <PageHeader title="Account" description="Password and 2-step sign-in for the super admin account." />
+      <PageHeader title="Account" description="Your password and 2-step sign-in." />
       <div className="grid max-w-3xl gap-6">
         <TwoFactorCard />
         <ChangePasswordCard />

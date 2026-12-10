@@ -30,7 +30,7 @@ class ContentAndEmailsTest extends TestCase
         $this->seed(CatalogSeeder::class);
         (new SampleQuestionSeeder)->run(8);
         $this->seed(PlanSeeder::class);
-        $this->student = User::factory()->create();
+        $this->student = $this->withPackages(User::factory()->create());
         Profile::query()->create(['user_id' => $this->student->id]);
     }
 
@@ -81,7 +81,7 @@ class ContentAndEmailsTest extends TestCase
     {
         Notification::fake();
         $this->student->profile->update(['notify_weekly' => true]);
-        $other = User::factory()->create();
+        $other = $this->withPackages(User::factory()->create());
         Profile::query()->create(['user_id' => $other->id, 'notify_weekly' => false]);
         $this->takeTest();
 
@@ -125,17 +125,19 @@ class ContentAndEmailsTest extends TestCase
         $this->actingAs($this->student)->getJson('/api/v1/admin/content-health')->assertForbidden();
     }
 
-    public function test_unverified_sign_ups_older_than_a_week_are_removed(): void
+    public function test_unverified_sign_ups_older_than_a_day_are_removed(): void
     {
-        $old = User::factory()->create(['email_verified_at' => null, 'created_at' => now()->subDays(8)]);
-        $fresh = User::factory()->create(['email_verified_at' => null, 'created_at' => now()->subDay()]);
+        // Hourly tasks are due on the hour.
+        $this->travelTo(now()->addHour()->startOfHour());
+        $old = User::factory()->create(['email_verified_at' => null, 'created_at' => now()->subHours(25)]);
+        $fresh = User::factory()->create(['email_verified_at' => null, 'created_at' => now()->subHours(2)]);
+        $verified = User::factory()->create(['created_at' => now()->subDays(30)]);
 
-        // Daily tasks are due at midnight.
-        $this->travelTo(now()->addDay()->startOfDay());
         $this->artisan('schedule:run')->assertSuccessful();
 
         $this->assertModelMissing($old);
         $this->assertModelExists($fresh);
+        $this->assertModelExists($verified);
         $this->assertTrue(TestAttempt::query()->count() === 0);
     }
 }

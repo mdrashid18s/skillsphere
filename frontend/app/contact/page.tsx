@@ -15,6 +15,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/types/api";
 import { CONTACT_TOPICS, contactService, type ContactForm, type ContactTopic } from "@/services/contact.service";
 import { cn } from "@/utils/cn";
+import { WhatsAppIcon, intlMobile, prettyMobile } from "@/components/support/ContactLinks";
 
 type Errors = Partial<Record<keyof ContactForm, string>>;
 
@@ -24,37 +25,20 @@ const BRAND = {
   whatsapp: { "--tone-solid": "#25D366", "--tone-bg": "#E8F9EF", "--tone-fg": "#128C7E", "--tone-ring": "#C3EFD3" },
 } as Record<string, CSSProperties>;
 
-/** WhatsApp mark: speech bubble with a phone handset. */
-function WhatsAppIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden>
-      <path d="M3.6 20.4l1.25-4.1A8.5 8.5 0 1 1 8.1 19.3z" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
-      <path
-        fill="currentColor"
-        d="M9.2 7.5c.2-.35.45-.4.7-.4h.45c.2 0 .4.05.55.4l.75 1.8c.08.2.08.4-.05.58l-.5.68c-.12.17-.12.33-.02.5.5.9 1.55 1.95 2.55 2.45.18.1.35.08.48-.05l.7-.8c.15-.18.35-.2.55-.1l1.75.85c.2.1.3.22.3.4 0 .5-.22 1.15-.68 1.55-.5.42-1.35.62-2.35.33-1.1-.32-2.3-1.02-3.4-2.1-1.08-1.08-1.78-2.25-2.08-3.28-.28-.98-.03-1.78.25-2.2z"
-      />
-    </svg>
-  );
-}
-
 function DetailRow({ icon, label, brand, children }: { icon: ReactNode; label: string; brand?: keyof typeof BRAND; children: ReactNode }) {
   return (
     <li className="flex gap-3" style={brand ? BRAND[brand] : undefined}>
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">{icon}</span>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">{label}</p>
-        <div className="mt-0.5 break-words text-sm font-medium text-navy-900">{children}</div>
+        <div className="mt-0.5 text-sm font-medium [overflow-wrap:anywhere] text-navy-900">{children}</div>
       </div>
     </li>
   );
 }
 
-/** Saved numbers are 10-digit Indian mobiles; links and display add +91. */
-const intl = (n: string) => `91${cleanMobile(n)}`;
-const pretty = (n: string) => {
-  const d = cleanMobile(n);
-  return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : n;
-};
+const intl = intlMobile;
+const pretty = prettyMobile;
 
 /** /contact — the details the super admin set, and a message form that emails the team. */
 export default function ContactPage() {
@@ -66,6 +50,8 @@ export default function ContactPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  // A logged-in student's message becomes a ticket in their Messages.
+  const [ticketId, setTicketId] = useState<string | null>(null);
 
   // Signed-in students don't retype their name and email.
   useEffect(() => {
@@ -94,7 +80,8 @@ export default function ContactPage() {
     if (Object.values(e).some(Boolean)) return;
     setSending(true);
     try {
-      await contactService.send({ ...form, name: form.name.trim(), email: form.email.trim(), phone: form.phone?.trim() || undefined, message: form.message.trim() });
+      const res = await contactService.send({ ...form, name: form.name.trim(), email: form.email.trim(), phone: form.phone?.trim() || undefined, message: form.message.trim() });
+      setTicketId(res.ticketId ?? null);
       setSent(true);
       captchaRef.current?.refresh();
     } catch (err) {
@@ -131,9 +118,9 @@ export default function ContactPage() {
           description="Questions about tests, payments or your account? Send us a message and the SkillSphere team will reply by email."
         />
 
-        <section className="container grid gap-8 py-12 lg:grid-cols-[minmax(0,360px)_1fr] lg:py-16">
+        <section className="container grid grid-cols-1 gap-8 py-12 lg:grid-cols-[minmax(0,360px)_1fr] lg:py-16">
           {/* Contact details */}
-          <aside className="space-y-4">
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-3xl border border-navy-100 bg-white p-6 shadow-card no-hover">
               <h2 className="font-display text-lg font-bold text-navy-900">Reach us directly</h2>
               {details.loading ? (
@@ -180,10 +167,6 @@ export default function ContactPage() {
                 <p className="mt-3 text-sm text-navy-500">The quickest way to reach us is the form. Every message goes straight to our team.</p>
               )}
             </div>
-            <div className="rounded-3xl border border-accent-200 bg-accent-50/50 p-6">
-              <p className="font-display text-sm font-bold text-navy-900">Paid but your package isn’t active?</p>
-              <p className="mt-1 text-sm text-navy-600">Choose “Payment or package” and add the plan name and how you paid. It helps us sort it out faster.</p>
-            </div>
           </aside>
 
           {/* Message form */}
@@ -195,10 +178,20 @@ export default function ContactPage() {
                 </span>
                 <h2 className="mt-4 font-display text-xl font-bold text-navy-900">Message sent</h2>
                 <p className="mt-2 max-w-sm text-sm text-navy-600">
-                  Thanks, {form.name.split(" ")[0]}. We’ve got your message and will reply to <b className="text-navy-900">{form.email}</b>.
+                  {ticketId ? (
+                    <>Thanks, {form.name.split(" ")[0]}. Your message is saved in <b className="text-navy-900">Messages</b> — our team’s reply will appear there.</>
+                  ) : (
+                    <>
+                      Thanks, {form.name.split(" ")[0]}. We’ve got your message and will reply to <b className="text-navy-900">{form.email}</b>.
+                    </>
+                  )}
                 </p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
-                  <ButtonLink href={user ? "/dashboard" : "/"}>{user ? "Back to dashboard" : "Back to home"}</ButtonLink>
+                  {ticketId ? (
+                    <ButtonLink href={`/messages?ticket=${ticketId}`}>Open Messages</ButtonLink>
+                  ) : (
+                    <ButtonLink href={user ? "/dashboard" : "/"}>{user ? "Back to dashboard" : "Back to home"}</ButtonLink>
+                  )}
                   <Button
                     variant="outline"
                     onClick={() => {

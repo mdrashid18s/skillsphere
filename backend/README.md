@@ -38,7 +38,7 @@ app/
   Notifications/           EmailOtpNotification (queued)
   Exceptions/ApiException  coded errors → { message, code, errors }
 config/testing.php         test rules, OTP, adaptive + skill parameters
-config/permissions.php     role → permission map
+config/permissions.php     admin sections × actions (view/add/update/delete), role defaults
 database/migrations/       normalized schema (see below)
 routes/api.php             /api/v1 routes
 routes/console.php         attempts:sweep-expired + schedule

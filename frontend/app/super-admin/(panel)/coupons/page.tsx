@@ -157,7 +157,7 @@ export default function CouponsPage() {
   };
 
   return (
-    <RequirePermission perm="subscriptions.manage">
+    <RequirePermission perm="coupons">
       <PageHeader title="Coupons" description="Discount codes students can apply to packages." action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>New coupon</Button>} />
       <Card>
         {loading ? (

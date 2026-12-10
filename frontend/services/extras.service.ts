@@ -19,8 +19,10 @@ export interface CodeSent {
 
 export const passwordService = {
   /** Sends a 6-digit reset code (same answer whether or not the email has an account). */
-  forgot: (email: string, resend = false): Promise<CodeSent> => (DEMO_MODE ? demoOnly() : http.post("/auth/password/forgot", { email, resend })),
-  reset: (email: string, code: string, password: string): Promise<AuthSession> => (DEMO_MODE ? demoOnly() : http.post("/auth/password/reset", { email, code, password })),
+  forgot: (email: string, resend = false): Promise<CodeSent> =>
+    DEMO_MODE ? demoOnly() : http.post("/auth/password/forgot", { email, resend }, { timeout: 45000 }),
+  reset: (email: string, code: string, password: string): Promise<AuthSession> =>
+    DEMO_MODE ? demoOnly() : http.post("/auth/password/reset", { email, code, password }, { timeout: 30000 }),
   change: (currentPassword: string | undefined, password: string): Promise<void> =>
     DEMO_MODE ? demoOnly() : http.put("/auth/password", currentPassword ? { currentPassword, password } : { password }),
 };
@@ -116,6 +118,81 @@ export const notesService = {
   openFile: (n: Pick<NoteItem, "id" | "fileName">) => openPdf(`/notes/${n.id}/file`, n.fileName),
 };
 
+/* ------------------------------------------------------------------ PYQ: one paper per subject per year */
+
+/** A subject's yearly PYQ papers. A paper is as long as the exam's paper for that subject. */
+export interface PyqSubject {
+  id: string;
+  name: string;
+  icon: string | null;
+  /** Questions and minutes in one paper (the exam's pattern). */
+  paperQuestions: number;
+  paperMinutes: number;
+  total: number;
+  /** Newest first. */
+  years: { year: number; count: number }[];
+}
+
+/** The course chosen in My Profile (the only one a student sees). */
+export interface PyqCourse {
+  category: "class" | "entrance";
+  id: string;
+  name: string;
+  total: number;
+  unlocked: boolean;
+  hasBasicOnly: boolean;
+  upgradePlanId: string | null;
+  subjects: PyqSubject[];
+}
+
+export interface PyqQuestionItem {
+  id: string;
+  number: number;
+  year: number;
+  text: string;
+  /** Rich text from the question editor (cleaned on the server). */
+  textHtml?: string | null;
+  textHi?: string | null;
+  imageUrl?: string | null;
+  difficulty: Difficulty;
+  marks: number;
+  subjectId: string;
+  subject: string | null;
+  topic: string | null;
+  options: { key: OptionKey; text: string; html?: string | null; textHi?: string | null; imageUrl?: string | null }[];
+  /** "B", or every correct option of a multiple-correct question ("AC"). */
+  correctOption: string;
+  multiple?: boolean;
+  explanation: string | null;
+  explanationHtml?: string | null;
+  explanationHi?: string | null;
+}
+
+export interface PyqArchivePage {
+  owners: Omit<PyqCourse, "subjects">[];
+  selected: PyqCourse | null;
+  selectedSubjectId: string | null;
+  selectedYear: number | null;
+  testMeta: {
+    minQuestions: number;
+    marksPerQuestion: number;
+    negativeMarks: number;
+    screenLock: boolean;
+    maxWarnings: number;
+    boardId: string | null;
+  } | null;
+  /** One paper's questions with solutions: only when a subject and year are asked for (and unlocked). */
+  questions: PyqQuestionItem[];
+}
+
+export const pyqService = {
+  /** The papers of the profile's course; with subjectId + year, that paper's questions too. */
+  list: (params?: { subjectId?: string; year?: number }): Promise<PyqArchivePage> =>
+    DEMO_MODE
+      ? Promise.resolve({ owners: [], selected: null, selectedSubjectId: null, selectedYear: null, testMeta: null, questions: [] })
+      : http.get("/pyqs", { query: params }),
+};
+
 export interface NoteInput {
   category: "class" | "entrance";
   classId?: string | null;
@@ -161,12 +238,17 @@ export const adminNotesService = {
 export interface MistakeItem {
   questionId: string;
   text: string;
+  /** Rich text from the question editor (cleaned on the server). */
+  textHtml?: string | null;
   textHi?: string | null;
   imageUrl?: string | null;
-  options: { key: OptionKey; text: string; textHi?: string | null; imageUrl?: string | null }[];
-  selected: OptionKey;
-  correctOption: OptionKey;
+  options: { key: OptionKey; text: string; html?: string | null; textHi?: string | null; imageUrl?: string | null }[];
+  /** "B", or the ticked options of a multiple-correct question ("AC"), in the order A–F. */
+  selected: string;
+  correctOption: string;
+  multiple?: boolean;
   explanation: string;
+  explanationHtml?: string | null;
   explanationHi?: string | null;
   subject?: string;
   topic?: string;
@@ -183,6 +265,9 @@ export interface LeaderboardRow {
   bestScore: number;
   accuracy: number;
   isMe: boolean;
+  /** Points & badge (Class 1–8 leaderboards only; null elsewhere). */
+  points?: number | null;
+  badge?: { label: string; tier: string; image: string | null; color: string | null } | null;
 }
 
 export interface LeaderboardOwner {
@@ -200,9 +285,85 @@ export interface Leaderboard {
   totalStudents: number;
 }
 
-export type ReportReason = "wrong_answer" | "typo" | "unclear" | "other";
+/* Overall rank: students ranked within their badge group (Bronze 1 with Bronze 1 …) of their course. */
+
+export type RankLevel = "easy" | "medium" | "hard";
+
+export interface RankBadge {
+  label: string;
+  tier: string;
+  image: string | null;
+  color: string | null;
+}
+
+export interface OverallRankRow {
+  rank: number;
+  name: string;
+  avatarUrl: string | null;
+  city: string | null;
+  points: number;
+  badge: RankBadge | null;
+  /** Highest practice level finished in every subject. */
+  level: RankLevel;
+  /** Marks obtained ÷ maximum marks over every subject at that level (best attempt of each). */
+  percentage: number;
+  obtained: number;
+  maxMarks: number;
+  accuracy: number;
+  averagePercentage: number;
+  completedSubjects: number;
+  requiredSubjects: number;
+  isMe: boolean;
+}
+
+export interface OverallRankProgress {
+  subjectId: string;
+  name: string;
+  icon: string | null;
+  /** The level is open in this subject (more than the unlock % at the level below). */
+  open: boolean;
+  completed: boolean;
+  best: number | null;
+  tests: number;
+}
+
+export interface OverallRankMe {
+  ranked: boolean;
+  rank: number | null;
+  points: number;
+  badge: RankBadge | null;
+  level: RankLevel | null;
+  percentage: number | null;
+  obtained: number | null;
+  maxMarks: number | null;
+  accuracy: number | null;
+  averagePercentage: number | null;
+  /** The level being worked on (Easy until ranked, then the next one); null after Hard. */
+  progressLevel: RankLevel | null;
+  completedSubjects: number;
+  requiredSubjects: number;
+  reason: "incomplete" | "no_subjects" | null;
+  progress: OverallRankProgress[];
+}
+
+export interface OverallRanking {
+  selected: LeaderboardOwner | null;
+  level?: RankLevel | null;
+  /** Whether the course earns badges (otherwise everyone of the course is one group). */
+  badges: boolean;
+  group: RankBadge | null;
+  unlockPercent?: number;
+  subjects: { id: string; name: string; icon: string | null }[];
+  rows: OverallRankRow[];
+  totalRanked: number;
+  me: OverallRankMe | null;
+}
+export type ReportReason = "wrong_answer" | "wrong_options" | "typo" | "unclear" | "image" | "other";
 
 export const practiceService = {
+  /** `viewAs`: an admin reading one student's rank (read-only). */
+  overallRank: (q: { category?: string; ownerId?: string; level?: RankLevel } = {}, viewAs?: string): Promise<OverallRanking> =>
+    DEMO_MODE ? demoOnly() : http.get("/leaderboard/overall", { query: q, viewAs }),
   mistakes: (subjectId?: string): Promise<{ subjects: { id: string; name: string; total: number }[]; items: MistakeItem[] }> =>
     DEMO_MODE ? Promise.resolve({ subjects: [], items: [] }) : http.get("/mistakes", { query: { subjectId } }),
   leaderboard: (q: { category?: string; ownerId?: string; period?: string }): Promise<Leaderboard> =>
@@ -218,19 +379,6 @@ export const adminReportsService = {
   questionReports: (status: "open" | "resolved" | "dismissed" | "all" = "open"): Promise<{ counts: Record<string, number>; items: QuestionReportItem[] }> =>
     http.get("/admin/question-reports", { query: { status } }),
   setReportStatus: (id: string, status: "open" | "resolved" | "dismissed"): Promise<QuestionReportItem> => http.put(`/admin/question-reports/${id}`, { status }),
-  uploadQuestionImage: (questionId: string, file: File): Promise<AdminQuestion> => {
-    const f = new FormData();
-    f.set("image", file);
-    return http.post(`/admin/questions/${questionId}/image`, f, { timeout: 60_000 });
-  },
-  deleteQuestionImage: (questionId: string): Promise<AdminQuestion> => http.delete(`/admin/questions/${questionId}/image`),
-  /** An image as answer option A–D. */
-  uploadOptionImage: (questionId: string, label: "A" | "B" | "C" | "D", file: File): Promise<AdminQuestion> => {
-    const f = new FormData();
-    f.set("image", file);
-    return http.post(`/admin/questions/${questionId}/options/${label}/image`, f, { timeout: 60_000 });
-  },
-  deleteOptionImage: (questionId: string, label: "A" | "B" | "C" | "D"): Promise<AdminQuestion> => http.delete(`/admin/questions/${questionId}/options/${label}/image`),
   /** Downloads the students CSV with the auth header. */
   async exportStudents(): Promise<void> {
     const res = await fetch(API_BASE_URL + "/admin/students/export", { headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` } });
@@ -247,6 +395,7 @@ export const adminReportsService = {
 /* ------------------------------------------------------------------ attempts */
 
 export const attemptExtras = {
-  focusLost: (attemptId: string): Promise<{ focusLosses: number }> => (DEMO_MODE ? Promise.resolve({ focusLosses: 0 }) : http.post(`/attempts/${attemptId}/focus-lost`)),
+  // keepalive: still delivered when the student is switching away or closing the tab.
+  focusLost: (attemptId: string): Promise<{ focusLosses: number }> => (DEMO_MODE ? Promise.resolve({ focusLosses: 0 }) : http.post(`/attempts/${attemptId}/focus-lost`, undefined, { keepalive: true })),
   continueHere: (attemptId: string) => http.post(`/attempts/${attemptId}/continue-here`),
 };

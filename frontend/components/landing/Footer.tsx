@@ -10,6 +10,7 @@ import { Button, ButtonLink } from "@/components/common/Button";
 import { useLandingLinks } from "@/contexts/SiteContext";
 import { useAuthModal } from "@/contexts/AuthModalContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { CLASSES_PATH } from "@/utils/catalogPaths";
 
 export function Footer() {
   const facts = useCatalogFacts();
@@ -17,7 +18,7 @@ export function Footer() {
   const { openAuthModal } = useAuthModal();
   const { status, user } = useAuth();
   const authed = status === "authenticated" && !!user;
-  const cat = links.section("categories");
+  const cat = links.courses;
   const isStudent = user?.role === "student";
   const cta = !authed
     ? {
@@ -55,7 +56,8 @@ export function Footer() {
       title: "Platform",
       links: [
         ["Explore courses", cat, "Browse Classes 1–12 and Entrance Exam Courses"],
-        ["How it works", links.section("how-it-works"), "Learn How SkillSphere Adaptive Tests Work"],
+        ["How it works", links.howItWorks, "Learn How SkillSphere Adaptive Tests Work"],
+        ["Pricing", links.pricing, "SkillSphere Free Mock Tests & Package Prices"],
         ["Sign up", links.signup, "Create Free Student Account on SkillSphere"],
         ["Sign in", links.signin, "Sign In to SkillSphere Portal"],
       ],
@@ -63,7 +65,7 @@ export function Footer() {
     {
       title: "Tests",
       links: [
-        ["Classes", "/tests/class", "Class 1 to 12 Chapter-Wise Online Tests (CBSE, ICSE & State Boards)"],
+        ["Classes", CLASSES_PATH, "Class 1 to 12 Chapter-Wise Online Tests (CBSE, ICSE & State Boards)"],
         ["Entrance exams", "/tests/entrance", "Competitive Entrance Exam Mock Tests — NEET, JEE, BITSAT & CUET"],
         ["NEET", "/tests/entrance/neet", "NEET UG Free Mock Tests — NTA Biology, Physics & Chemistry"],
         ["JEE Main", "/tests/entrance/jee-main", "JEE Main Free Online Mock Test Series — Physics, Chemistry & Maths"],
@@ -73,9 +75,9 @@ export function Footer() {
     {
       title: "Company",
       links: [
-        ["About", links.section("about"), "Why Choose SkillSphere Adaptive Test Platform"],
+        ["About", links.about, "Why Choose SkillSphere Adaptive Test Platform"],
         ["Refund policy", "/refund-policy", "SkillSphere Package Refund Policy"],
-        ["Contact us", "/contact", "Contact SkillSphere Support Team"],
+        ["Contact us", links.contact, "Contact SkillSphere Support Team"],
         ["Sitemap", "/site-map", "SkillSphere HTML Sitemap — All Classes, Exams & Pages"],
         ["Privacy Policy", "/privacy", "SkillSphere Privacy Policy & Student Data Protection"],
         ["Terms of Use", "/terms", "SkillSphere Terms of Use & Exam Rules"],
@@ -104,10 +106,10 @@ export function Footer() {
             </span>
             <h2 className="mt-3 font-display text-[28px] font-extrabold leading-[1.15] tracking-tight text-white sm:text-[38px]">{cta.title}</h2>
             <p className="mt-2.5 text-[15.5px] leading-relaxed text-navy-200 lg:whitespace-nowrap">{cta.text}</p>
-            <ul className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <ul className="mt-5 flex flex-wrap justify-center gap-2 sm:gap-2.5">
               {cta.points.map(({ icon: Icon, label }) => (
-                <li key={label} className="inline-flex items-center gap-2 rounded-xl bg-white/[0.06] px-3.5 py-2 text-[13.5px] font-medium text-white/90 ring-1 ring-inset ring-white/10">
-                  <Icon className="h-4 w-4 text-royal-300" /> {label}
+                <li key={label} className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-2.5 py-1.5 text-[12.5px] font-medium text-white/90 ring-1 ring-inset ring-white/10 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-[13.5px]">
+                  <Icon className="h-4 w-4 shrink-0 text-royal-300" /> {label}
                 </li>
               ))}
             </ul>
@@ -138,8 +140,9 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-navy-100 bg-white">
-        <div className="container grid gap-10 py-12 md:grid-cols-[1.5fr_repeat(3,1fr)]">
-          <div>
+        {/* Phones: the brand across the top, the link groups two per row below it. */}
+        <div className="container grid grid-cols-2 gap-x-6 gap-y-8 py-10 sm:gap-10 sm:py-12 md:grid-cols-[1.5fr_repeat(3,1fr)]">
+          <div className="col-span-2 md:col-span-1">
             <Logo href={links.home} />
             <p className="mt-4 max-w-xs text-sm text-navy-500">Adaptive online tests for school students and competitive exam aspirants.</p>
           </div>

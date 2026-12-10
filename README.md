@@ -9,7 +9,7 @@ An adaptive online test platform for school students (Class 1–12, CBSE / ICSE 
 - Adaptive difficulty: the easy / medium / hard mix follows how students perform
 - Server-timed tests with autosave; answers made offline sync when the connection returns
 - Full-screen screen lock with warnings before auto-submit (configurable per course)
-- Results with topic-wise analysis, a skill score (0–1000), saved questions, mistakes revision and a leaderboard
+- Results with topic-wise analysis, a skill score (0–1000), mistakes revision and a leaderboard
 - Free tests, then course packages (Basic / Intermediate / Advance) paid online (Razorpay) or approved by the admin
 - English and Hindi interface; Hindi-medium questions where available
 - Weekly progress email and an optional weekly report for parents

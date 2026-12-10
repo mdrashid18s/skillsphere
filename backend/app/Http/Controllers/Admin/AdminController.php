@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AdaptiveConfigRequest;
+use App\Models\ContactMessage;
 use App\Models\DifficultySetting;
 use App\Models\EntranceExam;
+use App\Models\Payment;
 use App\Models\PerformanceAnalytic;
 use App\Models\Question;
 use App\Models\SchoolClass;
@@ -13,15 +15,19 @@ use App\Models\SkillScore;
 use App\Models\Subject;
 use App\Models\Subscription;
 use App\Models\Subtopic;
+use App\Models\SupportTicket;
+use App\Models\TestAttempt;
 use App\Models\TestResult;
 use App\Models\User;
 use App\Services\AdaptiveEngine\AdaptiveConfig;
 use App\Services\Scoring\ProgressService;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Support\LocalTime;
+use App\Support\QuestionStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -52,6 +58,7 @@ class AdminController extends Controller
                 ->map(function ($rows, $subject) {
                     $correct = $rows->sum('c');
                     $answered = $rows->sum('a');
+
                     return [
                         'subject' => $subject,
                         'accuracy' => $answered ? (int) round($correct / $answered * 100) : 0,
@@ -60,46 +67,185 @@ class AdminController extends Controller
                 ->sortByDesc('accuracy')
                 ->values();
 
-            $questionStats = Question::query()->selectRaw("
-                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
-                SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) AS inactive_count,
-                SUM(CASE WHEN text_hi IS NOT NULL AND text_hi != '' THEN 1 ELSE 0 END) AS bilingual_count,
-                SUM(CASE WHEN class_id IS NOT NULL THEN 1 ELSE 0 END) AS class_count,
-                SUM(CASE WHEN entrance_exam_id IS NOT NULL THEN 1 ELSE 0 END) AS entrance_count
-            ")->first();
+            // The question bank's numbers change only when questions do: kept until then (QuestionStats).
+            $bank = QuestionStats::remember('admin-analytics', function () {
+                $stats = Question::query()->selectRaw("
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
+                    SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) AS inactive_count,
+                    SUM(CASE WHEN text_hi IS NOT NULL AND text_hi != '' THEN 1 ELSE 0 END) AS bilingual_count,
+                    SUM(CASE WHEN class_id IS NOT NULL THEN 1 ELSE 0 END) AS class_count,
+                    SUM(CASE WHEN entrance_exam_id IS NOT NULL THEN 1 ELSE 0 END) AS entrance_count
+                ")->first();
+                $bySubject = Question::query()->whereNotNull('subject_id')->groupBy('subject_id')->selectRaw('subject_id, COUNT(*) AS n')->pluck('n', 'subject_id');
+                $names = Subject::query()->whereIn('id', $bySubject->keys())->pluck('name', 'id');
 
-            $topSubjects = Question::query()
-                ->join('subjects', 'subjects.id', '=', 'questions.subject_id')
-                ->selectRaw('subjects.name AS subject, COUNT(*) AS count')
-                ->groupBy('subjects.name')
-                ->orderByDesc('count')
-                ->limit(6)
-                ->get()
-                ->map(fn ($r) => ['subject' => $r->subject, 'count' => (int) $r->count])
-                ->values();
+                return [
+                    'total' => (int) ($stats->total ?? 0),
+                    'difficultyMix' => collect(Question::DIFFICULTIES)->mapWithKeys(fn ($d) => [$d => 0])
+                        ->merge(Question::query()->groupBy('difficulty')->selectRaw('difficulty, COUNT(*) AS n')->pluck('n', 'difficulty')->map(fn ($n) => (int) $n)->only(Question::DIFFICULTIES))
+                        ->all(),
+                    'breakdown' => [
+                        'active' => (int) ($stats->active_count ?? 0),
+                        'inactive' => (int) ($stats->inactive_count ?? 0),
+                        'bilingual' => (int) ($stats->bilingual_count ?? 0),
+                        'classCount' => (int) ($stats->class_count ?? 0),
+                        'entranceCount' => (int) ($stats->entrance_count ?? 0),
+                        // Subjects of the same name (e.g. Physics in every class) are counted together.
+                        'topSubjects' => $bySubject->groupBy(fn ($n, $id) => $names[$id] ?? null, true)->filter(fn ($rows, $name) => $name !== '')
+                            ->map(fn ($rows, $name) => ['subject' => $name, 'count' => (int) $rows->sum()])
+                            ->sortByDesc('count')->take(6)->values()->all(),
+                    ],
+                ];
+            });
 
             return [
                 'totals' => [
                     'students' => User::query()->where('role', User::ROLE_STUDENT)->count(),
-                    'questions' => Question::query()->count(),
+                    'questions' => $bank['total'],
                     'attempts' => TestResult::query()->count(),
                     'avgAccuracy' => (int) round(TestResult::query()->where('created_at', '>=', $since)->avg('accuracy') ?? 0),
                     'activeSubscribers' => Subscription::query()->current()->distinct()->count('user_id'),
                     'pendingRequests' => Subscription::query()->where('status', Subscription::PENDING)->count(),
                 ],
-                'attemptsByDay' => $days->values(),
-                'subjectAccuracy' => $subjectAccuracy,
-                'difficultyMix' => collect(Question::DIFFICULTIES)->mapWithKeys(fn ($d) => [$d => Question::query()->where('difficulty', $d)->count()]),
-                'questionBreakdown' => [
-                    'active' => (int) ($questionStats->active_count ?? 0),
-                    'inactive' => (int) ($questionStats->inactive_count ?? 0),
-                    'bilingual' => (int) ($questionStats->bilingual_count ?? 0),
-                    'classCount' => (int) ($questionStats->class_count ?? 0),
-                    'entranceCount' => (int) ($questionStats->entrance_count ?? 0),
-                    'topSubjects' => $topSubjects,
-                ],
+                'attemptsByDay' => $days->values()->all(),
+                'subjectAccuracy' => $subjectAccuracy->values()->all(),
+                'difficultyMix' => $bank['difficultyMix'],
+                'questionBreakdown' => $bank['breakdown'],
             ];
         }));
+    }
+
+    /**
+     * GET /admin/overview: the live part of the super admin dashboard. Today's figures (with
+     * yesterday's for comparison), the work waiting for the team, the courses with the latest tests and
+     * the latest queries / inquiries.
+     *
+     * @return JsonResponse data: array{today: array{newStudents: int, testsTaken: int, revenue: float, activeStudents: int}, yesterday: array{newStudents: int, testsTaken: int, revenue: float}, attention: array{pendingPayments: int, openQueries: int, newInquiries: int, flaggedTests: int}, courseResults: list<array<string, mixed>>, recentMessages: list<array<string, mixed>>}
+     */
+    public function overview(ProgressService $progress): JsonResponse
+    {
+        $todayStart = LocalTime::startOfDayUtc();
+        $yesterdayStart = $todayStart->copy()->subDay();
+        $weekStart = $todayStart->copy()->subDays(6);
+
+        $students = fn () => User::query()->where('role', User::ROLE_STUDENT)->whereNotNull('email_verified_at');
+        $revenue = fn (Carbon $from, Carbon $to) => round(Payment::query()->where('status', Payment::STATUS_SUCCESS)
+            ->whereBetween('paid_at', [$from, $to])->sum('amount_paise') / 100, 2);
+        $figures = fn (Carbon $from, Carbon $to) => [
+            'newStudents' => $students()->whereBetween('created_at', [$from, $to])->count(),
+            'testsTaken' => TestResult::query()->whereBetween('created_at', [$from, $to])->count(),
+            'revenue' => $revenue($from, $to),
+        ];
+
+        return $this->ok([
+            'today' => [
+                ...$figures($todayStart, now()),
+                'activeStudents' => TestResult::query()->where('created_at', '>=', $weekStart)->distinct()->count('user_id'),
+            ],
+            'yesterday' => $figures($yesterdayStart, $todayStart->copy()->subSecond()),
+            'attention' => [
+                'pendingPayments' => Payment::query()->where('status', Payment::STATUS_PENDING)->count(),
+                'openQueries' => SupportTicket::query()->where('status', SupportTicket::OPEN)->count(),
+                'newInquiries' => ContactMessage::query()->where('status', 'new')->count(),
+                'flaggedTests' => TestAttempt::query()->where('submitted_at', '>=', $weekStart)
+                    ->unreviewedFlagged()->count(),
+            ],
+            'courseResults' => $this->courseResults($progress),
+            'recentMessages' => $this->recentMessages(),
+        ]);
+    }
+
+    /**
+     * The courses (classes and exams) with the most recent tests: how many students took tests in
+     * each, how many tests and their average marks. A test with no course of its own (the old
+     * platform-wide free tests) counts for the student's course.
+     *
+     * @return list<array{category: string, id: string, name: string, students: int, tests: int, avgPercent: ?float, lastTestAt: string}>
+     */
+    private function courseResults(ProgressService $progress, int $limit = 6): array
+    {
+        $rows = DB::table('test_results')
+            ->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
+            ->join('tests', 'tests.id', '=', 'test_attempts.test_id')
+            ->groupBy('test_results.user_id', 'tests.class_id', 'tests.entrance_exam_id')
+            ->selectRaw('test_results.user_id, tests.class_id, tests.entrance_exam_id, COUNT(*) AS tests, MAX(test_results.created_at) AS last_at,
+                SUM(CASE WHEN test_results.max_score > 0 THEN (CASE WHEN test_results.score < 0 THEN 0 ELSE test_results.score END) * 100.0 / test_results.max_score END) AS pct_sum,
+                SUM(CASE WHEN test_results.max_score > 0 THEN 1 ELSE 0 END) AS pct_count')
+            ->get();
+
+        $noCourse = $rows->filter(fn ($r) => ! $r->class_id && ! $r->entrance_exam_id)->pluck('user_id')->unique();
+        $courseOf = User::query()->whereIn('id', $noCourse)->with('profile')->get()
+            ->mapWithKeys(fn (User $u) => [$u->id => $progress->courseFor($u)]);
+
+        $courses = [];
+        foreach ($rows as $r) {
+            $key = match (true) {
+                (bool) $r->class_id => "class:{$r->class_id}",
+                (bool) $r->entrance_exam_id => "entrance:{$r->entrance_exam_id}",
+                default => ($c = $courseOf[$r->user_id] ?? null) ? ($c[0] ? 'class:' : 'entrance:').$c[1] : null,
+            };
+            if ($key === null) {
+                continue;
+            }
+            $course = $courses[$key] ?? ['students' => [], 'tests' => 0, 'pctSum' => 0.0, 'pctCount' => 0, 'lastAt' => ''];
+            $course['students'][$r->user_id] = true;
+            $course['tests'] += (int) $r->tests;
+            $course['pctSum'] += (float) $r->pct_sum;
+            $course['pctCount'] += (int) $r->pct_count;
+            $course['lastAt'] = max($course['lastAt'], (string) $r->last_at);
+            $courses[$key] = $course;
+        }
+        uasort($courses, fn ($a, $b) => strcmp($b['lastAt'], $a['lastAt']));
+        $courses = array_slice($courses, 0, $limit, true);
+
+        $classNames = SchoolClass::query()->pluck('name', 'id');
+        $examNames = EntranceExam::query()->get(['id', 'name', 'short_name'])->mapWithKeys(fn ($e) => [$e->id => $e->short_name ?: $e->name]);
+
+        return collect($courses)->map(function (array $c, string $key) use ($classNames, $examNames) {
+            [$category, $id] = explode(':', $key);
+
+            return [
+                'category' => $category,
+                'id' => $id,
+                'name' => (string) ($category === 'class' ? $classNames[(int) $id] ?? 'Class' : $examNames[(int) $id] ?? 'Exam'),
+                'students' => count($c['students']),
+                'tests' => $c['tests'],
+                'avgPercent' => $c['pctCount'] ? round($c['pctSum'] / $c['pctCount'], 1) : null,
+                'lastTestAt' => Carbon::parse($c['lastAt'])->toIso8601String(),
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * The latest student queries (support tickets, by last activity) and website inquiries (Contact us), newest first.
+     *
+     * @return list<array{kind: 'query'|'inquiry', id: string, name: string, title: string, preview: ?string, status: string, at: string}>
+     */
+    private function recentMessages(int $limit = 6): array
+    {
+        $queries = SupportTicket::query()->with('user:id,name')->latest('last_activity_at')->latest('id')->limit($limit)->get()
+            ->map(fn (SupportTicket $t) => [
+                'kind' => 'query',
+                'id' => (string) $t->id,
+                'name' => $t->user?->name ?? 'Deleted student',
+                'title' => $t->subject,
+                'preview' => $t->toApi()['preview'],
+                'status' => $t->status,
+                'at' => ($t->last_activity_at ?? $t->created_at)->toIso8601String(),
+            ]);
+        $inquiries = ContactMessage::query()->latest()->latest('id')->limit($limit)->get()
+            ->map(fn (ContactMessage $m) => [
+                'kind' => 'inquiry',
+                'id' => (string) $m->id,
+                'name' => $m->name,
+                'title' => ucfirst($m->topic).' inquiry',
+                'preview' => mb_strimwidth((string) $m->message, 0, 140, '…'),
+                'status' => $m->status,
+                'at' => $m->created_at->toIso8601String(),
+            ]);
+
+        return $queries->concat($inquiries)->sortByDesc('at')->take($limit)->values()->all();
     }
 
     /** GET /admin/students (?page=&per_page=&search=&status=) */
@@ -110,6 +256,8 @@ class AdminController extends Controller
 
         $query = User::query()
             ->where('role', User::ROLE_STUDENT)
+            // Only real students: a sign-up not verified with the OTP isn't listed (and is removed after a day).
+            ->whereNotNull('email_verified_at')
             ->when($status !== '' && $status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
                 $like = '%'.addcslashes($search, '%_\\').'%';
@@ -172,6 +320,67 @@ class AdminController extends Controller
         ])->values();
 
         return $meta ? response()->json(['data' => $mapped, 'meta' => $meta]) : $this->ok($mapped);
+    }
+
+    /**
+     * GET /admin/courses: every class and exam with the students studying it. A student belongs to the
+     * course their portal shows (ProgressService::courseFor), so each one is counted once; students with
+     * no course yet are listed last under "No course yet". Inactive courses appear only when they have students.
+     *
+     * @return JsonResponse data: list<array{category: 'class'|'entrance'|'none', id: string, name: string, students: list<array{id: string, name: string, email: string, mobile: ?string, testsTaken: int, overallPercent: ?float, lastActiveAt: string, status: string}>}>
+     */
+    public function courses(ProgressService $progress): JsonResponse
+    {
+        $students = User::query()
+            ->where('role', User::ROLE_STUDENT)
+            ->whereNotNull('email_verified_at')
+            ->with('profile')
+            ->withCount('results')
+            ->withMax('results', 'created_at')
+            ->orderBy('name')
+            ->get();
+        // Average marks % of each student's tests (a negative total counts as 0), as on the students list.
+        $percents = DB::table('test_results')->where('max_score', '>', 0)->whereIn('user_id', $students->pluck('id'))->groupBy('user_id')
+            ->selectRaw('user_id, AVG((CASE WHEN score < 0 THEN 0 ELSE score END) * 100.0 / max_score) AS pct')
+            ->pluck('pct', 'user_id');
+
+        $byCourse = $students->groupBy(function (User $u) use ($progress) {
+            $course = $progress->courseFor($u);
+
+            return $course === null ? 'none' : ($course[0] ? 'class:' : 'entrance:').$course[1];
+        });
+
+        $row = fn (User $u) => [
+            'id' => (string) $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'mobile' => $u->mobile,
+            'testsTaken' => (int) $u->results_count,
+            'overallPercent' => isset($percents[$u->id]) ? round((float) $percents[$u->id], 1) : null,
+            'lastActiveAt' => ($u->results_max_created_at ? Carbon::parse($u->results_max_created_at) : $u->updated_at)->toIso8601String(),
+            'status' => $u->status,
+        ];
+        $course = fn (string $category, int $id, string $name) => [
+            'category' => $category,
+            'id' => (string) $id,
+            'name' => $name,
+            'students' => ($byCourse["{$category}:{$id}"] ?? collect())->map($row)->values()->all(),
+        ];
+
+        $courses = [
+            ...SchoolClass::query()->orderBy('level')->get()->map(fn (SchoolClass $c) => $course('class', $c->id, $c->name))->all(),
+            ...EntranceExam::query()->orderBy('id')->get()->map(fn (EntranceExam $e) => $course('entrance', $e->id, $e->short_name ?: $e->name))->all(),
+        ];
+        $active = SchoolClass::query()->where('is_active', true)->pluck('id')->map(fn ($id) => "class:{$id}")
+            ->merge(EntranceExam::query()->where('is_active', true)->pluck('id')->map(fn ($id) => "entrance:{$id}"))
+            ->flip();
+        $courses = array_values(array_filter($courses, fn (array $c) => isset($active["{$c['category']}:{$c['id']}"]) || $c['students'] !== []));
+
+        if (isset($byCourse['none'])) {
+            $courses[] = ['category' => 'none', 'id' => '0', 'name' => 'No course yet', 'students' => $byCourse['none']->map($row)->values()->all()];
+        }
+
+        return $this->ok($courses);
     }
 
     /** PUT /admin/students/{student}/status { status: active|suspended } — suspending signs the student out. */
@@ -302,7 +511,7 @@ class AdminController extends Controller
     /**
      * Compute per-course leaderboard rank for all active students in one batched query.
      *
-     * @param  \Illuminate\Support\Collection<int, int|string>  $userIds
+     * @param  Collection<int, int|string>  $userIds
      * @return array{byUserCourse: array<int, array<string, array{position: int, of: int, courseName: ?string, avgPct: float}>>, latestCourse: array<int, string>, classIdByLevel: array<int, int>, examIdByName: array<string, int>}
      */
     private function courseRanksData($userIds): array
@@ -439,25 +648,33 @@ class AdminController extends Controller
     /** GET /admin/catalog/tree */
     public function catalogTree(): JsonResponse
     {
-        $subjects = fn ($owner, string $prefix) => $owner->subjects()->with('topics')->get()->map(fn ($s) => [
+        // Questions per topic in one grouped count (not one count per topic).
+        $counts = QuestionStats::remember('topic-counts', fn () => Question::query()->whereNotNull('topic_id')->groupBy('topic_id')->selectRaw('topic_id, COUNT(*) AS n')->pluck('n', 'topic_id')->map(fn ($n) => (int) $n)->all());
+        $subjects = fn ($owner, string $prefix) => $owner->subjects->map(fn ($s) => [
             'id' => "{$prefix}-s{$s->id}", 'name' => $s->name, 'type' => 'subject',
             'children' => $s->topics->map(fn ($t) => [
-                'id' => "{$prefix}-t{$t->id}", 'name' => $t->name, 'type' => 'topic', 'questionCount' => $t->questions()->count(),
+                'id' => "{$prefix}-t{$t->id}", 'name' => $t->name, 'type' => 'topic', 'questionCount' => $counts[$t->id] ?? 0,
             ])->values()->all(),
         ])->values()->all();
 
         return $this->ok([
-            ...SchoolClass::query()->orderBy('level')->get()->map(fn ($c) => ['id' => "c{$c->id}", 'name' => $c->name, 'type' => 'class', 'children' => $subjects($c, "c{$c->id}")])->all(),
-            ...EntranceExam::query()->orderBy('id')->get()->map(fn ($e) => ['id' => "e{$e->id}", 'name' => $e->name, 'type' => 'exam', 'children' => $subjects($e, "e{$e->id}")])->all(),
+            ...SchoolClass::query()->with('subjects.topics')->orderBy('level')->get()->map(fn ($c) => ['id' => "c{$c->id}", 'name' => $c->name, 'type' => 'class', 'children' => $subjects($c, "c{$c->id}")])->all(),
+            ...EntranceExam::query()->with('subjects.topics')->orderBy('id')->get()->map(fn ($e) => ['id' => "e{$e->id}", 'name' => $e->name, 'type' => 'exam', 'children' => $subjects($e, "e{$e->id}")])->all(),
         ]);
     }
 
     /** GET /admin/adaptive/stats */
     public function adaptiveStats(): JsonResponse
     {
-        return $this->ok(DifficultySetting::query()->whereNotNull('subtopic_id')->orderByDesc('sample_size')->limit(500)->get()->map(function (DifficultySetting $d) {
-            $scope = $d->class_id ? SchoolClass::query()->find($d->class_id)?->name : EntranceExam::query()->find($d->entrance_exam_id)?->short_name;
-            $sub = Subtopic::query()->with('topic.subject')->find($d->subtopic_id);
+        $settings = DifficultySetting::query()->whereNotNull('subtopic_id')->orderByDesc('sample_size')->limit(500)->get();
+        // Names looked up once for all rows (not three queries per row).
+        $classes = SchoolClass::query()->whereIn('id', $settings->pluck('class_id')->filter())->pluck('name', 'id');
+        $exams = EntranceExam::query()->whereIn('id', $settings->pluck('entrance_exam_id')->filter())->pluck('short_name', 'id');
+        $subtopics = Subtopic::query()->with('topic.subject')->findMany($settings->pluck('subtopic_id'))->keyBy('id');
+
+        return $this->ok($settings->map(function (DifficultySetting $d) use ($classes, $exams, $subtopics) {
+            $scope = $d->class_id ? ($classes[$d->class_id] ?? null) : ($exams[$d->entrance_exam_id] ?? null);
+            $sub = $subtopics->get($d->subtopic_id);
 
             return [
                 'scopeKey' => $d->scope_key,

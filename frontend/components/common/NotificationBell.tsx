@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BookOpenText, CheckCheck, Crown, Flame, Flag, Info, Trophy } from "lucide-react";
+import { Bell, BookOpenText, CheckCheck, Crown, Flame, Flag, Info, MessagesSquare, Trophy } from "lucide-react";
 import { notificationService, type InAppMessage } from "@/services/gaps.service";
 import { formatRelative } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
-const ICON = { package: Crown, notes: BookOpenText, report: Flag, result: Trophy, streak: Flame, info: Info } as const;
-// Each kind in its own tone: packages & results are rewards (gold), notes are learning (indigo), reports need attention (amber), streaks glow orange.
-const TONE = { package: "tone-gold", notes: "tone-indigo", report: "tone-warning", result: "tone-gold", streak: "tone-orange", info: "tone-info" } as const;
+const ICON = { package: Crown, notes: BookOpenText, report: Flag, result: Trophy, streak: Flame, support: MessagesSquare, info: Info } as const;
+// Each kind in its own tone: packages & results are rewards (gold), notes are learning (indigo), reports need attention (amber), streaks glow orange, support replies are good news (green).
+const TONE = { package: "tone-gold", notes: "tone-indigo", report: "tone-warning", result: "tone-gold", streak: "tone-orange", support: "tone-success", info: "tone-info" } as const;
 
 /** Bell in the student top bar: in-app messages (package approved, new notes, report fixed …). */
 export function NotificationBell() {

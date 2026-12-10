@@ -63,7 +63,7 @@ export function RichText({ text, className, as: Tag = "span" }: { text: string |
  * moving parent (the test screen animates questions) can't shift it, and its clicks never reach
  * the option tile underneath (so closing it doesn't pick an answer).
  */
-function ImageZoom({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+export function ImageZoom({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", key);
@@ -76,7 +76,9 @@ function ImageZoom({ src, alt, onClose }: { src: string; alt: string; onClose: (
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={alt} onClick={close} className="fixed inset-0 z-[200] grid cursor-zoom-out place-items-center bg-navy-950/80 p-4 backdrop-blur-sm">
       {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown */}
-      <img src={src} alt={alt} className="max-h-[90vh] max-w-[95vw] rounded-xl bg-white object-contain shadow-2xl" />
+      {/* Small pictures are drawn bigger too (at least about 60% of the screen's height). */}
+      <img src={src} alt={alt} className="h-auto min-h-[min(60vh,32rem)] w-auto max-h-[88vh] max-w-[95vw] rounded-xl bg-white object-contain p-2 shadow-2xl" />
+      <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-navy-700 shadow">Click anywhere to close</p>
       <button type="button" onClick={close} className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-navy-900 shadow" aria-label="Close">
         <X className="h-5 w-5" />
       </button>
@@ -85,10 +87,41 @@ function ImageZoom({ src, alt, onClose }: { src: string; alt: string; onClose: (
   );
 }
 
-/** A question's diagram / photo. Scales to fit any screen; click it to see it full size. */
-export function QuestionImage({ src, className }: { src?: string | null; className?: string }) {
+/**
+ * Student screens: the picture in one small size; a click opens it big in a popup that stays until the
+ * next click (never picks the answer it sits in).
+ */
+function CompactImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [big, setBig] = useState(false);
+  const open = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setBig(true);
+  };
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown */}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        role="button"
+        tabIndex={0}
+        title="Click to see it bigger"
+        onClick={open}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open(e)}
+        className={cn("q-compact-img rounded-xl border border-navy-100 bg-white", className)}
+      />
+      {big && <ImageZoom src={src} alt={alt} onClose={() => setBig(false)} />}
+    </>
+  );
+}
+
+/** A question's diagram / photo. Scales to fit any screen; click it to see it full size. `compact`: see CompactImage. */
+export function QuestionImage({ src, className, compact = false }: { src?: string | null; className?: string; compact?: boolean }) {
   const [zoom, setZoom] = useState(false);
   if (!src) return null;
+  if (compact) return <CompactImage src={src} alt="Diagram for this question" className={cn("mt-3", className)} />;
   return (
     <>
       <button type="button" onClick={() => setZoom(true)} className={cn("group relative mt-3 block max-w-full cursor-zoom-in rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200", className)} aria-label="Open the diagram full size">
@@ -107,9 +140,10 @@ export function QuestionImage({ src, className }: { src?: string | null; classNa
  * An answer option's image, inside the option tile. A small magnifier opens it full size without
  * choosing the option (the tile itself stays the click target for answering).
  */
-export function OptionImage({ src, label, className }: { src?: string | null; label: string; className?: string }) {
+export function OptionImage({ src, label, className, compact = false }: { src?: string | null; label: string; className?: string; compact?: boolean }) {
   const [zoom, setZoom] = useState(false);
   if (!src) return null;
+  if (compact) return <CompactImage src={src} alt={`Option ${label}`} className={cn("mt-2", className)} />;
   return (
     <span className={cn("relative mt-2 block w-full", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, size unknown */}

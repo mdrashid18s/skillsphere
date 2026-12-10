@@ -16,6 +16,7 @@ import {
   Sparkles,
   Target,
   Trophy,
+  X,
 } from "lucide-react";
 import type { Plan, PlanCategory, Subscription } from "@/types/subscription";
 import { inr } from "@/services/subscription.service";
@@ -47,22 +48,26 @@ function getPlanIcon(plan: Plan, tab: PlanCategory) {
 }
 
 export function CategoryTabs({ value, onChange, counts }: { value: PlanCategory; onChange: (c: PlanCategory) => void; counts?: Record<PlanCategory, number> }) {
-  const tabs: { k: PlanCategory; label: string; icon: typeof Trophy }[] = [
-    { k: "entrance", label: "Entrance exams", icon: Trophy },
-    { k: "class", label: "Classes 1–12", icon: GraduationCap },
+  // `short` is shown on small phones so each tab stays on one line.
+  const tabs: { k: PlanCategory; label: string; short: string; icon: typeof Trophy }[] = [
+    { k: "entrance", label: "Entrance exams", short: "Entrance", icon: Trophy },
+    { k: "class", label: "Classes 1–12", short: "Class 1–12", icon: GraduationCap },
   ];
   return (
-    <div role="tablist" className="no-hover inline-flex rounded-2xl border border-navy-100 bg-white p-1 shadow-card">
+    // Phones: two equal halves across the width; tablets up: a compact pill.
+    <div role="tablist" className="no-hover grid w-full grid-cols-2 rounded-2xl border border-navy-100 bg-white p-1 shadow-card sm:inline-flex sm:w-auto">
       {tabs.map((t) => (
         <button
           key={t.k}
+          type="button"
           role="tab"
           aria-selected={value === t.k}
           onClick={() => onChange(t.k)}
-          className={cn("flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition sm:px-5", value === t.k ? "bg-navy-900 text-white shadow-sm" : "text-navy-500 hover:text-navy-900")}
+          className={cn("flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2.5 text-sm font-semibold transition sm:gap-2 sm:px-5", value === t.k ? "bg-navy-900 text-white shadow-sm" : "text-navy-500 hover:text-navy-900")}
         >
-          <t.icon className={cn("h-4 w-4", value === t.k ? "text-royal-300" : "")} />
-          {t.label}
+          <t.icon className={cn("h-4 w-4 shrink-0", value === t.k ? "text-royal-300" : "")} />
+          <span className="min-[400px]:hidden">{t.short}</span>
+          <span className="hidden min-[400px]:inline">{t.label}</span>
           {/* "Classes 1–12" already says how many, so no count badge there. */}
           {counts && t.k !== "class" && <span className={cn("rounded-full px-1.5 text-[11px]", value === t.k ? "bg-white/15" : "bg-navy-50")}>{counts[t.k]}</span>}
         </button>
@@ -219,10 +224,11 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
   // The card's courses (several classes on a stage card) and the picked course's packages.
   const courses = byCourse(group);
   const courseTiers = courses.find((c) => c.some((x) => x.id === picked.id)) ?? [picked];
-  // A course the student already has shows only their package (no other levels to pick).
+  // Keep every package tier (Basic, Intermediate, Advance) toggleable even when a course is owned,
+  // so Basic holders can switch to Intermediate / Advance and add the upgrade to cart.
   const owned = courseTiers.find(mineOf);
-  const p = owned ?? picked;
-  const tiers = owned ? [owned] : courseTiers;
+  const p = picked;
+  const tiers = courseTiers;
   const manyCourses = courses.length > 1;
   const many = tiers.length > 1;
   const first = tiers[0];
@@ -231,20 +237,23 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
   const levels = group.map((x) => x.classLevel ?? 0);
 
   const mine = mineOf(p);
-  // Another package of a course the student already has.
+  // Another package of a course the student already has (Basic holders can upgrade to Intermediate / Advance for PYQs).
   const enrolled = !mine ? courseOf(p) : undefined;
+  const canUpgrade = !!enrolled && enrolled.includesPyq === false && p.includesPyq !== false;
   const waiting = pending.find((s) => s.planId === p.id);
-  const hot = !mine && group.some((x) => x.id === highlightId);
+  const ownsCourse = !!mine || !!owned;
+  const hot = !ownsCourse && group.some((x) => x.id === highlightId);
   const PlanIcon = getPlanIcon(first, tab);
   // A course card is named after the course; a single package keeps its own name.
   const courseName = first.scopeName || commonPrefix(tiers.map((x) => x.name)).trim() || first.name;
   const kind = tab === "class" ? stage(first.classLevel) : "Entrance exam";
   const cheapest = Math.min(...group.map((x) => x.price));
   const title = manyCourses ? kind || "Classes" : many ? courseName : p.name;
+  // A course with package tabs (Basic / Intermediate / Advance) shows just its name: the tabs and price say the rest.
   const sub = manyCourses
     ? `Class ${Math.min(...levels)}–${Math.max(...levels)} · from ${inr(cheapest)}`
     : many
-      ? `${kind ? `${kind} · ` : ""}${tiers.length} packages from ${inr(first.price)}`
+      ? ""
       : tab === "class"
         ? kind
         : p.scopeName && p.scopeName !== p.name
@@ -258,17 +267,17 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
       className={cn(
         "group relative flex flex-col rounded-3xl border bg-white shadow-card transition-all duration-200 hover:shadow-card-hover",
         compact ? "p-4" : "p-5",
-        mine ? "border-accent-300 bg-accent-50/30" : hot ? "border-navy-900" : "border-navy-100 hover:border-navy-300",
+        ownsCourse ? "border-accent-300 bg-accent-50/30" : hot ? "border-navy-900" : "border-navy-100 hover:border-navy-300",
       )}
     >
-      {(mine || hot) && (
+      {(ownsCourse || hot) && (
         <span
           className={cn(
             "absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider shadow-sm",
-            mine ? "border border-accent-300 bg-white text-royal-800" : "bg-navy-900 text-white",
+            ownsCourse ? "border border-accent-300 bg-white text-royal-800" : "bg-navy-900 text-white",
           )}
         >
-          {mine ? "Your course" : "Recommended"}
+          {ownsCourse ? "Your course" : "Recommended"}
         </span>
       )}
       <div className="flex items-center gap-3">
@@ -278,7 +287,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
         </span>
         <div className="min-w-0">
           <p className="font-display text-[17px] font-bold leading-tight text-navy-900">{title}</p>
-          <p className="mt-0.5 text-xs leading-snug text-navy-500">{sub}</p>
+          {sub && <p className="mt-0.5 text-xs leading-snug text-navy-500">{sub}</p>}
         </div>
       </div>
 
@@ -313,7 +322,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
         <p className="font-display text-[26px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">{inr(p.price)}</p>
         <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/80 bg-accent-50/90 px-2.5 py-1 text-xs font-bold text-navy-800">
           <FileText className="h-3.5 w-3.5 text-royal-600" />
-          {p.testCount ? `${p.testCount}+ tests` : "Unlimited tests"}
+          {p.testCount ? `${p.testCount} tests` : "Unlimited tests"}
           {p.durationDays ? ` · ${p.durationDays} days` : ""}
         </p>
       </div>
@@ -327,6 +336,14 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
             <span className="leading-tight text-xs text-navy-700" title={f}>{f}</span>
           </li>
         ))}
+        {p.includesPyq === false && (
+          <li className="flex items-center gap-2 text-navy-400">
+            <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-navy-100 text-navy-400">
+              <X className="h-2.5 w-2.5" strokeWidth={3} />
+            </span>
+            <span className="leading-tight text-xs">No Previous Year Questions (PYQ)</span>
+          </li>
+        )}
       </ul>
 
       <div className="flex-1" />
@@ -365,7 +382,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
         <ButtonLink href={startHref} variant="accent" className="w-full h-10 font-bold shadow-soft" leftIcon={<PlayCircle className="h-4 w-4" />}>
           Start Tests {mine.testsLeft !== null ? `(${mine.testsLeft} left)` : ""}
         </ButtonLink>
-      ) : enrolled ? (
+      ) : enrolled && !canUpgrade ? (
         <p className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent-50 text-xs font-semibold text-royal-800">
           <Check className="h-3.5 w-3.5" /> You already have {enrolled.planName}
         </p>
@@ -383,7 +400,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
         </ButtonLink>
       ) : onRequest ? (
         <Button variant={hot ? "primary" : "outline"} className={cn("w-full h-10 font-bold", !hot && CARD_HOVER_BUTTON)} loading={busy === p.id} disabled={!!busy} onClick={() => void onRequest(p)}>
-          {manyCourses ? `${actionLabel} · ${p.name}` : many ? `${actionLabel} · ${tierLabel(p, tiers)}` : actionLabel}
+          {manyCourses ? `${actionLabel} · ${p.name}` : many ? `${actionLabel} · ${tierLabel(p, tiers)}` : canUpgrade ? `${actionLabel} · Upgrade` : actionLabel}
         </Button>
       ) : user ? (
         <ButtonLink

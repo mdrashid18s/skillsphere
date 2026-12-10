@@ -31,15 +31,15 @@ const config: Config = {
           900: "#0d121c",
           950: "#080b12",
         },
-        // "Review later" in the test: light pink (`violet` below is remapped to navy).
+        // "Review later" in the test: light grey (`violet` below is remapped to navy).
         review: {
-          50: "#FDF2F8",
-          100: "#FCE7F3",
-          200: "#FBCFE8",
-          300: "#F9A8D4",
-          400: "#F472B6",
-          600: "#DB2777",
-          700: "#9D174D",
+          50: "#F8FAFC",
+          100: "#F1F5F9",
+          200: "#E2E8F0",
+          300: "#CBD5E1",
+          400: "#94A3B8",
+          600: "#475569",
+          700: "#334155",
         },
         violet: {
           50: "#F4F6FA",
@@ -117,7 +117,9 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-sans)", "ui-sans-serif", "sans-serif"],        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        // One typeface everywhere (Inter): headings and numbers use the same font as the text.
+        display: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       boxShadow: {
         card: "0 1px 2px rgba(16,24,40,0.04), 0 1px 3px -1px rgba(16,24,40,0.05)",

@@ -6,9 +6,12 @@ import { Award, CheckCircle2, Flame, Lock, PlayCircle, Trophy } from "lucide-rea
 import { useSite } from "@/contexts/SiteContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCatalogFacts } from "@/components/landing/useCatalogFacts";
+import { AceSpotlightBanner, SHOW_ACE_BANNER } from "./AceSpotlightBanner";
 import { Greeting } from "./Greeting";
 import { StatTile } from "./StatTile";
 import { StudentCoursesSection } from "./StudentCoursesSection";
+import { TestsOverview } from "@/components/test/TestsOverview";
+import { BadgeProgress, useMyBadge } from "@/components/badges/Badges";
 import { ButtonLink } from "@/components/common/Button";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { ProgressBar } from "@/components/common/ProgressBar";
@@ -66,11 +69,14 @@ export function FirstTimeDashboard({ name }: { name: string }) {
   const activeCourseName = profile?.currentClass
     ? `Class ${profile.currentClass}`
     : profile?.targetExam ?? null;
+  // A new account starts at Bronze 1 (0 points) and sees how many points lead to Bronze 2.
+  const myBadge = useMyBadge().data;
 
   return (
     <div className="space-y-6">
       <Greeting
         name={name}
+        badge={myBadge && <BadgeProgress data={myBadge} />}
         courseName={activeCourseName}
         subtitle={
           activeCourseName
@@ -90,7 +96,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
       />
 
       {/* 4 KPI tiles matching the live dashboard, locked until first submission */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile
           index={0}
           label="Overall percentage"
@@ -175,6 +181,9 @@ export function FirstTimeDashboard({ name }: { name: string }) {
         }
       />
 
+      {/* Free & Paid Centralized Tests immediately ready for newly registered students */}
+      <TestsOverview />
+
       {/* Topic mastery (locked preview) */}
       <LockedCard
         title="Topic mastery"
@@ -205,7 +214,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
         lockTitle="Subject performance unlocks after your first test"
         startHref={startHref}
         preview={
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {["Subject 1", "Subject 2", "Subject 3"].map((lbl, idx) => (
               <div key={lbl} className="rounded-xl border border-navy-100 bg-white p-3.5">
                 <p className="text-xs font-semibold text-navy-700">{lbl}</p>
@@ -239,6 +248,9 @@ export function FirstTimeDashboard({ name }: { name: string }) {
 
       {/* Enrolled course card + actual Package Card neatly below */}
       <StudentCoursesSection />
+
+      {/* Large dark spotlight banner at the very bottom of the dashboard */}
+      {SHOW_ACE_BANNER && <AceSpotlightBanner courseName={activeCourseName} />}
     </div>
   );
 }

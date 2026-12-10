@@ -12,22 +12,42 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** Super admin: Contact us messages and the details shown on the Contact page. */
+/**
+ * Super admin → Messages → Inquiries: Contact us messages from visitors (people not logged in),
+ * and the details shown on the Contact page. Logged-in students' messages are support tickets (Queries).
+ */
 class ContactMessageController extends Controller
 {
-    /** GET /admin/contact-messages?status=new|replied|closed|all */
+    /** GET /admin/contact-messages?status=new|replied|closed|all&search= */
     public function index(Request $request): JsonResponse
     {
-        $status = $request->validate(['status' => ['nullable', Rule::in([...ContactMessage::STATUSES, 'all'])]])['status'] ?? 'new';
+        $v = $request->validate([
+            'status' => ['nullable', Rule::in([...ContactMessage::STATUSES, 'all'])],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+        $status = $v['status'] ?? 'new';
+        $search = trim((string) ($v['search'] ?? ''));
 
         $items = ContactMessage::query()
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
-            ->latest('id')->limit(300)->get();
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%'.$search.'%';
+                $q->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('message', 'like', $like));
+            })
+            ->latest('id')->limit(500)->get();
 
         return $this->ok([
             'counts' => ContactMessage::query()->select('status', DB::raw('COUNT(*) AS total'))->groupBy('status')->pluck('total', 'status'),
             'items' => $items->map(fn (ContactMessage $m) => $m->toApi())->all(),
         ]);
+    }
+
+    /** DELETE /admin/contact-messages/{message} */
+    public function destroy(ContactMessage $message): JsonResponse
+    {
+        $message->delete();
+
+        return $this->ok(['deleted' => true]);
     }
 
     /** PUT /admin/contact-messages/{message} { status } */

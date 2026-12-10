@@ -70,7 +70,7 @@ export interface QuestionCohort {
 
 /** A wrong or unanswered question of a topic, from one of the student's tests. */
 export interface TopicMistake extends ReviewedQuestion {
-  status: "wrong" | "unanswered";
+  status: "correct" | "wrong" | "unanswered";
   attemptId: string;
   testTitle: string;
   date: string | null;
@@ -81,7 +81,7 @@ export interface TopicMistakes {
   subject: { id: string; name: string };
   /** Every question of the topic in the student's submitted tests. */
   counts: { tests: number; total: number; correct: number; wrong: number; unanswered: number };
-  /** Wrong and unanswered ones, newest test first. */
+  /** Every question (correct, wrong and unanswered), newest test first. */
   questions: TopicMistake[];
 }
 

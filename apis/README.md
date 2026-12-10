@@ -74,7 +74,7 @@ Error:
 | POST | `/attempts/{id}/submit` | [testing/submit-test.md](testing/submit-test.md) |
 | GET | `/results/{id}`, `/results/{id}/review`, `/results/{id}/compare` | [testing/results.md](testing/results.md) |
 | GET | `/plans`, `/subscription`, `/subscription/receipts/*` · POST `/subscription/requests`, `/subscription/checkout*`, `/subscription/coupon`, `/subscription/cart` | Subscriptions & cart |
-| GET | `/notes/*`, `/bookmarks*`, `/leaderboard`, `/mistakes`, `/referrals`, `/notifications` · GET/POST `/public/contact`, `/public/captcha` | Student tools & content |
+| GET | `/notes/*`, `/leaderboard`, `/leaderboard/overall` (rank within the student's badge group: points → practice level → practice % → marks → accuracy → average %), `/mistakes`, `/referrals`, `/notifications` · GET/POST `/public/contact`, `/public/captcha` | Student tools & content |
 | — | Adaptive engine design | [performance/adaptive-engine.md](performance/adaptive-engine.md) |
 | GET | `/admin/analytics`, `/admin/revenue`, `/admin/activity/*`, `/admin/test-logs/*` | [performance/analytics.md](performance/analytics.md) |
 | * | `/admin/*` (students, parent-report, catalog, notes, questions, subscriptions, coupons, plans, test-rules, adaptive) | [admin/README.md](admin/README.md) |
@@ -82,7 +82,7 @@ Error:
 ## Security rules the API guarantees
 
 1. Correct answers and explanations are **never** included in attempt payloads. They are only served by `GET /results/{id}/review` after the attempt is submitted.
-2. Options are shuffled per attempt and relabelled A–D, so stored option labels don't leak either.
+2. Options are shuffled per attempt and relabelled A, B, C… (a question has 2 to 6 options, A–F), so stored option labels don't leak either.
 3. Timing is enforced by the server: `expires_at` is fixed at start; answers after `expires_at + 5 s` are refused and the attempt is auto-submitted. A delayed queue job plus a once-a-minute scheduled sweep (`attempts:sweep-expired`) submit abandoned attempts.
 4. Attempts belonging to another user respond `404`, so ids can't be probed.
 5. OTP codes are stored hashed, expire after 10 minutes, lock after 5 wrong tries and have a 30 s resend cooldown.

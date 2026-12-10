@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -17,11 +18,23 @@ class Plan extends Model
 
     public const ENTRANCE = 'entrance';
 
-    protected $fillable = ['category', 'class_id', 'entrance_exam_id', 'name', 'description', 'price', 'test_count', 'features', 'duration_days', 'is_active', 'sort_order'];
+    private const COURSES_WITH_NOTES = 'plans.courses-with-notes';
+
+    protected $fillable = ['category', 'class_id', 'entrance_exam_id', 'name', 'description', 'price', 'test_count', 'features', 'duration_days', 'includes_pyq', 'is_active', 'sort_order'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'price' => 'integer', 'test_count' => 'integer', 'features' => 'array', 'duration_days' => 'integer', 'sort_order' => 'integer'];
+        return ['is_active' => 'boolean', 'includes_pyq' => 'boolean', 'price' => 'integer', 'test_count' => 'integer', 'features' => 'array', 'duration_days' => 'integer', 'sort_order' => 'integer'];
+    }
+
+    /** Basic plans do not include PYQs; Intermediate, Advance and custom plans include PYQs unless disabled. */
+    public function includesPyq(): bool
+    {
+        if ($this->includes_pyq !== null) {
+            return (bool) $this->includes_pyq;
+        }
+
+        return ! str_ends_with(strtolower((string) $this->name), ' basic');
     }
 
     public function schoolClass(): BelongsTo
@@ -39,6 +52,35 @@ class Plan extends Model
         return $this->hasMany(Subscription::class);
     }
 
+    public function assignedTests(): BelongsToMany
+    {
+        return $this->belongsToMany(Test::class, 'plan_tests')->withTimestamps();
+    }
+
+    /**
+     * The classes ("c12") and exams ("e3") that have at least one active note, read once per request or
+     * queue job and shared by every plan (a list of 48 plans asked for it 48 times). Scoped: Laravel
+     * forgets it after each request and each queue job, and saving or deleting a note forgets it too.
+     *
+     * @return array<string, int>
+     */
+    private static function coursesWithNotes(): array
+    {
+        $app = app();
+        if (! $app->bound(self::COURSES_WITH_NOTES)) {
+            $app->scoped(self::COURSES_WITH_NOTES, fn () => Note::query()->active()->select('class_id', 'entrance_exam_id')->distinct()->get()
+                ->map(fn (Note $n) => $n->class_id ? 'c'.$n->class_id : 'e'.$n->entrance_exam_id)->flip()->all());
+        }
+
+        return $app->make(self::COURSES_WITH_NOTES);
+    }
+
+    /** A note was added, changed or removed: the next plan list reads the courses with notes again. */
+    public static function forgetCoursesWithNotes(): void
+    {
+        app()->forgetInstance(self::COURSES_WITH_NOTES);
+    }
+
     /**
      * Features as students see them: a "notes" line is shown only once this class / exam has
      * at least one active note, so a package never promises notes that are not there yet.
@@ -48,8 +90,7 @@ class Plan extends Model
     public function promisedFeatures(): array
     {
         $features = array_values($this->features ?? []);
-        $owners = once(fn () => Note::query()->active()->select('class_id', 'entrance_exam_id')->distinct()->get()
-            ->map(fn (Note $n) => $n->class_id ? 'c'.$n->class_id : 'e'.$n->entrance_exam_id)->flip()->all());
+        $owners = self::coursesWithNotes();
         $key = $this->class_id ? 'c'.$this->class_id : 'e'.$this->entrance_exam_id;
 
         return isset($owners[$key]) ? $features : array_values(array_filter($features, fn ($f) => ! preg_match('/\bnotes?\b/i', $f)));
@@ -76,6 +117,7 @@ class Plan extends Model
             'testCount' => $this->test_count,
             'features' => $forStudents ? $this->promisedFeatures() : array_values($this->features ?? []),
             'durationDays' => $this->duration_days,
+            'includesPyq' => $this->includesPyq(),
             'isActive' => $this->is_active,
         ];
     }

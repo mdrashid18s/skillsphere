@@ -1,17 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Flag, ListChecks, Maximize, MinusCircle, PlayCircle, PlusCircle, Save, ShieldAlert, Timer, Trophy } from "lucide-react";
 import type { SelectionLabels } from "@/types/catalog";
 import type { TestSummaryConfig } from "@/types/test";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/common/Button";
+import { Spinner } from "@/components/common/Feedback";
+import { useSite } from "@/contexts/SiteContext";
 import { LogoMark } from "@/components/common/Logo";
 import { formatMinutes } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
 interface Props {
   labels: SelectionLabels;
+  /** A ready-made test (Free / Plan test): its own title, detail rows and note replace the ones built from `labels`. */
+  heading?: string;
+  description?: string | null;
+  details?: { k: string; v?: string | null }[];
+  /** Shown in the yellow box; null hides it. */
+  note?: ReactNode | null;
+  /** Extra numbered rules, e.g. attempts left. */
+  extraRules?: ReactNode[];
   config: TestSummaryConfig | null;
   /** Screen lock on for this course: full screen + tab check, with this many warnings. */
   screenLock: boolean;
@@ -26,8 +37,15 @@ interface Props {
  * the marking scheme, how the exam screen works and the screen-lock rules, then a declaration and
  * "Begin test". The timer starts only on "Begin test" (that is when the attempt is created).
  */
-export function TestBriefing({ labels, config, screenLock, maxWarnings, starting, onBegin, onCancel }: Props) {
+export function TestBriefing({ labels, heading, description, details, note, extraRules = [], config, screenLock, maxWarnings, starting, onBegin, onCancel }: Props) {
   const [agreed, setAgreed] = useState(false);
+  const router = useRouter();
+  const { href } = useSite();
+
+  // While the student reads the rules, load the exam screen's code, so it opens at once after Begin test.
+  useEffect(() => {
+    router.prefetch(href("/test/0"));
+  }, [router, href]);
 
   // Esc / back closes the briefing (nothing has started yet).
   useEffect(() => {
@@ -41,8 +59,9 @@ export function TestBriefing({ labels, config, screenLock, maxWarnings, starting
   }, [onCancel, starting]);
 
   const practice = labels.mode === "Practice test";
-  // "Physics · Kinematics" (topic test) or "Physics · Practice test".
-  const title = [labels.subject, practice ? labels.mode : (labels.topic ?? labels.mode)].filter(Boolean).join(" · ");
+  const isPyq = labels.mode?.startsWith("Previous Year");
+  // "Physics · Kinematics" (topic), "Physics · Practice test", or "Physics · Previous Year Questions (PYQ) · All years".
+  const title = heading ?? [labels.subject, practice ? `${labels.mode}${labels.level ? ` · ${labels.level}` : ""}` : isPyq ? `${labels.mode}${labels.year ? ` · ${labels.year}` : ""}` : (labels.topic ?? labels.mode)].filter(Boolean).join(" · ");
   const course = labels.class ? `${labels.class}${labels.board ? ` · ${labels.board}` : ""}` : labels.exam;
   const q = config?.totalQuestions ?? 0;
   const maxMarks = config ? q * config.marksPerQuestion : 0;
@@ -62,9 +81,24 @@ export function TestBriefing({ labels, config, screenLock, maxWarnings, starting
     },
     { icon: Timer, text: <>The timer starts when you press <b>Begin test</b>. It runs on our server, so it keeps running even if you close the tab.</> },
     { icon: Save, text: "Every answer saves automatically. If the page reloads, you continue where you left off." },
-    { icon: Flag, text: "Use “Review later” to mark a question and come back to it from the question palette." },
+    { icon: Flag, text: "Skip unsure questions by tapping “Mark for Review” (light grey in the palette) so you can finish known ones first and return later." },
     { icon: CheckCircle2, text: "Submit when you are done. When time runs out, the test submits automatically." },
+    ...extraRules.map((text) => ({ icon: CheckCircle2, text })),
   ];
+  const rows = details ?? [
+    { k: "Category", v: labels.category },
+    { k: labels.class ? "Class" : "Exam", v: course },
+    { k: "Subject", v: labels.subject },
+    { k: "Test type", v: labels.mode },
+    ...(practice && labels.level ? [{ k: "Level", v: labels.level }] : []),
+    ...(!practice && labels.topic ? [{ k: "Topic", v: labels.topic }] : []),
+  ];
+  const yellowNote =
+    note !== undefined
+      ? note
+      : practice
+        ? "Questions come from every topic of the subject, spread across them. If the subject has fewer questions, the test is shorter."
+        : "Questions come from the whole topic. If the topic doesn’t have enough, related topics of the subject are included.";
 
   return (
     <motion.div
@@ -97,14 +131,9 @@ export function TestBriefing({ labels, config, screenLock, maxWarnings, starting
               <h1 id="briefing-title" className="font-display text-[22px] font-bold leading-snug tracking-[-0.015em] text-navy-900">
                 {title || "Your test"}
               </h1>
+              {description && <p className="mt-1.5 text-[14px] leading-relaxed text-navy-500">{description}</p>}
               <dl className="mt-4 divide-y divide-navy-100 text-[14px]">
-                {[
-                  { k: "Category", v: labels.category },
-                  { k: labels.class ? "Class" : "Exam", v: course },
-                  { k: "Subject", v: labels.subject },
-                  { k: "Test type", v: labels.mode },
-                  ...(!practice && labels.topic ? [{ k: "Topic", v: labels.topic }] : []),
-                ].map((r) => (
+                {rows.map((r) => (
                   <div key={r.k} className="flex items-center justify-between gap-4 py-2.5">
                     <dt className="text-navy-500">{r.k}</dt>
                     <dd className="text-right font-semibold text-navy-900">{r.v ?? "—"}</dd>
@@ -125,12 +154,12 @@ export function TestBriefing({ labels, config, screenLock, maxWarnings, starting
                 </div>
               ))}
             </div>
-            <p className="flex gap-2.5 rounded-xl bg-warning-50 px-4 py-3 text-[13px] leading-relaxed text-warning-800 ring-1 ring-inset ring-warning-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              {practice
-                ? "Questions come from every topic of the subject, spread across them. If the subject has fewer questions, the test is shorter."
-                : "Questions come from the whole topic. If the topic doesn’t have enough, related topics of the subject are included."}
-            </p>
+            {yellowNote && (
+              <p className="flex gap-2.5 rounded-xl bg-warning-50 px-4 py-3 text-[13px] leading-relaxed text-warning-800 ring-1 ring-inset ring-warning-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{yellowNote}</span>
+              </p>
+            )}
           </section>
 
           {/* Instructions */}
@@ -189,6 +218,20 @@ export function TestBriefing({ labels, config, screenLock, maxWarnings, starting
           </section>
         </div>
       </div>
+
+      {/* After Begin test: the paper is being made and the exam screen is opening. Covers everything so it
+          never looks stuck; the exam screen replaces it. */}
+      {starting && (
+        <div role="status" aria-live="polite" className="absolute inset-0 z-10 grid place-items-center bg-surface/90 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <Spinner className="h-10 w-10" />
+            <div>
+              <p className="font-display text-lg font-bold text-navy-900">Starting your test…</p>
+              <p className="mt-1 text-sm text-navy-500">Getting your questions ready. This takes just a moment.</p>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }

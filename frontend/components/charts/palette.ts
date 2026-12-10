@@ -17,3 +17,9 @@ export function masteryTone(pct: number): keyof typeof STATUS {
   if (pct >= 50) return "warning";
   return "critical";
 }
+
+/** Decide whether to draw an x-axis tick label without overlapping the pinned final label. */
+export function showAxisLabel(index: number, total: number, every: number, gapToLastPx: number, minGapPx = 52): boolean {
+  if (index === total - 1) return true;
+  return index % every === 0 && gapToLastPx >= minGapPx;
+}

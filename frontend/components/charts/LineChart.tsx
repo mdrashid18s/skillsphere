@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useElementWidth } from "@/hooks/useElementWidth";
-import { AXIS_TEXT, GRID, SERIES } from "./palette";
+import { AXIS_TEXT, GRID, SERIES, showAxisLabel } from "./palette";
 import { cn } from "@/utils/cn";
 
 export interface LinePoint {
@@ -36,7 +36,7 @@ const COMPARE_OPACITY = 0.45;
 export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], format = (v) => String(Math.round(v)), ariaLabel, area = true, compareLabel = "Class average" }: Props) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const pad = { t: 16, r: 16, b: 28, l: 40 };
+  const pad = { t: 16, r: 20, b: 28, l: 40 };
   const w = width - pad.l - pad.r;
   const h = height - pad.t - pad.b;
 
@@ -109,7 +109,7 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
           </g>
         ))}
         {data.map((d, i) =>
-          i % labelEvery === 0 || i === data.length - 1 ? (
+          showAxisLabel(i, data.length, labelEvery, data.length > 1 ? ((data.length - 1 - i) / (data.length - 1)) * w : w, 60) ? (
             <text key={i} x={x(i)} y={height - 8} textAnchor="middle" fontSize="11" fill={AXIS_TEXT}>
               {d.label}
             </text>
@@ -170,17 +170,20 @@ export function LineChart({ data, height = 220, yMin, yMax, color = SERIES[0], f
           {hp.detail && <div className="text-navy-500">{hp.detail}</div>}
         </div>
       )}
-      <table className="sr-only">
-        <caption>{ariaLabel}</caption>
-        <tbody>
-          {data.map((d, i) => (
-            <tr key={i}>
-              <th>{d.label}</th>
-              <td>{format(d.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores the 1px sr-only width, so the hidden box is a div around it (else the page scrolls sideways). */}
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <tbody>
+            {data.map((d, i) => (
+              <tr key={i}>
+                <th>{d.label}</th>
+                <td>{format(d.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

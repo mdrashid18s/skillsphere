@@ -73,28 +73,17 @@ class SubscriptionTest extends TestCase
         return Plan::query()->where('entrance_exam_id', EntranceExam::query()->where('slug', $slug)->value('id'))->firstOrFail();
     }
 
-    public function test_free_tests_work_for_any_class_or_exam(): void
+    public function test_custom_topic_tests_need_a_plan_even_for_a_new_student(): void
     {
-        $this->actingAs($this->admin)->putJson('/api/v1/admin/free-tests', ['limit' => 2])->assertOk();
-        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 2);
+        $classPlan = Plan::query()->where('class_id', SchoolClass::query()->where('level', 12)->value('id'))->where('is_active', true)->orderBy('price')->firstOrFail();
 
-        // One free test in a class, one in an entrance exam: both count against the same allowance.
-        $this->takeTest($this->classSelection());
-        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 1);
-        $this->takeTest($this->examSelection());
-
-        $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertStatus(402)->assertJsonPath('code', 'subscription_required');
-        $this->postJson('/api/v1/attempts', $this->examSelection())->assertStatus(402);
-        $this->getJson('/api/v1/subscription')->assertJsonPath('data.freeRemaining', 0);
-    }
-
-    public function test_an_abandoned_test_still_uses_a_free_test(): void
-    {
-        $this->actingAs($this->admin)->putJson('/api/v1/admin/free-tests', ['limit' => 1])->assertOk();
-        $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->examSelection())->assertCreated();
-        $this->student->attempts()->update(['status' => 'abandoned']);
-
-        $this->postJson('/api/v1/attempts', $this->examSelection())->assertStatus(402);
+        // Free students take only the admin's free tests: a custom class or exam test is locked.
+        $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())
+            ->assertStatus(402)
+            ->assertJsonPath('code', 'subscription_required')
+            ->assertJsonPath('errors.planId.0', (string) $classPlan->id);
+        $this->postJson('/api/v1/attempts', $this->examSelection())->assertStatus(402)->assertJsonPath('code', 'subscription_required');
+        $this->assertSame(0, $this->student->attempts()->count());
     }
 
     public function test_an_exam_plan_unlocks_only_that_exam(): void
@@ -115,17 +104,15 @@ class SubscriptionTest extends TestCase
         $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->examSelection('jee-main'))->assertStatus(402);
     }
 
-    public function test_a_package_gives_a_fixed_number_of_tests_and_free_tests_are_used_first(): void
+    public function test_a_package_gives_a_fixed_number_of_tests(): void
     {
-        $this->actingAs($this->admin)->putJson('/api/v1/admin/free-tests', ['limit' => 1])->assertOk();
         $plan = $this->plan('jee-main');
         $plan->update(['test_count' => 2]);
-        $this->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $plan->id])->assertCreated();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $plan->id])->assertCreated();
 
-        // 1 free test, then the package's 2 tests, then locked.
+        // The package's 2 tests, then locked.
         $this->takeTest($this->examSelection());
-        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.active.0.testsLeft', 2);
-        $this->takeTest($this->examSelection());
+        $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonPath('data.active.0.testsLeft', 1);
         $this->takeTest($this->examSelection());
         $this->actingAs($this->student)->getJson('/api/v1/subscription')->assertJsonCount(0, 'data.active');
         $this->postJson('/api/v1/attempts', $this->examSelection())->assertStatus(402);

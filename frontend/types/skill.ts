@@ -18,6 +18,9 @@ export interface SubjectSkill {
 export interface TopicMastery {
   subject: string;
   topic: string;
+  /** With subjectId: the topic's page (/dashboard/performance/subjects/{subjectId}/topics/{topicId}). */
+  topicId?: string;
+  subjectId?: string;
   mastery: number; // 0..100
   level: MasteryLevel;
   questionsAttempted: number;

@@ -6,11 +6,15 @@ import { animate, motion } from "framer-motion";
 import { Info, TrendingDown, TrendingUp } from "lucide-react";
 import { formatOneDecimal } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { InfoTip } from "@/components/common/InfoTip";
+import { useInStatStrip } from "./StatStrip";
 
 interface Props {
   label: string;
   value: number;
   format?: (v: number) => string;
+  /** The full figure, when `format` shortens it (e.g. "104.1K"): shown from a small "i" beside the number. */
+  exact?: (v: number) => string;
   icon: ReactNode;
   delta?: { value: number; label: string } | null;
   footer?: ReactNode;
@@ -45,33 +49,49 @@ const TONE_CLASS: Record<Tone, string> = {
  * and a footer (progress, scale or a short note) under a hairline. Cards in a row line up because
  * the footer is pushed to the bottom.
  */
-export function StatTile({ label, value, format = (v) => String(Math.round(v)), icon, delta, footer, index = 0, valueColor, tone = "indigo", hint, href, aside }: Props) {
+export function StatTile({ label, value, format = (v) => String(Math.round(v)), exact, icon, delta, footer, index = 0, valueColor, tone = "indigo", hint, href, aside }: Props) {
   const [n, setN] = useState(0);
   useEffect(() => {
     const c = animate(0, value, { duration: 1.1, ease: [0.22, 1, 0.36, 1], onUpdate: setN });
     return () => c.stop();
   }, [value]);
   const up = (delta?.value ?? 0) >= 0;
+  // Inside a StatStrip the tile is a plain cell; the strip draws the box and the lines between cells.
+  const inStrip = useInStatStrip();
   const card = (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className={cn("tint group flex h-full flex-col rounded-2xl border border-navy-100 bg-white p-5 shadow-card", href && "cursor-pointer hover:border-navy-200", TONE_CLASS[tone])}
+      className={cn(
+        "group flex h-full flex-col",
+        inStrip ? cn("px-3.5 py-3.5 sm:px-5 sm:py-4", href && "transition-colors hover:bg-navy-50/60") : cn("tint min-w-0 rounded-2xl border border-navy-100 bg-white p-3.5 shadow-card sm:p-4", href && "hover:border-navy-200"),
+        href && "cursor-pointer",
+        TONE_CLASS[tone],
+      )}
     >
-      <div className="flex items-center gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
-        <p className="truncate text-[13px] font-medium text-navy-600">{label}</p>
+      {/* Small icon and tight gaps leave room for the label; a long one wraps to a second line instead of being cut.
+          Under 360px the icon is dropped so two tiles side by side still fit whole words. */}
+      <div className="flex min-h-[2.125rem] items-center gap-2">
+        <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg max-[359px]:hidden [&_svg]:h-3.5 [&_svg]:w-3.5", inStrip && "icon-chip")}>{icon}</span>
+        <p className="min-w-0 break-words text-[12.5px] font-medium leading-tight text-navy-600 sm:line-clamp-2 sm:text-[13px]" title={label}>
+          {label}
+        </p>
         {hint && (
-          <span className="ml-auto shrink-0 text-navy-300 transition-colors hover:text-navy-500" title={hint} aria-label={hint}>
+          <span className="ml-auto shrink-0 self-start text-navy-300 transition-colors hover:text-navy-500" title={hint} aria-label={hint}>
             <Info className="h-3.5 w-3.5" />
           </span>
         )}
       </div>
-      <div className="mt-4 flex flex-wrap items-end gap-x-2.5 gap-y-1.5">
-        <p className="font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-navy-900 tabular-nums" style={valueColor ? { color: valueColor } : undefined}>
+      <div className="mt-3 flex flex-wrap items-end sm:mt-4 gap-x-2.5 gap-y-1.5">
+        <p className="font-display text-[24px] font-bold leading-none tracking-[-0.03em] text-navy-900 tabular-nums min-[400px]:text-[28px] sm:text-[30px]" style={valueColor ? { color: valueColor } : undefined}>
           {format(n)}
         </p>
+        {exact && exact(value) !== format(value) && (
+          <InfoTip label={`${label}: ${exact(value)}`} className="-ml-1 mb-0.5 self-start sm:mb-1">
+            {exact(value)}
+          </InfoTip>
+        )}
         {delta && delta.value !== 0 && (
           <p className={cn("mb-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums", up ? "bg-success-50 text-success-700" : "bg-danger-50 text-danger-700")} title={delta.label}>
             {up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
@@ -85,13 +105,17 @@ export function StatTile({ label, value, format = (v) => String(Math.round(v)), 
       {footer && (
         <>
           <div className="min-h-4 flex-1" aria-hidden />
-          <div className="border-t border-navy-100 pt-3.5">{footer}</div>
+          <div className="border-t border-navy-100 pt-3 sm:pt-3.5">{footer}</div>
         </>
       )}
     </motion.div>
   );
   return href ? (
-    <Link href={href} aria-label={`${label}: ${format(value)}. Open`} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60">
+    <Link
+      href={href}
+      aria-label={`${label}: ${exact ? exact(value) : format(value)}. Open`}
+      className={cn("block focus-visible:outline-none", inStrip ? "focus-visible:bg-navy-50" : "rounded-2xl focus-visible:ring-2 focus-visible:ring-royal-500/60")}
+    >
       {card}
     </Link>
   ) : (

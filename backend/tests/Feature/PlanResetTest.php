@@ -44,4 +44,30 @@ class PlanResetTest extends TestCase
         $this->assertSame($plan->id, $unlinked->fresh()->plan_id);
         $this->assertSame(149, (int) $plan->fresh()->price); // defaults restored on the same plan
     }
+
+    public function test_reset_preview_lists_price_differences_without_changing_anything(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        $this->seed(PlanSeeder::class);
+        $admin = User::factory()->superAdmin()->create();
+
+        $this->actingAs($admin)->getJson('/api/v1/admin/plans/reset-preview')
+            ->assertOk()->assertJsonPath('data.isDefault', true)->assertJsonCount(0, 'data.changed');
+
+        $plan = Plan::query()->where('category', Plan::CLASS_WISE)->where('name', 'like', '% Intermediate')->firstOrFail();
+        $plan->update(['price' => 555, 'test_count' => 60]);
+        $extra = Plan::query()->create(['category' => Plan::CLASS_WISE, 'class_id' => $plan->class_id, 'name' => 'Custom Pack', 'price' => 10, 'test_count' => 5, 'is_active' => true]);
+
+        $this->actingAs($admin)->getJson('/api/v1/admin/plans/reset-preview')
+            ->assertOk()
+            ->assertJsonPath('data.isDefault', false)
+            ->assertJsonPath('data.changed.0.name', $plan->name)
+            ->assertJsonPath('data.changed.0.priceFrom', 555)
+            ->assertJsonPath('data.changed.0.priceTo', 149)
+            ->assertJsonPath('data.changed.0.otherChanges', ['Tests 60 → 75'])
+            ->assertJsonPath('data.removed.0.name', 'Custom Pack');
+
+        $this->assertSame(555, $plan->fresh()->price);
+        $this->assertNotNull($extra->fresh());
+    }
 }

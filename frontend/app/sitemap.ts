@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { fetchCatalog, pageUrl } from "@/utils/seo";
+import { CLASSES_PATH, catalogItemPath, ENTRANCE_PATH } from "@/utils/catalogPaths";
+import { LANDING_PAGES } from "@/utils/sitePages";
 
 export const revalidate = 3600;
 
@@ -23,10 +25,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     entry("/", 1.0, "daily"),
-    entry("/tests/entrance", 0.9, "weekly"),
-    entry("/tests/class", 0.9, "weekly"),
-    ...examSlugs.map((slug) => entry(`/tests/entrance/${slug}`, 0.85, "weekly")),
-    ...classSlugs.map((slug) => entry(`/tests/class/${slug}`, 0.8, "weekly")),
+    entry(LANDING_PAGES.courses, 0.9, "weekly"),
+    entry(LANDING_PAGES.pricing, 0.8, "weekly"),
+    entry(LANDING_PAGES.howItWorks, 0.6, "monthly"),
+    entry(LANDING_PAGES.about, 0.5, "monthly"),
+    entry(ENTRANCE_PATH, 0.9, "weekly"),
+    entry(CLASSES_PATH, 0.9, "weekly"),
+    ...examSlugs.map((slug) => entry(catalogItemPath("entrance", slug), 0.85, "weekly")),
+    ...classSlugs.map((slug) => entry(catalogItemPath("class", slug), 0.8, "weekly")),
     entry("/contact", 0.5, "monthly"),
     entry("/site-map", 0.4, "weekly"),
     entry("/privacy", 0.2, "monthly"),

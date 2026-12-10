@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { LANDING_PAGES } from "@/utils/sitePages";
 
 /*
  * Which area of the site we are in:
@@ -28,6 +29,8 @@ export function useSite(): SiteCtx {
 export function useLandingLinks() {
   return {
     home: "/",
+    ...LANDING_PAGES,
+    /** A section of the home page itself (e.g. the hero's "scroll down" arrow). */
     section: (hash: string) => `/#${hash}`,
     // Sign-in and sign-up are the pop-up: these links open it on the home page.
     signin: "/?auth=signin",

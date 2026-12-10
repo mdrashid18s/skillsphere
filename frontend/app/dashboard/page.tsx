@@ -14,9 +14,13 @@ import { CardSkeleton, ErrorState, Skeleton } from "@/components/common/Feedback
 import { ProgressBar } from "@/components/common/ProgressBar";
 import { FirstTimeDashboard } from "@/components/dashboard/FirstTimeDashboard";
 import { StatTile } from "@/components/dashboard/StatTile";
+import { BadgeCelebration, BadgeProgress, PointsPopup, useMyBadge } from "@/components/badges/Badges";
 import { RankArt, rankTier } from "@/components/performance/PerformanceSummary";
+import { useOverallStanding } from "@/components/leaderboard/OverallRanking";
 import { RecentResults } from "@/components/dashboard/RecentResults";
 import { MasteryList } from "@/components/dashboard/MasteryList";
+import { TestsOverview } from "@/components/test/TestsOverview";
+import { AceSpotlightBanner, SHOW_ACE_BANNER } from "@/components/dashboard/AceSpotlightBanner";
 import { Greeting } from "@/components/dashboard/Greeting";
 import { SkillGauge } from "@/components/charts/SkillGauge";
 import { StudentCoursesSection } from "@/components/dashboard/StudentCoursesSection";
@@ -30,7 +34,7 @@ function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true">
       <Skeleton className="h-8 w-64" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <CardSkeleton key={i} lines={1} />
         ))}
@@ -48,8 +52,11 @@ export default function DashboardPage() {
   const { user, profile } = useAuth();
   const { t } = usePrefs();
   const { data, loading, error, reload } = useAsync(() => insightsService.dashboard(), []);
-  // The rank comes with the progress (the same one the Performance page shows).
-  const rank = useAsync(() => insightsService.progress(), []).data?.rank ?? null;
+  // The same rank as the leaderboard: only after the Easy practice test of every subject.
+  const standing = useOverallStanding();
+  const rank = standing?.position ? { position: standing.position, of: standing.of } : null;
+  // Points & badge (Classes 1–8): beside the name, a card under the greeting, and a celebration once.
+  const myBadge = useMyBadge().data;
 
   if (loading) return <DashboardSkeleton />;
   if (error || !data) {
@@ -88,8 +95,12 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <BadgeCelebration data={myBadge} />
+      {/* New points: a 2-second popup. */}
+      <PointsPopup />
       <Greeting
         name={user?.name ?? ""}
+        badge={myBadge && <BadgeProgress data={myBadge} />}
         courseName={activeCourseName}
         subtitle={activeCourseName ? `Here’s your learning overview for ${activeCourseName}. Pick up where you left off or try something new.` : t("greet.subtitle")}
         aside={
@@ -109,14 +120,14 @@ export default function DashboardPage() {
             <ButtonLink href={href("/test/start")} leftIcon={<PlayCircle />}>
               {t("greet.startNew")}
             </ButtonLink>
-            <ButtonLink href={href("/dashboard/performance")} variant="outline" rightIcon={<ArrowRight />}>
+            <ButtonLink href={href("/dashboard/performance")} variant="outline" rightIcon={<ArrowRight className="hidden sm:block" />}>
               {t("greet.viewPerformance")}
             </ButtonLink>
           </>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {/* Overall percentage: the average of every test's marks, as a % of the maximum. */}
         <StatTile
           index={0}
@@ -131,7 +142,7 @@ export default function DashboardPage() {
           footer={
             <div>
               {/* Label row above the bar, like "This week" on the next card. */}
-              <div className="flex items-baseline justify-between text-[12px]">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]">
                 <span className="text-navy-500">{scoreBand(data.overallPercent ?? 0, 100)}</span>
                 <span className="font-semibold tabular-nums text-navy-800">
                   {formatOneDecimal(data.overallPercent ?? 0)}%<span className="font-normal text-navy-400"> / 100%</span>
@@ -141,7 +152,7 @@ export default function DashboardPage() {
             </div>
           }
         />
-        {/* Rank: by overall percentage among every student of the course (same as Performance). */}
+        {/* Rank: the leaderboard rank (in the badge group), once every subject's Easy practice test is done. */}
         <StatTile
           index={1}
           label="Rank"
@@ -149,20 +160,31 @@ export default function DashboardPage() {
           format={(v) => (rank ? `#${Math.round(v)}` : "—")}
           icon={<Trophy />}
           tone="info"
-          hint="Your place by overall percentage among all students of your course."
+          hint="Your leaderboard rank. It appears after you finish the Easy practice test of every subject."
           href="/leaderboard"
           aside={rank && <RankArt position={rank.position} className="h-14 w-14" />}
           footer={
             rank ? (
               <div>
-                <div className="flex items-baseline justify-between gap-3 text-[12px]">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]">
                   <span className="text-navy-500">{`Among ${rank.of} ${rank.of === 1 ? "student" : "students"}`}</span>
                   <span className="truncate font-semibold text-navy-800">{rankTier(rank.position)?.name ?? `Top ${Math.max(1, Math.round((rank.position / rank.of) * 100))}%`}</span>
                 </div>
                 <ProgressBar value={((rank.of - rank.position + 1) / rank.of) * 100} tone="info" className="mt-1.5" label="Rank" />
               </div>
+            ) : standing && standing.required > 0 ? (
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]">
+                  <span className="text-navy-500">Subjects done</span>
+                  <span className="font-semibold tabular-nums text-navy-800">
+                    {standing.completed}
+                    <span className="font-normal text-navy-400"> / {standing.required}</span>
+                  </span>
+                </div>
+                <ProgressBar value={(standing.completed / standing.required) * 100} tone="info" className="mt-1.5" label="Subjects done for rank" />
+              </div>
             ) : (
-              <p className="text-[12px] text-navy-500">Appears after your first test</p>
+              <p className="text-[12px] text-navy-500">Finish a practice test in every subject</p>
             )
           }
         />
@@ -175,7 +197,7 @@ export default function DashboardPage() {
           href={href("/dashboard/tests")}
           footer={
             <div>
-              <div className="flex items-baseline justify-between text-[12px]">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12px]">
                 <span className="text-navy-500">This week</span>
                 <span className="font-semibold tabular-nums text-navy-800">
                   {data.weeklyGoal.completed}
@@ -210,7 +232,10 @@ export default function DashboardPage() {
         courseName={activeCourseName}
       />
 
-      {/* Topic mastery, right after the graph: top 4 topics of the course, with "View all" opening the full page. */}
+      {/* Free & Paid Centralized Tests ("Your tests"), below the graph. */}
+      <TestsOverview />
+
+      {/* Topic mastery: top 4 topics of the course, with "View all" opening the full page. */}
       {data.topicMastery.length > 0 && (
         <Card>
           <CardHeader
@@ -244,6 +269,9 @@ export default function DashboardPage() {
 
       {/* The enrolled course, at the very bottom. */}
       <StudentCoursesSection />
+
+      {/* Large dark spotlight banner at the very bottom of the dashboard */}
+      {SHOW_ACE_BANNER && <AceSpotlightBanner courseName={activeCourseName} />}
 
     </div>
   );

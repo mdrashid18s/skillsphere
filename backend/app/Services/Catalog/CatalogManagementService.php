@@ -3,6 +3,7 @@
 namespace App\Services\Catalog;
 
 use App\Exceptions\ApiException;
+use App\Http\Controllers\PublicCatalogController;
 use App\Models\Board;
 use App\Models\Category;
 use App\Models\EntranceExam;
@@ -11,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\Test;
 use App\Models\Topic;
+use App\Support\QuestionStats;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -28,11 +30,23 @@ class CatalogManagementService
     /** Everything the admin catalog screen needs, in one payload. */
     public function overview(): array
     {
-        $qBy = fn (string $col) => Question::query()->whereNotNull($col)->groupBy($col)->selectRaw("{$col} AS k, COUNT(*) AS n")->pluck('n', 'k');
-        $byClass = $qBy('class_id');
-        $byExam = $qBy('entrance_exam_id');
-        $bySubject = $qBy('subject_id');
-        $byTopic = $qBy('topic_id');
+        // One grouped count (in the order of the questions' q_all_course_counts_idx index), summed up per
+        // class, exam, subject and topic; kept until a question or the catalog changes.
+        $counts = QuestionStats::remember('catalog-counts', function () {
+            $sum = ['class' => [], 'exam' => [], 'subject' => [], 'topic' => []];
+            $rows = Question::query()->groupBy('class_id', 'entrance_exam_id', 'subject_id', 'topic_id')
+                ->selectRaw('class_id, entrance_exam_id, subject_id, topic_id, COUNT(*) AS n')->toBase()->get();
+            foreach ($rows as $r) {
+                foreach (['class' => $r->class_id, 'exam' => $r->entrance_exam_id, 'subject' => $r->subject_id, 'topic' => $r->topic_id] as $kind => $id) {
+                    if ($id !== null) {
+                        $sum[$kind][$id] = ($sum[$kind][$id] ?? 0) + (int) $r->n;
+                    }
+                }
+            }
+
+            return $sum;
+        });
+        [$byClass, $byExam, $bySubject, $byTopic] = [$counts['class'], $counts['exam'], $counts['subject'], $counts['topic']];
 
         return [
             'classes' => SchoolClass::query()->with('subjects:id,class_id')->orderBy('level')->get()->map(fn (SchoolClass $c) => $this->presentClass($c, (int) ($byClass[$c->id] ?? 0)))->values(),
@@ -218,7 +232,7 @@ class CatalogManagementService
         foreach (['catalog:classes', 'catalog:boards', 'catalog:exams', 'admin:catalog-tree', 'admin:analytics'] as $key) {
             Cache::forget($key);
         }
-        \App\Http\Controllers\PublicCatalogController::flushCache();
+        PublicCatalogController::flushCache();
     }
 
     private function presentClass(SchoolClass $c, int $questions): array

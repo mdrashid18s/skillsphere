@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { fetchCatalog, pageMetadata } from "@/utils/seo";
+import { CLASSES_PATH, ENTRANCE_PATH } from "@/utils/catalogPaths";
 
-/** Title and description for /tests/class and /tests/entrance (with live numbers from the database). */
+/** Title and description for /classes and /tests/entrance (with live numbers from the database). */
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params;
   if (category !== "class" && category !== "entrance") {
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
         "CUET mock test online",
         "adaptive entrance mock tests",
       ],
-      path: "/tests/entrance",
+      path: ENTRANCE_PATH,
     });
   }
 
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
       "Class 12 online mock test",
       "school syllabus MCQ practice India",
     ],
-    path: "/tests/class",
+    path: CLASSES_PATH,
   });
 }
 

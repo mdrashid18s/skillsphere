@@ -8,8 +8,13 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Usage: ->middleware('permission:questions.manage')
- *        ->middleware('permission:catalog.manage,questions.manage')   // any of
+ * Admin access by section and action (config/permissions.php).
+ *
+ * Usage: ->middleware('permission:questions')                 // action from the HTTP method
+ *        ->middleware('permission:subscriptions.update')      // a named action
+ *        ->middleware('permission:catalog.view,questions.view') // any of
+ *
+ * Without an action: GET/HEAD = view, POST = add, PUT/PATCH = update, DELETE = delete.
  */
 class EnsurePermission
 {
@@ -17,11 +22,22 @@ class EnsurePermission
     {
         $user = $request->user();
         foreach ($permissions as $permission) {
-            if ($user?->hasPermission($permission)) {
+            [$section, $action] = str_contains($permission, '.') ? explode('.', $permission, 2) : [$permission, self::actionFor($request)];
+            if ($user?->hasAccess($section, $action)) {
                 return $next($request);
             }
         }
 
         throw new ApiException(403, 'You do not have permission to perform this action.', 'forbidden');
+    }
+
+    private static function actionFor(Request $request): string
+    {
+        return match ($request->method()) {
+            'POST' => 'add',
+            'PUT', 'PATCH' => 'update',
+            'DELETE' => 'delete',
+            default => 'view',
+        };
     }
 }

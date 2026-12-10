@@ -43,7 +43,7 @@ export default function StudentResultsDetailPage() {
   const tags = student ? (student.plans.length ? student.plans : student.courses) : [];
 
   return (
-    <RequirePermission perm="results.view">
+    <RequirePermission perm="results">
       <Link
         href="/super-admin/results"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900"
@@ -136,8 +136,8 @@ export default function StudentResultsDetailPage() {
           <EmptyState icon={<ClipboardCheck className="h-5 w-5" />} title="No test results found" description="No submitted tests match your search." className="m-4" />
         ) : (
           <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
+          <div className="stack-table overflow-x-auto">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-navy-100 text-left text-xs font-semibold uppercase tracking-wider text-navy-400">
                   <th className="px-4 py-3">Test</th>

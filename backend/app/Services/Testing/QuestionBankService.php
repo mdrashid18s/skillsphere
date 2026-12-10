@@ -3,20 +3,22 @@
 namespace App\Services\Testing;
 
 use App\Models\Category;
-use App\Models\EntranceExam;
 use App\Models\Question;
-use App\Models\SchoolClass;
-use App\Models\Subject;
+use App\Models\QuestionType;
 use App\Models\Topic;
-use Illuminate\Http\UploadedFile;
+use App\Services\Scoring\AnswerMarker;
 use Illuminate\Support\Facades\DB;
 
 class QuestionBankService
 {
-    /** Create or update a question with its four options in one transaction. */
-    public function save(array $v, ?Question $question = null, ?int $userId = null): Question
+    /**
+     * Create or update a question with its options (2 to 6) in one transaction.
+     * $byReviewer: a reviewer's own correction — the question keeps its status (a live question stays
+     * live, a waiting one keeps waiting), since the reviewer is the one who publishes.
+     */
+    public function save(array $v, ?Question $question = null, ?int $userId = null, bool $byReviewer = false): Question
     {
-        return DB::transaction(function () use ($v, $question, $userId) {
+        return DB::transaction(function () use ($v, $question, $userId, $byReviewer) {
             $isClass = $v['category'] === 'class';
             // Questions are added per topic; internally they go to the topic's hidden group
             // (an edited question that stays in the same topic keeps its group).
@@ -30,20 +32,45 @@ class QuestionBankService
                 'subject_id' => $v['subjectId'],
                 'topic_id' => $v['topicId'],
                 'subtopic_id' => $subtopicId,
+                // The type sent, else the question's own (an edit from an older screen), else single correct.
+                'question_type_id' => QuestionType::idFor($v['type'] ?? '') ?: ($question?->question_type_id ?? QuestionType::idFor(QuestionType::SINGLE)),
                 'difficulty' => $v['difficulty'],
-                'text' => $v['text'],
+                'text' => (string) ($v['text'] ?? ''),
+                'text_html' => $v['textHtml'] ?? null,
                 'text_hi' => filled($v['textHi'] ?? null) ? $v['textHi'] : null,
-                'explanation' => $v['explanation'],
+                'explanation' => (string) ($v['explanation'] ?? ''),
+                'explanation_html' => $v['explanationHtml'] ?? null,
                 'explanation_hi' => filled($v['explanationHi'] ?? null) ? $v['explanationHi'] : null,
                 'marks' => $v['marks'],
-                'status' => $v['status'],
                 'source' => $v['source'] ?? 'practice',
-            ];
+                'year' => ($v['source'] ?? 'practice') === Question::SOURCE_PYQ ? ($v['year'] ?? null) : null,
+            ] + ($byReviewer && $question ? [] : $this->reviewState($v['status'] ?? Question::STATUS_DRAFT, $question));
+            // Saved from the rich editor: its images sit inside the HTML (an older separate image was
+            // moved into it by the editor), so the separate image columns are cleared. The files stay.
+            $isRich = array_key_exists('textHtml', $v);
+            if ($isRich) {
+                $attrs['image_path'] = null;
+            }
             $question ??= new Question(['created_by' => $userId]);
             $question->fill($attrs)->save();
 
-            foreach (['A', 'B', 'C', 'D'] as $label) {
-                $question->options()->updateOrCreate(['label' => $label], ['text' => trim((string) ($v['options'][$label] ?? '')), 'text_hi' => filled($v['optionsHi'][$label] ?? null) ? $v['optionsHi'][$label] : null, 'is_correct' => $label === $v['correctOption']]);
+            // correctOption: "B", or every correct option of a multiple-correct question ("AC").
+            $correct = str_split((string) AnswerMarker::normalise($v['correctOption'] ?? null));
+            // 2 to 6 options, always A, B, C… in order (QuestionRequest checks it). Options removed in the
+            // editor (e.g. E and F when it goes from six to four) are deleted.
+            $labels = self::labelsIn($v['options'] ?? []);
+            $question->options()->whereNotIn('label', $labels)->delete();
+            foreach ($labels as $label) {
+                $option = [
+                    'text' => trim((string) ($v['options'][$label] ?? '')),
+                    'text_html' => $v['optionsHtml'][$label] ?? null,
+                    'text_hi' => filled($v['optionsHi'][$label] ?? null) ? $v['optionsHi'][$label] : null,
+                    'is_correct' => in_array($label, $correct, true),
+                ];
+                if ($isRich) {
+                    $option['image_path'] = null;
+                }
+                $question->options()->updateOrCreate(['label' => $label], $option);
             }
 
             return $question->load('options');
@@ -51,94 +78,41 @@ class QuestionBankService
     }
 
     /**
-     * Import a CSV (columns in apis/admin/questions.md). Names are resolved to ids; rows
-     * that fail are reported, valid rows are saved as drafts.
+     * The option letters sent ("A", "B", "C"…): the keys of `options`, in order; four when none are sent.
      *
-     * @return array{imported: int, failed: int, errors: array<int, string[]>}
+     * @param  array<string, mixed>  $options
+     * @return list<string>
      */
-    public function import(UploadedFile $file, int $userId): array
+    public static function labelsIn(array $options): array
     {
-        $fh = fopen($file->getRealPath(), 'r');
-        $header = array_map(fn ($h) => strtolower(trim((string) $h)), fgetcsv($fh) ?: []);
-        $imported = 0;
-        $errors = [];
-        $line = 1;
+        $labels = array_values(array_filter(Question::OPTION_LABELS, fn ($l) => array_key_exists($l, $options)));
 
-        while (($row = fgetcsv($fh)) !== false) {
-            $line++;
-            if (count(array_filter($row, fn ($c) => trim((string) $c) !== '')) === 0) {
-                continue;
-            }
-            $r = array_combine($header, array_pad(array_slice($row, 0, count($header)), count($header), ''));
-            $rowErrors = [];
+        return $labels ?: Question::labelsFor(4);
+    }
 
-            $isClass = strtolower($r['category'] ?? '') === 'class';
-            $scope = $isClass
-                ? SchoolClass::query()->where('name', $r['scope'] ?? '')->first()
-                : EntranceExam::query()->where('short_name', $r['scope'] ?? '')->orWhere('name', $r['scope'] ?? '')->first();
-            $subject = Subject::query()->where('name', $r['subject'] ?? '')->first();
-            // Questions go to a topic (a "subtopic" column in older sheets is ignored).
-            $topic = $subject ? Topic::query()->where('subject_id', $subject->id)->where('name', $r['topic'] ?? '')->first() : null;
+    /**
+     * Written or edited in the admin panel: nothing goes live without a reviewer. The question is saved as
+     * a draft or sent for review ("review"), and stays out of tests until a reviewer publishes it — an
+     * edited live question too. A rejected question keeps its reason while it is a draft being fixed.
+     *
+     * @return array<string, mixed>
+     */
+    private function reviewState(string $status, ?Question $question): array
+    {
+        $toReview = $status === Question::STATUS_REVIEW;
 
-            if (! in_array(strtolower($r['category'] ?? ''), ['class', 'entrance'], true)) {
-                $rowErrors[] = 'category must be class or entrance';
-            }
-            if (! $scope) {
-                $rowErrors[] = 'unknown class/exam "'.($r['scope'] ?? '').'"';
-            }
-            if (! $subject) {
-                $rowErrors[] = 'unknown subject';
-            }
-            if (! $topic) {
-                $rowErrors[] = 'unknown topic';
-            }
-            if (! in_array(strtolower($r['difficulty'] ?? ''), Question::DIFFICULTIES, true)) {
-                $rowErrors[] = 'invalid difficulty';
-            }
-            if (! in_array(strtoupper($r['correct_option'] ?? ''), ['A', 'B', 'C', 'D'], true)) {
-                $rowErrors[] = 'correct_option must be A–D';
-            }
-            foreach (['question', 'option_a', 'option_b', 'option_c', 'option_d'] as $c) {
-                if (trim($r[$c] ?? '') === '') {
-                    $rowErrors[] = "{$c} is required";
-                }
-            }
-
-            if ($rowErrors) {
-                $errors[$line] = $rowErrors;
-
-                continue;
-            }
-
-            $this->save([
-                'category' => $isClass ? 'class' : 'entrance',
-                'classId' => $isClass ? $scope->id : null,
-                'examId' => $isClass ? null : $scope->id,
-                'subjectId' => $subject->id,
-                'topicId' => $topic->id,
-                'difficulty' => strtolower($r['difficulty']),
-                'text' => trim($r['question']),
-                'options' => ['A' => trim($r['option_a']), 'B' => trim($r['option_b']), 'C' => trim($r['option_c']), 'D' => trim($r['option_d'])],
-                'correctOption' => strtoupper($r['correct_option']),
-                'explanation' => trim($r['explanation'] ?? ''),
-                'textHi' => trim($r['question_hi'] ?? ''),
-                'optionsHi' => ['A' => trim($r['option_a_hi'] ?? ''), 'B' => trim($r['option_b_hi'] ?? ''), 'C' => trim($r['option_c_hi'] ?? ''), 'D' => trim($r['option_d_hi'] ?? '')],
-                'explanationHi' => trim($r['explanation_hi'] ?? ''),
-                'marks' => (int) (($r['marks'] ?? '') ?: 4),
-                'status' => 'draft',
-                'source' => in_array(strtolower(trim($r['source'] ?? '')), ['ncert', 'mock'], true) ? strtolower(trim($r['source'])) : 'practice',
-            ], null, $userId);
-            $imported++;
-        }
-        fclose($fh);
-
-        return ['imported' => $imported, 'failed' => count($errors), 'errors' => $errors];
+        return [
+            'status' => $toReview ? Question::STATUS_REVIEW : Question::STATUS_DRAFT,
+            'needs_review' => true,
+            'submitted_at' => $toReview ? now() : $question?->submitted_at,
+            'review_note' => $toReview ? null : $question?->review_note,
+        ];
     }
 
     /** Admin list representation (includes the answer key — admin only). */
     public function present(Question $q): array
     {
-        $q->loadMissing(['options', 'subject', 'topic', 'schoolClass', 'entranceExam']);
+        $q->loadMissing(['options', 'subject', 'topic', 'schoolClass', 'entranceExam', 'author:id,name', 'reviewer:id,name']);
 
         return [
             'id' => (string) $q->id,
@@ -152,19 +126,37 @@ class QuestionBankService
             'topic' => $q->topic->name,
             'difficulty' => $q->difficulty,
             'text' => $q->text,
+            'textHtml' => $q->text_html,
             'imageUrl' => $q->imageUrl(),
             'openReports' => (int) ($q->open_reports_count ?? 0),
             'options' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text])->all(),
+            'optionsHtml' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text_html])->all(),
             'optionImages' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->imageUrl()])->all(),
-            'correctOption' => $q->correctLabel(),
+            'type' => $q->questionType()->key,
+            'multiple' => $q->isMultipleCorrect(),
+            // "B", or for multiple correct every correct option: "AC".
+            'correctOption' => $q->correctLabels(),
             'explanation' => $q->explanation,
+            'explanationHtml' => $q->explanation_html,
             'textHi' => $q->text_hi,
             'optionsHi' => $q->options->mapWithKeys(fn ($o) => [$o->label => $o->text_hi])->all(),
             'explanationHi' => $q->explanation_hi,
             'marks' => $q->marks,
             'status' => $q->status,
+            'review' => [
+                // false = published by a reviewer and unchanged since, so it can be switched back on directly
+                'needed' => (bool) $q->needs_review,
+                'note' => $q->review_note,
+                'submittedAt' => $q->submitted_at?->toIso8601String(),
+                'reviewedAt' => $q->reviewed_at?->toIso8601String(),
+                'reviewedBy' => $q->reviewer?->name,
+                'author' => $q->author?->name,
+            ],
             'source' => $q->source ?? 'practice',
+            'year' => $q->year,
             'stats' => ['attempts' => $q->attempts_count, 'correctRate' => $q->attempts_count ? round($q->correct_count / $q->attempts_count, 3) : 0],
+            // Used in a test (in a paper or given to a student): only when the list loaded it (Question::withUsage).
+            'usage' => array_key_exists('used_in_papers_count', $q->getAttributes()) ? $q->usage() : null,
             'updatedAt' => $q->updated_at->toIso8601String(),
         ];
     }

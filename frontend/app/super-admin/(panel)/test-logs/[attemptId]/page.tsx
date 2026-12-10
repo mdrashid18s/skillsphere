@@ -9,6 +9,7 @@ import { testLogService, type TestLogEvent } from "@/services/testLog.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { EndBadge, RISKY, WarningsChip, clock, dateTime, describeEvent, span } from "@/components/admin/TestLogParts";
 import { StatTile } from "@/components/dashboard/StatTile";
+import { StatStrip } from "@/components/dashboard/StatStrip";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Card } from "@/components/common/Card";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -41,14 +42,14 @@ export default function TestLogDetailPage() {
 
   if (loading && !data)
     return (
-      <RequirePermission perm="results.view">
+      <RequirePermission perm="test_logs">
         {back}
         <CardSkeleton lines={10} />
       </RequirePermission>
     );
   if (error || !data)
     return (
-      <RequirePermission perm="results.view">
+      <RequirePermission perm="test_logs">
         {back}
         <ErrorState message={error?.message ?? "Couldn't load this test log."} onRetry={reload} />
       </RequirePermission>
@@ -63,9 +64,9 @@ export default function TestLogDetailPage() {
   const ip = data.events.find((e) => e.ip)?.ip;
 
   return (
-    <RequirePermission perm="results.view">
+    <RequirePermission perm="test_logs">
       <Link href={studentBackHref} className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900">
-        <ArrowLeft className="h-4 w-4" /> {a.student?.name ? `${a.student.name}'s tests` : "All test logs"}
+        <ArrowLeft className="h-4 w-4" /> {a.student?.id ? "Back to student tests" : "All test logs"}
       </Link>
 
       {/* Who, which test, how it ended */}
@@ -83,6 +84,11 @@ export default function TestLogDetailPage() {
               <span>Warnings</span>
               <WarningsChip a={a} />
             </div>
+            {a.flagged && a.flaggedReviewedAt && (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                Reviewed
+              </span>
+            )}
             {a.student && (
               <Link
                 href={`/super-admin/activity?userId=${a.student.id}`}
@@ -95,7 +101,7 @@ export default function TestLogDetailPage() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3 [&>*]:min-w-0">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">Student</p>
             <p className="mt-1 text-sm font-semibold text-navy-900">{a.student?.name ?? "Deleted student"}</p>
@@ -143,14 +149,14 @@ export default function TestLogDetailPage() {
         </div>
       </Card>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <StatStrip className="mb-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatTile index={0} tone="indigo" label="Time in test" value={a.durationSeconds} format={span} icon={<Clock />} />
         <StatTile index={1} tone="warning" label="Warnings used" value={a.warnings} icon={<AlertTriangle />} />
         <StatTile index={2} tone="danger" label="Left the screen" value={leaves} icon={<EyeOff />} hint={`${c.tabSwitches} tab/app switches, ${c.appSwitches} windows on top, ${c.fullscreenExits} full-screen exits · ${span(c.awaySeconds)} away in total`} />
         <StatTile index={3} tone="success" label="Answer clicks" value={c.answerClicks} icon={<MousePointerClick />} />
         <StatTile index={4} tone="violet" label="Question moves" value={c.moves} icon={<MoveRight />} />
         <StatTile index={5} tone="slate" label="Refreshes / reopened" value={c.refreshes} icon={<RotateCcw />} />
-      </div>
+      </StatStrip>
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-navy-100 p-4 sm:flex-row sm:items-center sm:justify-between">

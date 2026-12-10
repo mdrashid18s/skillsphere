@@ -2,35 +2,43 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BarChart3, FileText, Info, PlayCircle, Target } from "lucide-react";
-import { DetailedReport } from "@/components/performance/DetailedReport";
+import { BarChart3, FileText, Info } from "lucide-react";
+import { DetailedReport, type ReportFilter } from "@/components/performance/DetailedReport";
 import { PerformanceSummary } from "@/components/performance/PerformanceSummary";
+import { useOverallStanding } from "@/components/leaderboard/OverallRanking";
 
 type View = "overview" | "detailed";
 import { useSite } from "@/contexts/SiteContext";
 import { useAsync } from "@/hooks/useAsync";
-import { insightsService, type Progress } from "@/services/insights.service";
+import { insightsService, type ProgressSubject } from "@/services/insights.service";
 import { PageHeader } from "@/components/dashboard/StudentShell";
-import { SubjectPerformance, pct, practiseHref } from "@/components/dashboard/SubjectPerformance";
+import { SubjectPerformance } from "@/components/dashboard/SubjectPerformance";
 import { Card } from "@/components/common/Card";
 import { SkillOverTime } from "@/components/dashboard/SkillOverTime";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
-import { formatDate } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
-const shortDate = (iso: string | null) => (iso ? formatDate(iso, { day: "numeric", month: "short" }) : "");
-
-/** /dashboard/performance — overall, rank, focus area, subjects and every test against the class average. */
+/** /dashboard/performance — overall, rank, subjects and every test against the class average. */
 export default function PerformancePage() {
   const { href } = useSite();
   const { data, loading, error, reload } = useAsync(() => insightsService.progress(), []);
+  // The leaderboard rank (once every subject's Easy practice test is done), the same as the dashboard.
+  const standing = useOverallStanding();
+  const rank = standing?.position ? { position: standing.position, of: standing.of } : null;
   // Overview (all tests) or the detailed report of one test. ?view=detailed opens that tab (old ?view=skill
   // links land on the overview), and switching tabs keeps the address in step.
   const [view, setViewState] = useState<View>("overview");
+  const [initialAttemptId, setInitialAttemptId] = useState<string | undefined>(undefined);
+  const [initialFilter, setInitialFilter] = useState<ReportFilter | undefined>(undefined);
   useEffect(() => {
-    const v = new URLSearchParams(window.location.search).get("view");
+    const sp = new URLSearchParams(window.location.search);
+    const v = sp.get("view");
+    const aid = sp.get("attemptId") ?? undefined;
+    const f = sp.get("filter");
     if (v === "detailed") setViewState(v);
+    if (aid) setInitialAttemptId(aid);
+    if (f === "correct" || f === "wrong" || f === "blank" || f === "all") setInitialFilter(f);
   }, []);
   const setView = (v: View) => {
     setViewState(v);
@@ -88,12 +96,11 @@ export default function PerformancePage() {
           />
         </Card>
       ) : view === "detailed" ? (
-        <DetailedReport tests={data.tests} />
+        <DetailedReport tests={data.tests} initialAttemptId={initialAttemptId} initialFilter={initialFilter} />
       ) : (
         <div className="space-y-6">
-          <PerformanceSummary p={data} />
-          <SkillOverTimeCard onDetails={() => setView("detailed")} />
-          {data.focus && <FocusArea p={data} />}
+          <PerformanceSummary p={data} rank={rank} />
+          <SkillOverTimeCard subjects={data.subjects} onDetails={() => setView("detailed")} />
           <SubjectPerformance progress={data} />
         </div>
       )}
@@ -108,7 +115,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
     { k: "detailed" as const, label: "Detailed report", icon: FileText },
   ];
   return (
-    <div role="tablist" aria-label="Performance view" className="inline-flex max-w-full overflow-x-auto rounded-xl bg-navy-100/70 p-1">
+    <div role="tablist" aria-label="Performance view" className="inline-flex max-w-full flex-wrap rounded-xl bg-navy-100/70 p-1">
       {tabs.map((t) => (
         <button
           key={t.k}
@@ -130,36 +137,10 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
 
 /* ------------------------------------------------------------------ overall percentage over time */
 
-/** The overall percentage after each test, with the class average (the same graph as the dashboard). "Details" opens the detailed report. */
-function SkillOverTimeCard({ onDetails }: { onDetails: () => void }) {
+/** The overall percentage after each test (the same graph as the dashboard). "Details" opens the detailed report. */
+function SkillOverTimeCard({ subjects, onDetails }: { subjects: ProgressSubject[]; onDetails: () => void }) {
   const { data } = useAsync(() => insightsService.dashboard(), []);
   if (!data) return null;
-  return <SkillOverTime history={data.skillHistory} onDetails={onDetails} />;
-}
-
-/* ------------------------------------------------------------------ focus area */
-
-function FocusArea({ p }: { p: Progress }) {
-  const f = p.focus!;
-  return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-accent-200 bg-accent-50/60 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
-          <Target className="h-5 w-5" />
-        </span>
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-royal-700">Focus area</p>
-          <p className="mt-0.5 font-display text-lg font-bold text-navy-900">{f.subject} needs a check</p>
-          <p className="mt-1 text-sm text-navy-600">
-            Your average in {f.subject} is {pct(f.score)}
-            {f.testTitle && f.testScore !== null ? ` (lowest: ${pct(f.testScore)} on ${f.testTitle}${f.testDate ? `, ${shortDate(f.testDate)}` : ""})` : ""}. A few more tests here will lift your overall score.
-          </p>
-        </div>
-      </div>
-      <ButtonLink href={practiseHref(p, f.subjectId)} variant="accent" className="shrink-0 font-bold" leftIcon={<PlayCircle className="h-4 w-4" />}>
-        Practise {f.subject}
-      </ButtonLink>
-    </div>
-  );
+  return <SkillOverTime history={data.skillHistory} subjects={subjects} onDetails={onDetails} />;
 }
 
