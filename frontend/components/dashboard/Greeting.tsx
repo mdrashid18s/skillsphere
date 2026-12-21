@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { CloudSun, GraduationCap, Moon, Sun, Sunset } from "lucide-react";
 import { greetingName } from "@/utils/format";
 import { usePrefs } from "@/contexts/PreferencesContext";
+import { StudentIdBadge } from "@/components/common/Badge";
 import { cn } from "@/utils/cn";
 
 /** Morning 5–12, afternoon 12–17, evening 17–21, night 21–5. */
@@ -18,6 +19,7 @@ export function timeOfDay(d = new Date()) {
 
 interface Props {
   name: string;
+  studentId?: string | null;
   courseName?: string | null;
   /** Overrides the heading's lead-in ("Welcome back"). */
   welcome?: string;
@@ -39,7 +41,7 @@ const rise = (delay: number) => ({ initial: { opacity: 0, y: 6 }, animate: { opa
  * key figures and the main actions on the left; the overall percentage gauge on the right, set apart by a hairline.
  * One faint indigo wash in the corner is the only decoration.
  */
-export function Greeting({ name, courseName, welcome, subtitle, action, chips, aside, badge }: Props) {
+export function Greeting({ name, studentId, courseName, welcome, subtitle, action, chips, aside, badge }: Props) {
   const { t: tr } = usePrefs();
   const t = timeOfDay();
   const first = greetingName(name) || "there";
@@ -51,7 +53,7 @@ export function Greeting({ name, courseName, welcome, subtitle, action, chips, a
 
       {/* Greeting + one-line message, then the gauge, then the figures, buttons and badge.
           Desktop: text and actions on the left, the gauge on the right across both rows. */}
-      <div className={cn("relative grid gap-4 px-5 py-4 sm:gap-5 sm:px-6 sm:py-5", aside && "lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-y-4")}>
+      <div className={cn("relative grid gap-3.5 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4", aside && "lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-y-3")}>
         <div className={cn("min-w-0", aside && "lg:self-end")}>
           {/* Time of day + Active course badge */}
           <div className="flex flex-wrap items-center gap-2.5">
@@ -68,9 +70,13 @@ export function Greeting({ name, courseName, welcome, subtitle, action, chips, a
                 {courseName}
               </motion.span>
             )}
+            {/* Phones: the ID sits up here, so the greeting stays on one line. */}
+            <span className="sm:hidden">
+              <StudentIdBadge id={studentId} />
+            </span>
           </div>
 
-          <motion.h1 {...rise(0.05)} className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[22px] font-bold leading-tight tracking-[-0.025em] text-navy-900 sm:text-[26px]">
+          <motion.h1 {...rise(0.05)} className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[18px] font-bold leading-tight tracking-[-0.025em] text-navy-900 min-[360px]:text-xl sm:text-[23px]">
             <span>
               {welcome ?? tr("greet.welcomeBack")}, <span className="text-accent-400">{first}</span>
             </span>
@@ -83,6 +89,7 @@ export function Greeting({ name, courseName, welcome, subtitle, action, chips, a
             >
               👋
             </motion.span>
+            <StudentIdBadge id={studentId} className="max-sm:hidden" />
           </motion.h1>
 
           {subtitle && (
@@ -100,7 +107,7 @@ export function Greeting({ name, courseName, welcome, subtitle, action, chips, a
         )}
 
         {aside && (
-          <motion.div {...rise(0.15)} className="flex justify-center border-t border-navy-100 pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <motion.div {...rise(0.15)} className="flex justify-center border-t border-navy-100 pt-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
             {aside}
           </motion.div>
         )}

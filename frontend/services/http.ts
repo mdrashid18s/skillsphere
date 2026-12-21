@@ -48,6 +48,8 @@ interface RequestOptions {
    * backend allows it only on a few GET routes). See ViewAsStudent on the API.
    */
   viewAs?: string;
+  /** Send no sign-in with this request (and so a 401 to it never signs anyone out). */
+  anonymous?: boolean;
 }
 
 /**
@@ -86,7 +88,7 @@ async function send<T>(method: Method, path: string, opts: RequestOptions = {}):
   opts.signal?.addEventListener("abort", () => controller.abort());
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = tokenStore.get();
+  const token = opts.anonymous ? null : tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.viewAs) headers["X-View-As-Student"] = opts.viewAs;
   const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;
@@ -120,7 +122,8 @@ async function send<T>(method: Method, path: string, opts: RequestOptions = {}):
   }
 
   if (!res.ok) {
-    if (res.status === 401) tokenStore.clear();
+    // Only the sign-in this request was sent with: a late answer for an old one must not remove a new one.
+    if (res.status === 401 && token && tokenStore.get() === token) tokenStore.clear();
     const body = (json as ApiErrorBody | null) ?? { message: res.statusText || "Request failed" };
     throw new ApiError(res.status, body);
   }

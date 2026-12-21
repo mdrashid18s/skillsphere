@@ -8,9 +8,9 @@ export default function AdminAccountPage() {
   return (
     <>
       <PageHeader title="Account" description="Your password and 2-step sign-in." />
-      <div className="grid max-w-3xl gap-6">
+      <div className="grid max-w-3xl gap-3">
         <TwoFactorCard />
-        <ChangePasswordCard />
+        <ChangePasswordCard compact />
       </div>
     </>
   );

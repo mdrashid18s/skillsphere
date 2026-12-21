@@ -55,16 +55,16 @@ export default function PerformancePage() {
         title="Performance"
         description={
           view === "detailed"
-            ? "One test, question by question, against the other students."
+            ? "One test, question by question."
             : data?.course?.name
-              ? `Your progress in ${data.course.name}, test by test, against the class average.`
-              : "Your progress test by test, against the class average."
+              ? `${data.course.name} progress`
+              : "Your progress, test by test."
         }
         action={hasTests && <ViewToggle view={view} onChange={setView} />}
       />
       {/* The profile's course has no tests yet: say which course this page shows instead. */}
       {hasTests && data?.course?.profileCourse && (
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-royal-100 bg-royal-50/70 px-4 py-3 text-sm text-navy-700">
+        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-royal-100 bg-royal-50/70 px-4 py-2.5 text-sm text-navy-700">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-royal-600" />
           <p>
             Your profile is set to <b className="text-navy-900">{data.course.profileCourse}</b>, which has no tests yet, so this shows your{" "}
@@ -76,7 +76,7 @@ export default function PerformancePage() {
         </div>
       )}
       {loading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <CardSkeleton lines={2} />
           <CardSkeleton lines={6} />
         </div>
@@ -87,7 +87,7 @@ export default function PerformancePage() {
           <EmptyState
             icon={<BarChart3 className="h-5 w-5" />}
             title="Your progress will show here"
-            description="Complete a test to see your scores, subjects and how you compare with the class."
+            description="Take a test first"
             action={
               <ButtonLink href={href("/test/start")} variant="accent">
                 Start a test
@@ -98,7 +98,7 @@ export default function PerformancePage() {
       ) : view === "detailed" ? (
         <DetailedReport tests={data.tests} initialAttemptId={initialAttemptId} initialFilter={initialFilter} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <PerformanceSummary p={data} rank={rank} />
           <SkillOverTimeCard subjects={data.subjects} onDetails={() => setView("detailed")} />
           <SubjectPerformance progress={data} />
@@ -111,11 +111,11 @@ export default function PerformancePage() {
 /** Overview ↔ Detailed report switch in the page header. */
 function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   const tabs = [
-    { k: "overview" as const, label: "Overview", icon: BarChart3 },
-    { k: "detailed" as const, label: "Detailed report", icon: FileText },
+    { k: "overview" as const, label: "Overview", short: "Overview", icon: BarChart3 },
+    { k: "detailed" as const, label: "Detailed report", short: "Report", icon: FileText },
   ];
   return (
-    <div role="tablist" aria-label="Performance view" className="inline-flex max-w-full flex-wrap rounded-xl bg-navy-100/70 p-1">
+    <div role="tablist" aria-label="Performance view" className="inline-flex max-w-full rounded-xl bg-navy-100/70 p-0.5 sm:p-1">
       {tabs.map((t) => (
         <button
           key={t.k}
@@ -123,12 +123,13 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
           aria-selected={view === t.k}
           onClick={() => onChange(t.k)}
           className={cn(
-            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13.5px] font-semibold transition-colors sm:px-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+            "inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11.5px] font-semibold transition-colors sm:h-9 sm:gap-2 sm:px-3.5 sm:text-[13.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
             view === t.k ? "bg-accent-400 text-white shadow-[0_1px_2px_rgba(16,24,40,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]" : "text-navy-500 hover:bg-white/70 hover:text-navy-900",
           )}
         >
-          <t.icon className={cn("h-4 w-4", view === t.k ? "text-white" : "text-navy-400")} />
-          {t.label}
+          <t.icon className={cn("h-3 w-3 sm:h-4 sm:w-4", view === t.k ? "text-white" : "text-navy-400")} />
+          <span className="sm:hidden">{t.short}</span>
+          <span className="hidden sm:inline">{t.label}</span>
         </button>
       ))}
     </div>

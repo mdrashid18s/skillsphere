@@ -58,14 +58,14 @@ function NewTicketForm({ onCreated, onCancel }: { onCreated: (t: SupportTicket) 
   };
 
   return (
-    <form onSubmit={submit} noValidate className="p-5 sm:p-6">
-      <h2 className="font-display text-lg font-bold text-navy-900">Raise a ticket</h2>
-      <p className="mt-1 text-sm text-navy-500">Tell us about any problem — a test, a payment, a question or your account. The reply comes right here.</p>
+    <form onSubmit={submit} noValidate className="p-3.5 sm:p-4">
+      <h2 className="font-display text-base font-bold text-navy-900 sm:text-lg">Raise a ticket</h2>
+      <p className="text-xs text-navy-500">Tell us the problem</p>
 
-      <fieldset className="mt-5">
-        <legend className="mb-2 text-sm font-medium text-navy-700">What is it about? *</legend>
+      <fieldset className="mt-3">
+        <legend className="mb-1.5 text-[13px] font-medium text-navy-700">What is it about? *</legend>
         {/* Phones: two equal chips per row (an odd last one takes the row). */}
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
           {CONTACT_TOPICS.map((t) => (
             <button
               key={t.value}
@@ -73,7 +73,7 @@ function NewTicketForm({ onCreated, onCancel }: { onCreated: (t: SupportTicket) 
               onClick={() => set("category", t.value as ContactTopic)}
               aria-pressed={form.category === t.value}
               className={cn(
-                "min-w-0 rounded-xl border px-3 py-2 text-[13px] font-semibold leading-snug transition sm:px-3.5 sm:text-sm",
+                "min-w-0 rounded-xl border px-2.5 py-1.5 text-[12px] font-semibold leading-snug transition sm:px-3 sm:text-[13px]",
                 form.category === t.value ? "border-navy-900 bg-navy-900 text-white" : "border-navy-200 bg-white text-navy-700 hover:border-navy-300 hover:bg-navy-50",
               )}
             >
@@ -81,40 +81,40 @@ function NewTicketForm({ onCreated, onCancel }: { onCreated: (t: SupportTicket) 
             </button>
           ))}
         </div>
-        {errors.category && <p className="mt-1.5 text-[13px] text-danger-600">{errors.category}</p>}
+        {errors.category && <p className="mt-1 text-xs text-danger-600">{errors.category}</p>}
       </fieldset>
 
-      <div className="mt-5">
+      <div className="mt-3">
         <Field label="Subject *" value={form.subject} maxLength={150} onChange={(e) => set("subject", e.target.value)} error={errors.subject} placeholder="e.g. My test result is not showing" />
       </div>
 
-      <div className="mt-5">
-        <label htmlFor="ticket-message" className="mb-1.5 block text-sm font-medium text-navy-700">
+      <div className="mt-3">
+        <label htmlFor="ticket-message" className="mb-1 block text-[13px] font-medium text-navy-700">
           Describe the problem *
         </label>
         <textarea
           id="ticket-message"
-          rows={6}
+          rows={3}
           maxLength={5000}
           value={form.message}
           onChange={(e) => set("message", e.target.value)}
           aria-invalid={!!errors.message || undefined}
           placeholder="What happened, on which page or test, and what you expected…"
-          className={cn(inputClass, "h-auto resize-y py-3", errors.message ? "border-danger-500/70 focus:border-danger-500 focus:ring-danger-50" : "border-navy-200 focus:border-primary-400 focus:ring-primary-100")}
+          className={cn(inputClass, "h-auto min-h-[84px] resize-y py-2 text-sm", errors.message ? "border-danger-500/70 focus:border-danger-500 focus:ring-danger-50" : "border-navy-200 focus:border-primary-400 focus:ring-primary-100")}
         />
-        <div className="mt-1.5 flex justify-between gap-3 text-[13px]">
+        <div className="mt-1 flex justify-between gap-3 text-[12px]">
           <span className="text-danger-600">{errors.message}</span>
           <span className="shrink-0 text-navy-400">{form.message.length}/5000</span>
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
+          <Button type="button" size="sm" variant="outline" onClick={onCancel} disabled={saving}>
             Cancel
           </Button>
         )}
-        <Button type="submit" loading={saving} leftIcon={<MessageSquarePlus className="h-4 w-4" />}>
+        <Button type="submit" size="sm" loading={saving} leftIcon={<MessageSquarePlus className="h-4 w-4" />}>
           Raise ticket
         </Button>
       </div>
@@ -169,7 +169,7 @@ function Messages() {
     <>
       <PageHeader
         title="Messages"
-        description="Raise a ticket for any problem and read our team's replies here."
+        description="Tickets and replies"
       />
 
       {list.loading && !list.data ? (
@@ -177,10 +177,10 @@ function Messages() {
       ) : list.error ? (
         <ErrorState message={list.error.message} onRetry={list.reload} />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-4">
           {/* Ticket list */}
-          <aside className={cn("overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card no-hover", showPanel && "max-lg:hidden")}>
-            <div className="flex items-center justify-between border-b border-navy-100 px-4 py-3">
+          <aside className={cn("overflow-hidden rounded-xl border border-navy-100 bg-white shadow-card sm:rounded-2xl no-hover", showPanel && "max-lg:hidden")}>
+            <div className="flex items-center justify-between border-b border-navy-100 px-3.5 py-2.5 sm:px-4">
               <p className="text-sm font-semibold text-navy-900">
                 Your tickets <span className="ml-1 text-xs font-normal text-navy-400">{tickets.length}</span>
               </p>
@@ -192,14 +192,14 @@ function Messages() {
                     setComposing(true);
                     setSelectedId(null);
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[13px] font-semibold text-royal-700 transition hover:bg-royal-50"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-royal-700 transition hover:bg-royal-50 sm:h-8 sm:px-2.5 sm:text-[13px]"
                 >
                   <Plus className="h-4 w-4" /> New
                 </button>
               )}
             </div>
             {tickets.length === 0 ? (
-              <EmptyState icon={<Inbox className="h-5 w-5" />} title="No tickets yet" description="Raise one whenever something isn't working." className="m-3" />
+              <EmptyState icon={<Inbox className="h-5 w-5" />} title="No tickets yet" description="Raise a ticket" className="m-3" />
             ) : (
               <ul className="max-h-[65vh] divide-y divide-navy-100 overflow-y-auto">
                 {tickets.map((x) => {
@@ -210,15 +210,15 @@ function Messages() {
                       <button
                         type="button"
                         onClick={() => open(x.id)}
-                        className={cn("block w-full px-4 py-3 text-left transition", active ? "bg-royal-50/70" : "hover:bg-surface")}
+                        className={cn("block w-full px-3.5 py-2.5 text-left transition sm:px-4", active ? "bg-royal-50/70" : "hover:bg-surface")}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-navy-400">#{x.number}</span>
                           <span className="text-[11px] text-navy-400">{formatRelative(x.lastActivityAt)}</span>
                         </div>
-                        <p className={cn("mt-0.5 truncate text-sm text-navy-900", x.status === "answered" ? "font-bold" : "font-semibold")}>{x.subject}</p>
+                        <p className={cn("mt-0.5 truncate text-[13px] text-navy-900 sm:text-sm", x.status === "answered" ? "font-bold" : "font-semibold")}>{x.subject}</p>
                         {x.preview && <p className="mt-0.5 line-clamp-1 text-xs text-navy-500">{x.lastFromStaff ? "Support team: " : "You: "}{x.preview}</p>}
-                        <div className="mt-1.5">
+                        <div className="mt-1">
                           <Badge tone={st.tone}>{st.studentLabel}</Badge>
                         </div>
                       </button>
@@ -230,7 +230,7 @@ function Messages() {
           </aside>
 
           {/* Selected ticket / new ticket */}
-          <section className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card no-hover", !showPanel && "max-lg:hidden")}>
+          <section className={cn("flex min-w-0 flex-col overflow-hidden rounded-xl border border-navy-100 bg-white shadow-card sm:rounded-2xl no-hover", !showPanel && "max-lg:hidden")}>
             {tickets.length > 0 && (
               <button
                 type="button"
@@ -238,9 +238,9 @@ function Messages() {
                   setComposing(false);
                   setSelectedId(null);
                 }}
-                className="flex items-center gap-1.5 border-b border-navy-100 px-4 py-2.5 text-sm font-semibold text-navy-600 hover:text-navy-900 lg:hidden"
+                className="flex items-center gap-1.5 border-b border-navy-100 px-3.5 py-2 text-sm font-semibold text-navy-600 hover:text-navy-900 lg:hidden"
               >
-                <ArrowLeft className="h-4 w-4" /> All tickets
+                <ArrowLeft className="h-4 w-4" /> Back
               </button>
             )}
             {composing ? (
@@ -254,19 +254,19 @@ function Messages() {
                 }}
               />
             ) : !selectedId ? (
-              <EmptyState icon={<Inbox className="h-5 w-5" />} title="Choose a ticket" description="Pick a ticket on the left to read the conversation." className="m-6" />
+              <EmptyState icon={<Inbox className="h-5 w-5" />} title="Choose a ticket" description="Pick a ticket" className="m-6" />
             ) : detail.loading && !t ? (
               <CardSkeleton lines={5} className="border-0 shadow-none" />
             ) : detail.error || !t ? (
               <ErrorState message={detail.error?.message ?? "Couldn't load this ticket."} onRetry={detail.reload} />
             ) : (
               <>
-                <header className="flex flex-wrap items-start justify-between gap-3 border-b border-navy-100 px-5 py-4 sm:px-6">
+                <header className="flex flex-wrap items-start justify-between gap-2.5 border-b border-navy-100 px-3.5 py-2.5 sm:px-5 sm:py-3.5">
                   <div className="min-w-0">
-                    <p className="text-xs text-navy-400">
+                    <p className="text-[11.5px] text-navy-400">
                       #{t.number} · {TOPIC[t.category] ?? t.category} · Raised {formatDate(t.createdAt, { day: "numeric", month: "short", year: "numeric" })}
                     </p>
-                    <h2 className="mt-0.5 break-words font-display text-lg font-bold text-navy-900">{t.subject}</h2>
+                    <h2 className="mt-0.5 break-words font-display text-base font-bold text-navy-900 sm:text-lg">{t.subject}</h2>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].studentLabel}</Badge>

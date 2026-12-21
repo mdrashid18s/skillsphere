@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Scoring\ProgressService;
+use App\Support\Section;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -87,9 +88,12 @@ class ProfileCourseController extends Controller
             'active' => $active !== null && $active[0] === $isClass && $active[1] === $id,
         ];
 
+        // The Classes site lists (and switches between) classes only, the Entrance site exams only.
+        $section = Section::for($user);
+
         return [
-            ...SchoolClass::query()->whereIn('id', $classIds)->orderBy('level')->get()->map(fn ($c) => $row(true, $c->id, $c->name))->all(),
-            ...EntranceExam::query()->whereIn('id', $examIds)->orderBy('id')->get()->map(fn ($e) => $row(false, $e->id, $e->short_name))->all(),
+            ...($section === Section::ENTRANCE ? [] : SchoolClass::query()->whereIn('id', $classIds)->orderBy('level')->get()->map(fn ($c) => $row(true, $c->id, $c->name))->all()),
+            ...($section === Section::CLASSES ? [] : EntranceExam::query()->whereIn('id', $examIds)->orderBy('id')->get()->map(fn ($e) => $row(false, $e->id, $e->short_name))->all()),
         ];
     }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Clock, Info, Lightbulb, Minus, RotateCcw, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Clock, Info, Minus, RotateCcw, X } from "lucide-react";
 import { useSite } from "@/contexts/SiteContext";
 import { useAsync } from "@/hooks/useAsync";
 import { insightsService, type ProgressTest, type QuestionCohort, type TestCompare } from "@/services/insights.service";
@@ -11,8 +11,10 @@ import type { Difficulty } from "@/types/test";
 import { ScoreRing } from "@/components/charts/ScoreRing";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { OptionImage, QuestionImage } from "@/components/common/RichText";
 import { QuestionContent } from "@/components/common/QuestionHtml";
+import { ExplanationToggle } from "@/components/results/ExplanationToggle";
 import { formatDate, formatDuration } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { shortOptions } from "@/utils/optionLayout";
@@ -85,33 +87,43 @@ export function DetailedReport({
     if (list.length && !list.some((t) => t.id === id)) setId(list[0].id);
   }, [list, id]);
 
-  const select = "h-9 w-full rounded-lg border border-navy-200 bg-white pl-3 pr-9 text-[13.5px] font-medium text-navy-900 shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition hover:border-navy-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/50";
-  const label = "shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500";
+  const select = "h-8 rounded-lg border border-navy-200 bg-white px-2.5 text-[12.5px] font-medium text-navy-900 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-navy-300";
+  const label = "hidden shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500 md:inline";
 
-  // Toolbar at the top of the report card: test type (fixed width) and the test (takes the rest, so titles fit).
+  // Toolbar at the top of the report card: test type and test side-by-side even on narrow screens.
   const picker = (
-    <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
-      <label className="flex items-center gap-3 md:w-[260px]">
-        <span className={cn(label, "w-16 md:w-auto")}>Type</span>
-        <select className={select} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-          {modes.map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABEL[m]} ({tests.filter((t) => t.mode === m).length})
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex min-w-0 flex-1 items-center gap-3">
-        <span className={cn(label, "w-16 md:w-auto")}>Test</span>
-        <select className={select} value={id} onChange={(e) => setId(e.target.value)}>
-          {list.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-              {t.date ? ` · ${shortDate(t.date)}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2 md:flex md:gap-4">
+      <div className="flex min-w-0 items-center gap-2 md:w-[230px] md:shrink-0">
+        <span className={label}>Type</span>
+        <SelectMenu
+          size="xs"
+          value={mode}
+          onChange={(v) => setMode(v as typeof mode)}
+          ariaLabel="Test type"
+          className="min-w-0 flex-1"
+          buttonClassName={select}
+          options={modes.map((m) => ({
+            value: m,
+            label: `${MODE_LABEL[m]} (${tests.filter((t) => t.mode === m).length})`,
+          }))}
+        />
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span className={label}>Test</span>
+        <SelectMenu
+          size="xs"
+          align="right"
+          value={id}
+          onChange={setId}
+          ariaLabel="Test"
+          className="min-w-0 flex-1"
+          buttonClassName={select}
+          options={list.map((t) => ({
+            value: t.id,
+            label: `${t.title}${t.date ? ` · ${shortDate(t.date)}` : ""}`,
+          }))}
+        />
+      </div>
     </div>
   );
 
@@ -128,17 +140,17 @@ function ReportBody({ attemptId, picker, initialFilter }: { attemptId: string; p
   const questions = ready ? [...data[2]].sort((a, b) => a.number - b.number) : [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {/* One card: picker toolbar, the test's title and actions, then the four summary figures. */}
-      <section className="no-hover overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
-        <div className="border-b border-navy-100 bg-surface/70 px-5 py-3 sm:px-6">{picker}</div>
+      <section className="no-hover overflow-hidden rounded-xl border border-navy-100 bg-white shadow-card sm:rounded-2xl">
+        <div className="border-b border-navy-100 bg-surface/70 px-3 py-2 sm:px-5">{picker}</div>
         {loading ? (
-          <div className="space-y-3 p-5 sm:p-6">
+          <div className="space-y-3 p-4 sm:p-5">
             <CardSkeleton lines={1} className="border-0 p-0 shadow-none" />
             <CardSkeleton lines={2} className="border-0 p-0 shadow-none" />
           </div>
         ) : !ready ? (
-          <div className="p-5 sm:p-6">
+          <div className="p-4 sm:p-5">
             <ErrorState message={error?.message ?? "Couldn’t load this report."} onRetry={reload} />
           </div>
         ) : (
@@ -176,19 +188,19 @@ function ReportHeader({ result, questions, attemptId }: { result: TestResult; qu
     `${DIFF_LABEL[level]} difficulty`,
   ];
   return (
-    <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="flex flex-col gap-2.5 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3">
       <div className="min-w-0">
-        <h2 className="font-display text-[19px] font-bold leading-snug tracking-[-0.015em] text-navy-900 sm:text-[21px]">{result.title}</h2>
-        <p className="mt-1.5 flex flex-wrap items-center gap-y-1 text-[13px] text-navy-500">
+        <h2 className="font-display text-[16px] font-bold leading-snug tracking-[-0.015em] text-navy-900 sm:text-[19px]">{result.title}</h2>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-navy-500">
           {meta.map((m, i) => (
             <Fragment key={m}>
-              {i > 0 && <span className="mx-2.5 h-3.5 w-px bg-navy-200" aria-hidden />}
+              {i > 0 && <span className="h-3 w-px bg-navy-200" aria-hidden />}
               <span>{m}</span>
             </Fragment>
           ))}
         </p>
       </div>
-      <ButtonLink href={href(`/results/${attemptId}/report`)} variant="outline" size="sm" leftIcon={<RotateCcw />} className="shrink-0">
+      <ButtonLink href={href(`/results/${attemptId}/report`)} variant="outline" size="sm" leftIcon={<RotateCcw />} className="h-8 self-start px-3 text-[12.5px] sm:h-9 sm:self-auto">
         Sweep &amp; retake
       </ButtonLink>
     </div>
@@ -197,15 +209,15 @@ function ReportHeader({ result, questions, attemptId }: { result: TestResult; qu
 
 /* ================================================================== summary */
 
-/** Dividers for a 4-cell strip: 1 column on phones, 2 on small screens, 4 on large. */
-const CELL_BORDER = ["", "border-t sm:border-t-0 sm:border-l", "border-t lg:border-t-0 lg:border-l", "border-t sm:border-l lg:border-t-0"];
+/** Dividers for a 4-cell strip: 2x2 grid on phones/tablets, 1x4 on large screens. */
+const CELL_BORDER = ["", "border-l", "border-t lg:border-t-0 lg:border-l", "border-t border-l lg:border-t-0"];
 
 function Cell({ i, label, children, sub }: { i: number; label: string; children: React.ReactNode; sub: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-col border-navy-100 px-5 py-4 sm:px-6", CELL_BORDER[i])}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500">{label}</p>
-      <div className="mt-2 flex min-h-[44px] items-center">{children}</div>
-      <p className="mt-1 text-[12px] text-navy-500">{sub}</p>
+    <div className={cn("flex flex-col border-navy-100 px-3 py-2 sm:px-4 sm:py-2.5", CELL_BORDER[i])}>
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-navy-500">{label}</p>
+      <div className="mt-1 flex min-h-[34px] items-center">{children}</div>
+      <p className="mt-0.5 truncate text-[11.5px] text-navy-500">{sub}</p>
     </div>
   );
 }
@@ -214,36 +226,36 @@ function Summary({ result, compare, total }: { result: TestResult; compare: Test
   const pct = total ? Math.round((result.correct / total) * 100) : 0;
   const b = band(pct);
   const others = compare.peers.count > 1;
-  const big = "font-display text-[24px] font-bold leading-none tracking-[-0.02em] tabular-nums text-navy-900";
+  const big = "font-display text-[18px] font-bold leading-none tracking-[-0.02em] tabular-nums text-navy-900 sm:text-[22px]";
   return (
-    <div className="grid border-t border-navy-100 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 border-t border-navy-100 lg:grid-cols-4">
       <Cell i={0} label="Score" sub={<span className={cn("font-semibold", b.text)}>{b.label}</span>}>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5">
           {/* Ring and % in the band's colour, the same as the label under it. */}
-          <ScoreRing value={pct} max={100} size={44} stroke={5} color={b.ring} textColor={b.ring} scoreColored={false} format={(v) => `${Math.round(v)}%`} />
+          <ScoreRing value={pct} max={100} size={36} stroke={4} color={b.ring} textColor={b.ring} scoreColored={false} format={(v) => `${Math.round(v)}%`} />
           <p className={big}>
             {result.correct}
-            <span className="text-[14px] font-medium text-navy-400"> / {total}</span>
+            <span className="text-[12.5px] font-medium text-navy-400"> / {total}</span>
           </p>
         </div>
       </Cell>
       <Cell i={1} label="Marks" sub={`Score ${result.score} of ${result.maxScore}`}>
-        <p className="flex items-center gap-4 font-display text-[20px] font-bold tabular-nums">
-          <span className="inline-flex items-center gap-1 text-success-600" title="Correct">
-            <Check className="h-4 w-4" strokeWidth={3} />
+        <p className="flex items-center gap-2.5 font-display text-[16px] font-bold tabular-nums sm:gap-3.5 sm:text-[18px]">
+          <span className="inline-flex items-center gap-0.5 text-success-600" title="Correct">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
             {result.correct}
           </span>
-          <span className="inline-flex items-center gap-1 text-danger-600" title="Incorrect">
-            <X className="h-4 w-4" strokeWidth={3} />
+          <span className="inline-flex items-center gap-0.5 text-danger-600" title="Incorrect">
+            <X className="h-3.5 w-3.5" strokeWidth={3} />
             {result.incorrect}
           </span>
-          <span className="inline-flex items-center gap-1 text-navy-400" title="Not answered">
-            <Minus className="h-4 w-4" strokeWidth={3} />
+          <span className="inline-flex items-center gap-0.5 text-navy-400" title="Not answered">
+            <Minus className="h-3.5 w-3.5" strokeWidth={3} />
             {result.unattempted}
           </span>
         </p>
       </Cell>
-      <Cell i={2} label="Course average" sub={others ? `avg · high ${Math.round(compare.peers.highest)}% · low ${Math.round(compare.peers.lowest)}%` : "No other student has taken this test yet"}>
+      <Cell i={2} label="Course average" sub={others ? `avg · high ${Math.round(compare.peers.highest)}% · low ${Math.round(compare.peers.lowest)}%` : "No other attempts yet"}>
         <p className={big}>{others ? `${Math.round(compare.peers.average)}%` : "—"}</p>
       </Cell>
       <Cell i={3} label="Time" sub={`of ${Math.round(result.durationSeconds / 60)} min`}>
@@ -263,17 +275,17 @@ function TopicBreakdown({ compare, questions }: { compare: TestCompare; question
   const topics = compare.topics ?? [];
   if (!topics.length) return null;
   return (
-    <section id="question-detail" className="no-hover scroll-mt-20 rounded-2xl border border-navy-100 bg-white shadow-card">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left">
+    <section id="question-detail" className="no-hover scroll-mt-20 rounded-xl border border-navy-100 bg-white shadow-card sm:rounded-2xl">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left sm:px-5 sm:py-3.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500">
-          Topic breakdown <span className="ml-1.5 font-normal normal-case tracking-normal text-navy-400">weakest first · target from the course average</span>
+          Topic breakdown <span className="ml-1.5 hidden font-normal normal-case tracking-normal text-navy-400 sm:inline">weakest first · target from the course average</span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-navy-600">
+        <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-navy-600">
           {topics.length} {topics.length === 1 ? "topic" : "topics"} {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </span>
       </button>
       {open && (
-        <div className="px-2 pb-3 sm:px-3">
+        <div className="px-2 pb-2 sm:px-3 sm:pb-3">
           <div className="hidden grid-cols-[minmax(140px,1.1fr)_minmax(160px,1.2fr)_minmax(120px,1.3fr)_72px_104px] gap-4 border-b border-navy-100 px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-400 md:grid">
             <span>Topic</span>
             <span>Marks</span>
@@ -287,7 +299,7 @@ function TopicBreakdown({ compare, questions }: { compare: TestCompare; question
             return (
               <div
                 key={t.id}
-                className={cn("grid grid-cols-2 items-center gap-x-4 gap-y-2 rounded-xl px-3 py-3.5 md:grid-cols-[minmax(140px,1.1fr)_minmax(160px,1.2fr)_minmax(120px,1.3fr)_72px_104px]", onTarget === false && "bg-warning-50/60")}
+                className={cn("grid grid-cols-2 items-center gap-x-3 gap-y-1.5 rounded-lg px-2.5 py-2.5 sm:px-3 sm:py-3 md:grid-cols-[minmax(140px,1.1fr)_minmax(160px,1.2fr)_minmax(120px,1.3fr)_72px_104px]", onTarget === false && "bg-warning-50/60")}
               >
                 <div className="col-span-2 min-w-0 md:col-span-1">
                   <p className="truncate text-[14px] font-semibold text-navy-900">{t.name}</p>
@@ -425,14 +437,14 @@ function QuestionDetail({
   ];
 
   return (
-    <section id="question-detail" className="no-hover scroll-mt-20 rounded-2xl border border-navy-100 bg-white shadow-card">
+    <section id="question-detail" className="no-hover scroll-mt-20 rounded-xl border border-navy-100 bg-white shadow-card sm:rounded-2xl">
       {/* Dropdown header, like Topic breakdown */}
-      <div className="flex items-center gap-2 px-5 py-4">
-        <button type="button" onClick={() => setSectionOpen((o) => !o)} aria-expanded={sectionOpen} className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left">
+      <div className="flex items-center gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3.5">
+        <button type="button" onClick={() => setSectionOpen((o) => !o)} aria-expanded={sectionOpen} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
           <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-navy-500">
-            Question detail <span className="ml-1.5 font-normal normal-case tracking-normal text-navy-400">answer sheet, then each question with its answer</span>
+            Question detail <span className="ml-1.5 hidden font-normal normal-case tracking-normal text-navy-400 sm:inline">answer sheet, then each question with its answer</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-navy-600">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-navy-600">
             {total} {total === 1 ? "question" : "questions"} {sectionOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </span>
         </button>
@@ -440,7 +452,7 @@ function QuestionDetail({
           <button
             type="button"
             onClick={() => setOpenTopics(allOpen ? new Set() : new Set(groups.map((g) => g.topic)))}
-            className="shrink-0 rounded-lg px-2.5 py-1 text-[12.5px] font-medium text-royal-700 transition-colors hover:bg-royal-50"
+            className="shrink-0 rounded-lg px-2 py-1 text-[12px] font-medium text-royal-700 transition-colors hover:bg-royal-50"
           >
             {allOpen ? "Collapse all" : "Expand all"}
           </button>
@@ -450,15 +462,15 @@ function QuestionDetail({
       {sectionOpen && (
       <div className="border-t border-navy-100">
         {/* Answer sheet */}
-        <div className="border-b border-navy-100 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <p className="text-[14px] font-semibold text-navy-900">
+        <div className="border-b border-navy-100 p-3 sm:p-4">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <p className="text-[13.5px] font-semibold text-navy-900">
               Answer sheet{" "}
               <span className="ml-1.5 font-normal text-navy-500">
                 {counts.correct} of {total} correct · {total ? Math.round((counts.correct / total) * 100) : 0}%
               </span>
             </p>
-            <div role="tablist" aria-label="Show questions" className="flex flex-wrap gap-1.5">
+            <div role="tablist" aria-label="Show questions" className="flex flex-wrap gap-1">
               {filters.map((f) => (
                 <button
                   key={f.k}
@@ -466,7 +478,7 @@ function QuestionDetail({
                   aria-selected={filter === f.k}
                   onClick={() => setFilter(f.k)}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/50",
+                    "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/50",
                     filter === f.k ? "bg-royal-50 text-royal-700 ring-1 ring-inset ring-royal-200" : "text-navy-600 hover:bg-navy-50",
                   )}
                 >
@@ -476,7 +488,7 @@ function QuestionDetail({
               ))}
             </div>
           </div>
-          <div className="mt-3.5 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {questions.map((q) => {
               const s = statusOf(q);
               const dim = filter !== "all" && filter !== s;
@@ -487,7 +499,7 @@ function QuestionDetail({
                   onClick={() => jumpTo(q)}
                   title={`Question ${q.number}: ${s === "correct" ? "correct" : s === "wrong" ? "incorrect" : "not answered"}`}
                   className={cn(
-                    "grid h-9 min-w-9 place-items-center rounded-lg px-1.5 text-[13px] font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60 focus-visible:ring-offset-1",
+                    "grid h-8 min-w-8 place-items-center rounded-lg px-1.5 text-[12.5px] font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60 focus-visible:ring-offset-1",
                     CHIP[s],
                     dim && "opacity-25",
                     open.has(q.id) && "ring-2 ring-royal-500 ring-offset-2",
@@ -526,7 +538,7 @@ function QuestionDetail({
                 onClick={() => toggleTopic(g.topic)}
                 aria-expanded={isOpen}
                 className={cn(
-                  "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-navy-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal-500/50 sm:px-5",
+                  "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-navy-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal-500/50 sm:gap-3 sm:px-5 sm:py-3",
                   isOpen ? "border-b border-navy-100 bg-surface/70" : "bg-white",
                 )}
               >
@@ -619,54 +631,53 @@ const STATUS_LOOK: Record<Status, { bar: string; chip: string; icon: React.React
 function QuestionCard({ q, s, cohort }: { q: ReviewedQuestion; s: Status; cohort: QuestionCohort | null }) {
   const look = STATUS_LOOK[s];
   return (
-    <div className="px-3 pb-3 sm:px-4 lg:pl-[68px] lg:pr-6">
-      <div className="relative overflow-hidden rounded-xl border border-navy-100 bg-white shadow-[0_6px_18px_-14px_rgba(28,37,65,0.28)]">
-        <span className={cn("absolute inset-y-0 left-0 w-1", look.bar)} aria-hidden />
+    <div className="relative border-t border-navy-100 bg-white">
+      <span className={cn("absolute inset-y-0 left-0 w-1", look.bar)} aria-hidden />
 
-        {/* Result, inline answer summary and details */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-navy-100 bg-surface/60 py-2 pl-4 pr-3">
-          <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset", look.chip)}>
-            {look.icon} {look.title}
-          </span>
-          <span className="text-[12px] font-semibold text-navy-800">Q{q.number}</span>
-          <span className="inline-flex flex-wrap items-center gap-1 text-[11.5px] text-navy-500">
-            <span>·</span>
-            {q.selected ? (
+      {/* Result, inline answer summary and details */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-navy-100 bg-surface/60 py-2 pl-4 pr-3 sm:px-5 lg:pl-[68px] lg:pr-6">
+        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset", look.chip)}>
+          {look.icon} {look.title}
+        </span>
+        <span className="text-[12px] font-semibold text-navy-800">Q{q.number}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 text-[11.5px] text-navy-500">
+          <span>·</span>
+          {q.selected ? (
+            <span>
+              Chose{" "}
+              <b className={cn("font-semibold", s === "correct" ? "text-success-700" : "text-danger-600")}>{formatKeys(q.selected)}</b>
+            </span>
+          ) : (
+            <span className="font-medium text-warning-800">Blank</span>
+          )}
+          {s !== "correct" && (
+            <>
+              <span>·</span>
               <span>
-                Chose{" "}
-                <b className={cn("font-semibold", s === "correct" ? "text-success-700" : "text-danger-600")}>{formatKeys(q.selected)}</b>
+                Ans <b className="font-semibold text-success-700">{formatKeys(q.correctOption)}</b>
               </span>
-            ) : (
-              <span className="font-medium text-warning-800">Blank</span>
-            )}
-            {s !== "correct" && (
-              <>
-                <span>·</span>
-                <span>
-                  Ans <b className="font-semibold text-success-700">{formatKeys(q.correctOption)}</b>
-                </span>
-              </>
-            )}
-            {cohort && (
-              <>
-                <span>·</span>
-                <span>{Math.round(cohort.right)}% right</span>
-              </>
-            )}
+            </>
+          )}
+          {cohort && (
+            <>
+              <span>·</span>
+              <span>{Math.round(cohort.right)}% right</span>
+            </>
+          )}
+        </span>
+        <span className="ml-auto flex flex-wrap items-center gap-1 text-[11px] font-medium text-navy-600">
+          <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">{q.topic}</span>
+          <span className={cn("rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100", DIFF_CLASS[q.difficulty])}>{DIFF_LABEL[q.difficulty]}</span>
+          <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">
+            {q.marks} {q.marks === 1 ? "mark" : "marks"}
           </span>
-          <span className="ml-auto flex flex-wrap items-center gap-1 text-[11px] font-medium text-navy-600">
-            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">{q.topic}</span>
-            <span className={cn("rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100", DIFF_CLASS[q.difficulty])}>{DIFF_LABEL[q.difficulty]}</span>
-            <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">
-              {q.marks} {q.marks === 1 ? "mark" : "marks"}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">
-              <Clock className="h-3 w-3 text-navy-400" /> {formatDuration(q.timeSpent)}
-            </span>
+          <span className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 ring-1 ring-inset ring-navy-100">
+            <Clock className="h-3 w-3 text-navy-400" /> {formatDuration(q.timeSpent)}
           </span>
-        </div>
+        </span>
+      </div>
 
-        <div className="space-y-2.5 py-3 pl-4 pr-3 sm:pr-4">
+      <div className="space-y-2.5 py-2.5 pl-4 pr-3 sm:px-5 sm:py-3 lg:pl-[68px] lg:pr-6">
           {/* Question */}
           <div className="flex items-start gap-2.5">
             <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-md bg-accent-400 px-1 text-[11.5px] font-bold leading-none text-white">Q{q.number}</span>
@@ -723,18 +734,7 @@ function QuestionCard({ q, s, cohort }: { q: ReviewedQuestion; s: Status; cohort
           </ul>
 
           {/* Explanation */}
-          {(q.explanation || q.explanationHtml) && (
-            <div className="rounded-lg border border-royal-100 bg-gradient-to-br from-royal-50/80 to-white px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-navy-900">
-                <span className="grid h-5 w-5 place-items-center rounded-md bg-royal-600 text-white">
-                  <Lightbulb className="h-3 w-3" />
-                </span>
-                Why {formatKeys(q.correctOption)} {q.correctOption.length > 1 ? "are" : "is"} correct
-              </p>
-              <QuestionContent html={q.explanationHtml} text={q.explanation} className="mt-1 text-[12.5px] leading-snug text-navy-700" />
-            </div>
-          )}
-        </div>
+          <ExplanationToggle correctOption={q.correctOption} html={q.explanationHtml} text={q.explanation} />
       </div>
     </div>
   );
@@ -749,7 +749,7 @@ function QuestionRow({ q, cohort, open, onToggle }: { q: ReviewedQuestion; cohor
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="grid w-full grid-cols-[40px_20px_minmax(0,1fr)_auto_18px] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-navy-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal-500/50 sm:px-5 lg:grid-cols-[44px_24px_minmax(0,1fr)_84px_220px_84px_20px]"
+        className="grid w-full grid-cols-[36px_18px_minmax(0,1fr)_auto_16px] items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-navy-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal-500/50 sm:px-5 lg:grid-cols-[44px_24px_minmax(0,1fr)_84px_220px_84px_20px] lg:gap-3"
       >
         <span className={cn("grid h-8 w-8 place-items-center rounded-lg border bg-white text-[13px] font-semibold tabular-nums", NUM_BOX[s])}>{q.number}</span>
         <span aria-label={s}>

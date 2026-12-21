@@ -20,7 +20,7 @@ export function ExamPreview() {
     <section id="exam-preview" className="scroll-mt-16 bg-white py-16 sm:py-20">
       <div className="container grid items-center gap-8 sm:gap-12 lg:grid-cols-[1fr_1.05fr] lg:gap-12">
         <div>
-          <SectionHeading align="left" eyebrow="The test screen" title="Feels like the real exam" description="Practise in the same format you will face on exam day, so nothing surprises you on the big day." />
+          <SectionHeading align="left" eyebrow="The test screen" title="Feels like the real exam" description="Same format as exam day." />
           {/* Two per row at every width; on phones the icon sits above the text. */}
           <ul className="mt-8 grid grid-cols-2 gap-3">
             {POINTS.map((p) => (

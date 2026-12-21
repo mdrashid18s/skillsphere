@@ -6,7 +6,9 @@ import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { adminNotesService, type NoteInput, type NoteItem } from "@/services/extras.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
+import { DataTable } from "@/components/admin/DataTable";
+import { SelectMenu } from "@/components/common/SelectMenu";
+import { usePageSearch } from "@/contexts/PageSearchContext";
 import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
@@ -85,42 +87,58 @@ function NoteForm({ catalog, initial, onSaved, onCancel }: { catalog: AdminCatal
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div>
-          <label className={label} htmlFor="nf-owner">Class or exam</label>
-          <select id="nf-owner" value={owner} onChange={(e) => { setOwner(e.target.value); setSubjectId(""); setTopicId(""); }} className={cn(input, errors.owner && "border-danger-500")}>
-            <option value="">Choose…</option>
-            <optgroup label="Entrance exams">
-              {catalog.exams.map((x) => (
-                <option key={x.id} value={`entrance:${x.id}`}>{x.shortName}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Classes">
-              {[...catalog.classes].sort((a, b) => a.level - b.level).map((x) => (
-                <option key={x.id} value={`class:${x.id}`}>{x.name}</option>
-              ))}
-            </optgroup>
-          </select>
+          <span className={label}>Class or exam</span>
+          <SelectMenu
+            size="sm"
+            ariaLabel="Class or exam"
+            value={owner}
+            onChange={(v) => {
+              setOwner(v);
+              setSubjectId("");
+              setTopicId("");
+            }}
+            buttonClassName={errors.owner ? "border-danger-500" : undefined}
+            options={[
+              { value: "", label: "Choose…" },
+              ...catalog.exams.map((x) => ({ value: `entrance:${x.id}`, label: x.shortName, hint: "Exam" })),
+              ...[...catalog.classes].sort((a, b) => a.level - b.level).map((x) => ({ value: `class:${x.id}`, label: x.name, hint: "Class" })),
+            ]}
+          />
           {errors.owner && <p className="mt-1 text-xs text-danger-600">{errors.owner}</p>}
         </div>
         <div>
-          <label className={label} htmlFor="nf-subject">Subject (optional)</label>
-          <select id="nf-subject" value={subjectId} disabled={!subjects.length} onChange={(e) => { setSubjectId(e.target.value); setTopicId(""); }} className={input}>
-            <option value="">All subjects</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
+          <span className={label}>Subject (optional)</span>
+          <SelectMenu
+            size="sm"
+            ariaLabel="Subject"
+            value={subjectId}
+            onChange={(v) => {
+              setSubjectId(v);
+              setTopicId("");
+            }}
+            className={cn(!subjects.length && "pointer-events-none opacity-60")}
+            options={[
+              { value: "", label: "All subjects" },
+              ...subjects.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
           {errors.subjectId && <p className="mt-1 text-xs text-danger-600">{errors.subjectId}</p>}
         </div>
         <div>
-          <label className={label} htmlFor="nf-topic">Chapter / topic (optional)</label>
-          <select id="nf-topic" value={topicId} disabled={!topics.length} onChange={(e) => setTopicId(e.target.value)} className={input}>
-            <option value="">Whole subject</option>
-            {topics.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
+          <span className={label}>Chapter / topic (optional)</span>
+          <SelectMenu
+            size="sm"
+            ariaLabel="Chapter / topic"
+            value={topicId}
+            onChange={setTopicId}
+            className={cn(!topics.length && "pointer-events-none opacity-60")}
+            options={[
+              { value: "", label: "Whole subject" },
+              ...topics.map((t) => ({ value: t.id, label: t.name })),
+            ]}
+          />
         </div>
       </div>
 
@@ -194,7 +212,7 @@ export default function AdminNotesPage() {
   const confirm = useConfirm();
   const catalog = useAsync(() => adminService.catalog(), []);
   const { data, loading, error, reload, setData } = useAsync(() => adminNotesService.list(), []);
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search title, subject or chapter");
   const [owner, setOwner] = useState("all");
   const [editing, setEditing] = useState<NoteItem | "new" | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -236,21 +254,26 @@ export default function AdminNotesPage() {
     <RequirePermission perm="notes">
       <PageHeader
         title="Notes"
-        description="Chapter-wise notes for each class and exam, written here or uploaded as PDF."
-        action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>Add notes</Button>}
+        description="Chapter-wise PDF & notes."
+        action={<Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>Add notes</Button>}
       />
       <Card>
-        <div className="flex flex-col gap-3 border-b border-navy-100 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <SearchInput value={q} onChange={setQ} placeholder="Search title, subject or chapter" />
-          <select value={owner} onChange={(e) => setOwner(e.target.value)} className={selectSm} aria-label="Class or exam">
-            <option value="all">All classes & exams</option>
-            {owners.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
+        <div className="flex items-center justify-end border-b border-navy-100 p-3 sm:p-4">
+          <SelectMenu
+            size="sm"
+            align="right"
+            value={owner}
+            onChange={setOwner}
+            ariaLabel="Class or exam"
+            className="w-full sm:w-52"
+            options={[
+              { value: "all", label: "All classes & exams" },
+              ...owners.map((o) => ({ value: o, label: o })),
+            ]}
+          />
         </div>
         {loading ? (
-          <CardSkeleton lines={6} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading notes…" lines={6} className="border-0 shadow-none" />
         ) : error ? (
           <div className="p-4">
             <ErrorState message={error.message} onRetry={reload} />
@@ -334,7 +357,7 @@ export default function AdminNotesPage() {
         ) : editing && catalog.error ? (
           <ErrorState message={catalog.error.message} onRetry={catalog.reload} />
         ) : (
-          editing && <CardSkeleton lines={6} className="border-0 p-0 shadow-none" />
+          editing && <CardSkeleton label="Loading note…" lines={6} className="border-0 p-0 shadow-none" />
         )}
       </Modal>
     </RequirePermission>

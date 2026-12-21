@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/dashboard/StudentShell";
 export default function AdminCoursesPage() {
   return (
     <RequirePermission perm="courses">
-      <PageHeader title="All Courses" description="Every school class and entrance exam with its students. Open a course to see who is in it." />
+      <PageHeader title="All Courses" description="Every class and exam with its students." />
       <CoursesCard />
     </RequirePermission>
   );

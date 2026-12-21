@@ -104,11 +104,18 @@ class SubscriptionTest extends TestCase
         $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->examSelection('jee-main'))->assertStatus(402);
     }
 
+    private function activatePlan(Plan $plan): void
+    {
+        $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $plan->id])->assertCreated();
+        $sub = Subscription::query()->where('user_id', $this->student->id)->where('status', Subscription::PENDING)->latest('id')->firstOrFail();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/subscriptions/{$sub->id}/approve")->assertOk();
+    }
+
     public function test_a_package_gives_a_fixed_number_of_tests(): void
     {
         $plan = $this->plan('jee-main');
         $plan->update(['test_count' => 2]);
-        $this->actingAs($this->admin)->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $plan->id])->assertCreated();
+        $this->activatePlan($plan);
 
         // The package's 2 tests, then locked.
         $this->takeTest($this->examSelection());
@@ -122,13 +129,20 @@ class SubscriptionTest extends TestCase
         $this->assertSame(2, $package->attempts()->count());
     }
 
-    public function test_buying_the_package_again_adds_more_tests(): void
+    public function test_buying_an_upgrade_or_additional_package_adds_more_tests(): void
     {
         $this->actingAs($this->admin)->putJson('/api/v1/admin/free-tests', ['limit' => 0])->assertOk();
-        $plan = $this->plan('neet');
-        $plan->update(['test_count' => 3]);
-        $this->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $plan->id])->assertCreated();
-        $this->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $plan->id])->assertCreated();
+        $examId = EntranceExam::query()->where('slug', 'neet')->value('id');
+        $basic = Plan::query()->where('entrance_exam_id', $examId)->where('includes_pyq', false)->firstOrFail();
+        $upgrade = Plan::query()->where('entrance_exam_id', $examId)->where('includes_pyq', true)->firstOrFail();
+        $basic->update(['test_count' => 3]);
+        $upgrade->update(['test_count' => 3]);
+
+        // Direct admin plan grant endpoint is disabled: plans must be purchased.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $basic->id])->assertNotFound();
+
+        $this->activatePlan($basic);
+        $this->activatePlan($upgrade);
 
         $left = collect($this->actingAs($this->student)->getJson('/api/v1/subscription')->json('data.active'))->sum('testsLeft');
         $this->assertSame(6, $left);

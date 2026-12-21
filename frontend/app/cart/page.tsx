@@ -44,6 +44,14 @@ export default function CartPage() {
   const ids = plans.map((p) => p.id);
   const idsKey = ids.join(",");
 
+  // Back from Razorpay's redirect after a failed payment (PAYMENT_CANCEL_URL ?payment=failed&reason=…).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("payment") !== "failed") return;
+    setResult({ kind: "failed", amount: 0, packages: [], reason: q.get("reason") || "The payment could not be completed.", paymentId: q.get("paymentId") ?? undefined });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   // Drop packages that no longer exist or that the student already has.
   useEffect(() => {
     if (!summary) return;
@@ -133,7 +141,7 @@ export default function CartPage() {
       }
       cart.clear();
       track({ category: "payment", action: "paid", status: "success", label: names.join(", "), data: { planIds: ids, amount: total } });
-      setResult({ kind: "success", amount: total, packages: names, paymentId: paid.paymentId, receiptId: order.subscriptionIds?.[0] ?? order.subscriptionId });
+      setResult({ kind: "success", amount: total, packages: names, paymentId: paid.paymentId, receiptId: order.subscriptionIds?.[0] ?? order.subscriptionId, returnUrl: order.returnUrl });
     } catch (e) {
       const reason = e instanceof Error ? e.message : "The payment could not be completed.";
       if (orderId) void paymentService.cancel(orderId, reason).catch(() => undefined);
@@ -161,31 +169,31 @@ export default function CartPage() {
 
   return (
     <>
-      <PageHeader title="Cart" description="Review your packages, apply a coupon and pay securely." />
-      <Link href="/subscription?all=1#packages" className="-mt-2 mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
+      <PageHeader title="Cart" description="Review and pay" />
+      <Link href="/subscription?all=1#packages" className="-mt-2 mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
         <ArrowLeft className="h-4 w-4" /> Continue choosing packages
       </Link>
 
       {loading && !summary ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <CardSkeleton lines={4} />
           <CardSkeleton lines={6} />
         </div>
       ) : error || !summary ? (
         <ErrorState message={error?.message ?? "Couldn’t load your cart."} onRetry={reload} />
       ) : !plans.length ? (
-        <div className="no-hover rounded-2xl border border-navy-100 bg-white px-6 py-14 text-center shadow-card">
+        <div className="no-hover rounded-2xl border border-navy-100 bg-white px-5 py-10 text-center shadow-card">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-royal-50 text-royal-700 ring-1 ring-inset ring-royal-100">
             <ShoppingCart className="h-6 w-6" />
           </span>
           <h2 className="mt-4 font-display text-[18px] font-semibold text-navy-900">Your cart is empty</h2>
-          <p className="mx-auto mt-1 max-w-sm text-[14px] text-navy-500">Add a test package for your class or entrance exam to get started.</p>
+          <p className="mx-auto mt-1 max-w-sm text-[14px] text-navy-500">Add a package</p>
           <ButtonLink href="/subscription?all=1#packages" className="mt-5" leftIcon={<Plus />}>
             Browse packages
           </ButtonLink>
         </div>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* Packages */}
           <section className="space-y-3">
             <p className="text-[13px] font-medium text-navy-500">

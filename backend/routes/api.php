@@ -24,6 +24,7 @@ use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\SectionHandoffController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\BadgeController;
 use App\Http\Controllers\CatalogController;
@@ -41,12 +42,14 @@ use App\Http\Controllers\PublishedTestController;
 use App\Http\Controllers\PyqController;
 use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\ResultController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\StreakController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SupportTicketController;
 use App\Models\Question;
 use App\Models\QuestionType;
 use App\Services\Catalog\CatalogManagementService;
+use App\Support\IdCipher;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -61,6 +64,7 @@ Route::prefix('v1')->group(function () {
     // ---------------------------------------------------------------- public catalog (marketing pages)
     Route::get('public/catalog', [PublicCatalogController::class, 'index']);
     Route::get('public/catalog/{category}/{slug}', [PublicCatalogController::class, 'show'])->whereIn('category', ['class', 'entrance'])->where('slug', '[a-z0-9-]+');
+    Route::get('public/search', [SearchController::class, 'publicIndex'])->middleware('throttle:60,1');
 
     // ---------------------------------------------------------------- contact us (public)
     Route::get('public/contact', [ContactController::class, 'show']);
@@ -84,6 +88,8 @@ Route::prefix('v1')->group(function () {
         Route::post('password/forgot', [PasswordController::class, 'forgot'])->withoutMiddleware('throttle:auth')->middleware('throttle:otp-resend')->name('auth.password.forgot');
         Route::post('password/reset', [PasswordController::class, 'reset'])->name('auth.password.reset');
         Route::post('2fa/verify', [TwoFactorController::class, 'verify'])->name('auth.2fa.verify');
+        // The Classes / Entrance site trades a one-time code from the main site for its own sign-in.
+        Route::post('handoff/redeem', [SectionHandoffController::class, 'redeem'])->withoutMiddleware('throttle:auth')->middleware('throttle:handoff')->name('auth.handoff.redeem');
     });
 
     // Razorpay → server notification (signed with the webhook secret, no user token).
@@ -91,17 +97,21 @@ Route::prefix('v1')->group(function () {
     Route::post('track', [ActivityController::class, 'store'])->middleware('throttle:track');
 
     Route::post('payments/razorpay/webhook', [SubscriptionController::class, 'webhook'])->middleware('throttle:60,1');
+    // Razorpay's redirect after paying (RAZORPAY_CALLBACK_URL): back to the website's return / cancel page.
+    Route::post('payments/razorpay/callback', [SubscriptionController::class, 'callback'])->middleware('throttle:60,1')->name('payments.razorpay.callback');
 
     // view.as: an admin reading a student's own pages, read-only (App\Http\Middleware\ViewAsStudent).
     Route::middleware(['auth:sanctum', 'view.as'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/signout', [AuthController::class, 'signout']);
+        Route::post('auth/handoff', [SectionHandoffController::class, 'create'])->middleware('throttle:handoff');
         Route::put('auth/password', [PasswordController::class, 'change'])->middleware('throttle:auth');
         Route::post('auth/2fa/setup', [TwoFactorController::class, 'setup']);
         Route::post('auth/2fa/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:auth');
         Route::post('auth/2fa/disable', [TwoFactorController::class, 'disable'])->middleware('throttle:auth');
 
         Route::middleware('verified.api')->group(function () {
+            Route::get('search', [SearchController::class, 'index'])->middleware('throttle:60,1');
             Route::patch('profile', [ProfileController::class, 'update']);
             Route::get('profile/courses', [ProfileCourseController::class, 'index']);
             Route::put('profile/course', [ProfileCourseController::class, 'switch']);
@@ -119,14 +129,14 @@ Route::prefix('v1')->group(function () {
             Route::get('tests/config', [AttemptController::class, 'config']);
             Route::get('tests/modes', [AttemptController::class, 'modes']);
             Route::get('published-tests', [PublishedTestController::class, 'index']);
-            Route::get('published-tests/{test}', [PublishedTestController::class, 'show'])->whereNumber('test');
-            Route::post('published-tests/{test}/start', [PublishedTestController::class, 'start'])->whereNumber('test')->middleware('throttle:attempt-start');
-            Route::get('published-tests/{test}/leaderboard', [PublishedTestController::class, 'leaderboard'])->whereNumber('test');
+            Route::get('published-tests/{test}', [PublishedTestController::class, 'show'])->where('test', IdCipher::ROUTE_PATTERN);
+            Route::post('published-tests/{test}/start', [PublishedTestController::class, 'start'])->where('test', IdCipher::ROUTE_PATTERN)->middleware('throttle:attempt-start');
+            Route::get('published-tests/{test}/leaderboard', [PublishedTestController::class, 'leaderboard'])->where('test', IdCipher::ROUTE_PATTERN);
             Route::get('attempts', [AttemptController::class, 'index']);
             Route::get('attempts/active', [AttemptController::class, 'active']);
             Route::post('attempts', [AttemptController::class, 'store'])->middleware('throttle:attempt-start');
             Route::get('attempts/{attempt}', [AttemptController::class, 'show']);
-            Route::put('attempts/{attempt}/answers/{question}', [AttemptController::class, 'saveAnswer'])->whereNumber('question')->middleware('throttle:autosave');
+            Route::put('attempts/{attempt}/answers/{question}', [AttemptController::class, 'saveAnswer'])->where('question', IdCipher::ROUTE_PATTERN)->middleware('throttle:autosave');
             Route::post('attempts/{attempt}/submit', [AttemptController::class, 'submit']);
             Route::post('attempts/{attempt}/continue-here', [AttemptController::class, 'continueHere']);
             Route::post('attempts/{attempt}/focus-lost', [AttemptController::class, 'focusLost'])->middleware('throttle:autosave');
@@ -160,8 +170,8 @@ Route::prefix('v1')->group(function () {
             Route::post('badges/seen', [BadgeController::class, 'seen']);
             Route::get('skill-score', [InsightsController::class, 'skill']);
             Route::get('progress', [InsightsController::class, 'progress']);
-            Route::get('progress/subjects/{subject}', [InsightsController::class, 'progressSubject'])->whereNumber('subject');
-            Route::get('progress/topics/{topic}/mistakes', [InsightsController::class, 'topicMistakes'])->whereNumber('topic');
+            Route::get('progress/subjects/{subject}', [InsightsController::class, 'progressSubject'])->where('subject', IdCipher::ROUTE_PATTERN);
+            Route::get('progress/topics/{topic}/mistakes', [InsightsController::class, 'topicMistakes'])->where('topic', IdCipher::ROUTE_PATTERN);
 
             // ------------------------------------------------------------ subscription (student)
             Route::get('subscription', [SubscriptionController::class, 'show']);
@@ -172,7 +182,7 @@ Route::prefix('v1')->group(function () {
             Route::post('subscription/coupon', [SubscriptionController::class, 'coupon'])->middleware('throttle:attempt-start');
             Route::post('subscription/cart', [SubscriptionController::class, 'cart'])->middleware('throttle:attempt-start');
             Route::get('subscription/receipts', [SubscriptionController::class, 'receipts']);
-            Route::get('subscription/receipts/{subscription}', [SubscriptionController::class, 'receipt'])->whereNumber('subscription');
+            Route::get('subscription/receipts/{subscription}', [SubscriptionController::class, 'receipt'])->where('subscription', IdCipher::ROUTE_PATTERN);
 
             // ------------------------------------------------------------ in-app messages (bell)
             Route::get('notifications', [NotificationController::class, 'index']);
@@ -181,21 +191,21 @@ Route::prefix('v1')->group(function () {
             // ------------------------------------------------------------ Messages: student support tickets
             Route::get('support/tickets', [SupportTicketController::class, 'index']);
             Route::post('support/tickets', [SupportTicketController::class, 'store'])->middleware('throttle:contact');
-            Route::get('support/tickets/{ticket}', [SupportTicketController::class, 'show'])->whereNumber('ticket');
-            Route::post('support/tickets/{ticket}/messages', [SupportTicketController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1');
-            Route::post('support/tickets/{ticket}/close', [SupportTicketController::class, 'close'])->whereNumber('ticket');
+            Route::get('support/tickets/{ticket}', [SupportTicketController::class, 'show'])->where('ticket', IdCipher::ROUTE_PATTERN);
+            Route::post('support/tickets/{ticket}/messages', [SupportTicketController::class, 'reply'])->where('ticket', IdCipher::ROUTE_PATTERN)->middleware('throttle:30,1');
+            Route::post('support/tickets/{ticket}/close', [SupportTicketController::class, 'close'])->where('ticket', IdCipher::ROUTE_PATTERN);
 
             // ------------------------------------------------------------ admin (RBAC)
             Route::prefix('admin')->group(function () {
                 Route::get('analytics', [AdminController::class, 'analytics'])->middleware('permission:dashboard');
-                Route::get('overview', [AdminController::class, 'overview'])->middleware('permission:students');
+                Route::get('overview', [AdminController::class, 'overview'])->middleware('permission:team');
                 Route::get('students', [AdminController::class, 'students'])->middleware('permission:students');
                 Route::get('courses', [AdminController::class, 'courses'])->middleware('permission:courses.view,students.view');
                 Route::get('students/export', [ReportController::class, 'exportStudents'])->middleware(['permission:students.view', 'throttle:export']);
                 Route::get('revenue', [RevenueController::class, 'summary'])->middleware('permission:revenue');
-                Route::get('revenue/analytics', [RevenueController::class, 'analytics'])->middleware('permission:revenue.view,dashboard.view');
+                Route::get('revenue/analytics', [RevenueController::class, 'analytics'])->middleware('permission:revenue.view');
                 Route::get('revenue/payments', [RevenueController::class, 'payments'])->middleware('permission:revenue');
-                Route::get('revenue/payments/{payment}', [RevenueController::class, 'show'])->whereNumber('payment')->middleware('permission:revenue');
+                Route::get('revenue/payments/{payment}', [RevenueController::class, 'show'])->where('payment', IdCipher::ROUTE_PATTERN)->middleware('permission:revenue');
                 Route::post('revenue/sync', [RevenueController::class, 'sync'])->middleware('permission:revenue.update');
                 Route::get('revenue/export', [RevenueController::class, 'export'])->middleware(['permission:revenue.view', 'throttle:export']);
                 Route::get('activity', [ActivityController::class, 'index'])->middleware('permission:activity');
@@ -228,26 +238,28 @@ Route::prefix('v1')->group(function () {
                 });
                 Route::put('students/{student}/status', [AdminController::class, 'updateStudentStatus'])->middleware('permission:students');
                 Route::get('students/{student}/parent-report', [ParentReportController::class, 'show'])->middleware('permission:students');
-                Route::post('students/{student}/parent-report/pdf', [ParentReportController::class, 'storePdf'])->middleware('permission:students.view');
+                Route::post('students/{student}/parent-report/pdf', [ParentReportController::class, 'storePdf'])->middleware('permission:students.update');
                 Route::put('students/{student}/parent', [ParentReportController::class, 'update'])->middleware('permission:students');
 
                 // Messages: Queries (students' support tickets), Inquiries (Contact us from visitors) and the Contact page details
                 Route::middleware('permission:messages')->group(function () {
                     Route::get('support-tickets', [AdminSupportTicketController::class, 'index']);
-                    Route::get('support-tickets/{ticket}', [AdminSupportTicketController::class, 'show'])->whereNumber('ticket');
-                    Route::post('support-tickets/{ticket}/messages', [AdminSupportTicketController::class, 'reply'])->whereNumber('ticket');
-                    Route::put('support-tickets/{ticket}', [AdminSupportTicketController::class, 'update'])->whereNumber('ticket');
-                    Route::delete('support-tickets/{ticket}', [AdminSupportTicketController::class, 'destroy'])->whereNumber('ticket');
+                    Route::get('support-tickets/{ticket}', [AdminSupportTicketController::class, 'show'])->where('ticket', IdCipher::ROUTE_PATTERN);
+                    Route::post('support-tickets/{ticket}/messages', [AdminSupportTicketController::class, 'reply'])->where('ticket', IdCipher::ROUTE_PATTERN);
+                    Route::put('support-tickets/{ticket}', [AdminSupportTicketController::class, 'update'])->where('ticket', IdCipher::ROUTE_PATTERN);
+                    Route::delete('support-tickets/{ticket}', [AdminSupportTicketController::class, 'destroy'])->where('ticket', IdCipher::ROUTE_PATTERN);
                     Route::get('contact-messages', [ContactMessageController::class, 'index']);
                     Route::put('contact-messages/{message}', [ContactMessageController::class, 'update']);
                     Route::delete('contact-messages/{message}', [ContactMessageController::class, 'destroy']);
                     Route::get('contact-details', [ContactMessageController::class, 'details']);
                     Route::put('contact-details', [ContactMessageController::class, 'updateDetails']);
                 });
+                Route::get('results/attempts/{attempt}', [AdminController::class, 'attemptResult'])
+                    ->middleware('permission:results,test_logs,students');
                 Route::middleware('permission:results')->group(function () {
                     Route::get('results', [AdminController::class, 'results']);
                     Route::get('results/students', [AdminController::class, 'resultStudents']);
-                    Route::get('results/students/{student}', [AdminController::class, 'studentResults'])->whereNumber('student');
+                    Route::get('results/students/{student}', [AdminController::class, 'studentResults'])->where('student', IdCipher::ROUTE_PATTERN);
                 });
 
                 // Subscriptions, plans and the free-test allowance
@@ -258,7 +270,6 @@ Route::prefix('v1')->group(function () {
                     Route::post('subscriptions/{subscription}/cancel', [AdminSubscriptionController::class, 'cancel']);
                     Route::post('subscriptions/{subscription}/refund', [AdminSubscriptionController::class, 'refund']);
                 });
-                Route::post('students/{student}/subscriptions', [AdminSubscriptionController::class, 'grant'])->middleware('permission:subscriptions.add');
                 Route::middleware('permission:coupons')->group(function () {
                     Route::get('coupons', [CouponController::class, 'index']);
                     Route::post('coupons', [CouponController::class, 'store']);
@@ -266,7 +277,7 @@ Route::prefix('v1')->group(function () {
                     Route::put('coupons/{coupon}/status', [CouponController::class, 'updateStatus']);
                     Route::delete('coupons/{coupon}', [CouponController::class, 'destroy']);
                 });
-                // The plan list is also needed to give a student a plan.
+                // Plan list for super admin plan & subscription management.
                 Route::get('plans', [AdminSubscriptionController::class, 'plans'])->middleware('permission:plans.view,subscriptions.view,students.view');
                 Route::get('plans/meta', [AdminSubscriptionController::class, 'meta'])->middleware('permission:plans');
                 Route::get('plans/reset-preview', [AdminSubscriptionController::class, 'resetPreview'])->middleware('permission:plans');
@@ -285,28 +296,29 @@ Route::prefix('v1')->group(function () {
                 Route::get('catalog', [AdminCatalogController::class, 'index'])->middleware('permission:catalog.view,notes.view,questions.view,review.update,import.view,tests.view,test_settings.view');
                 Route::middleware('permission:catalog')->group(function () {
                     Route::post('catalog/{type}', [AdminCatalogController::class, 'store'])->whereIn('type', CatalogManagementService::TYPES);
-                    Route::put('catalog/{type}/{id}', [AdminCatalogController::class, 'update'])->whereIn('type', CatalogManagementService::TYPES)->whereNumber('id');
-                    Route::delete('catalog/{type}/{id}', [AdminCatalogController::class, 'destroy'])->whereIn('type', CatalogManagementService::TYPES)->whereNumber('id');
+                    Route::put('catalog/{type}/{id}', [AdminCatalogController::class, 'update'])->whereIn('type', CatalogManagementService::TYPES)->where('id', IdCipher::ROUTE_PATTERN);
+                    Route::put('catalog/{type}/{id}/status', [AdminCatalogController::class, 'updateStatus'])->whereIn('type', CatalogManagementService::TYPES)->where('id', IdCipher::ROUTE_PATTERN);
+                    Route::delete('catalog/{type}/{id}', [AdminCatalogController::class, 'destroy'])->whereIn('type', CatalogManagementService::TYPES)->where('id', IdCipher::ROUTE_PATTERN);
                 });
 
                 // Test rules & centralized curated tests
                 Route::get('test-rules', [AdminCatalogController::class, 'testRules'])->middleware('permission:test_settings.view,tests.view');
                 Route::middleware('permission:test_settings')->group(function () {
                     Route::put('test-rules', [AdminCatalogController::class, 'updateTestRules']);
-                    Route::put('test-rules/courses/{type}/{id}', [AdminCatalogController::class, 'updateCourseTestRules'])->whereIn('type', ['class', 'exam'])->whereNumber('id');
+                    Route::put('test-rules/courses/{type}/{id}', [AdminCatalogController::class, 'updateCourseTestRules'])->whereIn('type', ['class', 'exam'])->where('id', IdCipher::ROUTE_PATTERN);
                 });
                 Route::middleware('permission:tests')->group(function () {
                     Route::get('managed-tests', [ManagedTestController::class, 'index']);
                     Route::get('managed-tests/meta', [ManagedTestController::class, 'meta']);
                     Route::post('managed-tests', [ManagedTestController::class, 'store']);
-                    Route::get('managed-tests/{test}', [ManagedTestController::class, 'show'])->whereNumber('test');
-                    Route::get('managed-tests/{test}/preview', [ManagedTestController::class, 'preview'])->whereNumber('test');
-                    Route::put('managed-tests/{test}', [ManagedTestController::class, 'update'])->whereNumber('test');
-                    Route::delete('managed-tests/{test}', [ManagedTestController::class, 'destroy'])->whereNumber('test');
+                    Route::get('managed-tests/{test}', [ManagedTestController::class, 'show'])->where('test', IdCipher::ROUTE_PATTERN);
+                    Route::get('managed-tests/{test}/preview', [ManagedTestController::class, 'preview'])->where('test', IdCipher::ROUTE_PATTERN);
+                    Route::put('managed-tests/{test}', [ManagedTestController::class, 'update'])->where('test', IdCipher::ROUTE_PATTERN);
+                    Route::delete('managed-tests/{test}', [ManagedTestController::class, 'destroy'])->where('test', IdCipher::ROUTE_PATTERN);
                 });
                 Route::middleware('permission:tests.update')->group(function () {
-                    Route::post('managed-tests/{test}/publish', [ManagedTestController::class, 'publish'])->whereNumber('test');
-                    Route::post('managed-tests/{test}/unpublish', [ManagedTestController::class, 'unpublish'])->whereNumber('test');
+                    Route::post('managed-tests/{test}/publish', [ManagedTestController::class, 'publish'])->where('test', IdCipher::ROUTE_PATTERN);
+                    Route::post('managed-tests/{test}/unpublish', [ManagedTestController::class, 'unpublish'])->where('test', IdCipher::ROUTE_PATTERN);
                 });
 
                 // Question types (single / multiple correct): listed for the question editor too; the marking rule is set in Settings.
@@ -330,14 +342,15 @@ Route::prefix('v1')->group(function () {
 
                 // Review before publishing: reviewers (and the super admin) publish or send back with a reason.
                 Route::get('review/dashboard', [QuestionReviewController::class, 'dashboard'])->middleware('permission:review_dashboard');
-                Route::post('review/questions/{question}/publish', [QuestionReviewController::class, 'publish'])->whereNumber('question')->middleware('permission:review.update');
-                Route::post('review/questions/{question}/reject', [QuestionReviewController::class, 'reject'])->whereNumber('question')->middleware('permission:review.update');
+                Route::get('review/daily', [QuestionReviewController::class, 'daily'])->middleware('permission:review_dashboard');
+                Route::post('review/questions/{question}/publish', [QuestionReviewController::class, 'publish'])->where('question', IdCipher::ROUTE_PATTERN)->middleware('permission:review.update');
+                Route::post('review/questions/{question}/reject', [QuestionReviewController::class, 'reject'])->where('question', IdCipher::ROUTE_PATTERN)->middleware('permission:review.update');
                 Route::middleware('permission:review')->group(function () {
                     Route::get('review/questions', [QuestionReviewController::class, 'index']);
                     // Correct / delete: only while the question has not been used in a test (409 question_in_use).
-                    Route::get('review/questions/{question}', [QuestionReviewController::class, 'show'])->whereNumber('question');
-                    Route::put('review/questions/{question}', [QuestionReviewController::class, 'update'])->whereNumber('question');
-                    Route::delete('review/questions/{question}', [QuestionReviewController::class, 'destroy'])->whereNumber('question');
+                    Route::get('review/questions/{question}', [QuestionReviewController::class, 'show'])->where('question', IdCipher::ROUTE_PATTERN);
+                    Route::put('review/questions/{question}', [QuestionReviewController::class, 'update'])->where('question', IdCipher::ROUTE_PATTERN);
+                    Route::delete('review/questions/{question}', [QuestionReviewController::class, 'destroy'])->where('question', IdCipher::ROUTE_PATTERN);
                 });
                 // What every reviewer did: published / not published (with reasons), corrected (before → after), deleted.
                 Route::get('review/log', [ReviewLogController::class, 'index'])->middleware('permission:review_log');
@@ -351,9 +364,9 @@ Route::prefix('v1')->group(function () {
                     Route::post('staff/roles', [StaffRoleController::class, 'store']);
                     Route::put('staff/roles/{role:key}', [StaffRoleController::class, 'update']);
                     Route::delete('staff/roles/{role:key}', [StaffRoleController::class, 'destroy']);
-                    Route::get('staff/{user}', [StaffController::class, 'show'])->whereNumber('user');
+                    Route::get('staff/{user}', [StaffController::class, 'show'])->where('user', IdCipher::ROUTE_PATTERN);
                     Route::post('staff', [StaffController::class, 'store']);
-                    Route::put('staff/{user}', [StaffController::class, 'update'])->whereNumber('user');
+                    Route::put('staff/{user}', [StaffController::class, 'update'])->where('user', IdCipher::ROUTE_PATTERN);
                 });
 
                 Route::middleware('permission:adaptive')->group(function () {

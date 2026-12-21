@@ -25,8 +25,24 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/common/Badge";
+import type { ReactNode } from "react";
+import { Badge, StudentIdBadge } from "@/components/common/Badge";
 import type { TestLogAttempt, TestLogEvent } from "@/services/testLog.service";
+
+/** A student at the top of a page: the name, the grey (SS-…) id and what they are in (Class 10, an entrance exam). */
+export function StudentTitle({ name, code, courses, nameClassName }: { name: ReactNode; code?: string; courses?: string[]; nameClassName?: string }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+      <h1 className={`truncate font-display text-base font-bold leading-tight capitalize text-navy-900 sm:text-xl sm:leading-tight ${nameClassName ?? ""}`}>{name}</h1>
+      <StudentIdBadge id={code} />
+      {(courses ?? []).map((c) => (
+        <span key={c} className="inline-flex shrink-0 items-center rounded-md bg-royal-50 px-1.5 py-0.5 text-[11px] font-semibold text-royal-700 sm:text-xs">
+          {c}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** 75 → "1m 15s", 3700 → "1h 1m". */
 export const span = (seconds: number) => {

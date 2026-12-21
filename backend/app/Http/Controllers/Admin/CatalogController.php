@@ -36,6 +36,14 @@ class CatalogController extends Controller
         return $this->ok($this->catalog->save($type, $request->validated(), $id));
     }
 
+    /** PUT /admin/catalog/{type}/{id}/status { isActive } — Active / Inactive in one click. */
+    public function updateStatus(Request $request, string $type, int $id): JsonResponse
+    {
+        $data = $request->validate(['isActive' => ['required', 'boolean']]);
+
+        return $this->ok($this->catalog->setActive($type, $id, (bool) $data['isActive']));
+    }
+
     /** DELETE /admin/catalog/{type}/{id} */
     public function destroy(Request $request, string $type, int $id): JsonResponse
     {

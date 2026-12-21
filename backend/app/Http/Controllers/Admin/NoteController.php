@@ -25,7 +25,7 @@ class NoteController extends Controller
         $notes = Note::query()->with('subject:id,name', 'topic:id,name', 'schoolClass:id,name', 'entranceExam:id,short_name')
             ->when($f['category'] ?? null, fn ($q, $c) => $c === 'class' ? $q->whereNotNull('class_id') : $q->whereNotNull('entrance_exam_id'))
             ->when(isset($f['ownerId'], $f['category']), fn ($q) => $q->where($f['category'] === 'class' ? 'class_id' : 'entrance_exam_id', $f['ownerId']))
-            ->when($f['q'] ?? null, fn ($q, $s) => $q->where('title', 'like', '%'.$s.'%'))
+            ->when($f['q'] ?? null, fn ($q, $s) => $q->where('title', 'like', '%'.addcslashes($s, '%_\\').'%'))
             ->orderBy('class_id')->orderBy('entrance_exam_id')->orderBy('subject_id')->orderBy('display_order')->orderBy('id')
             ->limit(500)->get();
 

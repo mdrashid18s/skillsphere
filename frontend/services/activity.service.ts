@@ -1,6 +1,7 @@
 import { http } from "./http";
 
 export interface ActivityItem {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ userCode?: string;
   id: string;
   sessionId: string;
   userType: string;
@@ -66,6 +67,8 @@ export const activityService = {
 };
 
 export interface ActivityStudent {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */
+  code?: string;
   id: string;
   name: string;
   email: string;

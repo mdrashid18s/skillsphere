@@ -25,7 +25,7 @@ export default function HowItWorksPage() {
       label="How It Works"
       eyebrow="How it works"
       title="How SkillSphere works"
-      description="From choosing your course to a clear report after every test: here is what a student does and sees."
+      description="From sign-up to your report."
       seoName={TITLE}
     >
       <HowItWorks />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { withBase } from "@/utils/paths";
 
 const TRAIL_IMAGES = [
   "/ace/trail-1.svg",
@@ -168,7 +169,7 @@ export function AceSpotlightBanner({ courseName }: AceSpotlightBannerProps) {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={item.src}
+                src={withBase(item.src)}
                 alt=""
                 draggable={false}
                 className="h-full w-full object-cover"

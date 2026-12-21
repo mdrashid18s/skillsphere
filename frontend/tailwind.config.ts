@@ -138,8 +138,13 @@ const config: Config = {
       keyframes: {
         shimmer: { "100%": { transform: "translateX(100%)" } },
         float: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-8px)" } },
+        // Loaders appear after a short pause and fade in, so a fast load shows nothing and a slow one doesn't jump.
+        "fade-in": { "0%": { opacity: "0" }, "100%": { opacity: "1" } },
       },
       animation: {
+        "fade-in": "fade-in 0.3s ease-out 0.12s both",
+        // Whole-page loaders (session check): only if loading takes longer than half a second.
+        "fade-in-late": "fade-in 0.3s ease-out 0.5s both",
         shimmer: "shimmer 1.6s infinite",
         float: "float 6s ease-in-out infinite",
       },

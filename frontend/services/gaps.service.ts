@@ -30,7 +30,7 @@ export interface AdminCoupon {
 export type CouponInput = Omit<AdminCoupon, "id" | "planName" | "usedCount">;
 
 export const couponService = {
-  quote: (planId: string, code: string): Promise<CouponQuote> => http.post("/subscription/coupon", { planId: Number(planId), code }),
+  quote: (planId: string, code: string): Promise<CouponQuote> => http.post("/subscription/coupon", { planId, code }),
   list: (): Promise<AdminCoupon[]> => http.get("/admin/coupons"),
   save: (input: CouponInput, id?: string): Promise<AdminCoupon> => (id ? http.put(`/admin/coupons/${id}`, input) : http.post("/admin/coupons", input)),
   setStatus: (id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> => http.put(`/admin/coupons/${id}/status`, { isActive }),

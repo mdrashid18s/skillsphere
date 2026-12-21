@@ -23,7 +23,7 @@ export default function CoursesPage() {
       label="Explore Courses"
       eyebrow="Explore courses"
       title="Courses"
-      description="Pick your school class or your entrance exam. Every course has its own subjects, chapters and tests."
+      description="Pick your class or entrance exam."
       seoName={TITLE}
     >
       <Categories />

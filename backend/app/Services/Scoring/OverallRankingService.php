@@ -380,6 +380,7 @@ class OverallRankingService
     private function publicRow(array $s, User $viewer): array
     {
         return [
+            'userId' => (string) $s['userId'],
             'rank' => $s['rank'],
             'name' => $s['name'],
             'avatarUrl' => $s['avatarUrl'],

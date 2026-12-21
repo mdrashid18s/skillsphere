@@ -11,6 +11,7 @@ use App\Models\Test;
 use App\Models\TestAttempt;
 use App\Models\Topic;
 use App\Models\User;
+use App\Support\Section;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,25 @@ class ProgressService
         $exam = $profile?->target_exam
             ? ($this->examIdByName[(string) $profile->target_exam] ??= EntranceExam::query()->where('short_name', $profile->target_exam)->orWhere('name', $profile->target_exam)->value('id'))
             : null;
+
+        // On the Classes or the Entrance site: only a course of that kind — the profile's, else the one of
+        // the last test of that kind — never the other kind (see App\Support\Section).
+        $section = Section::for($user);
+        if ($section !== null) {
+            $isClass = $section === Section::CLASSES;
+            $own = $isClass ? $class : $exam;
+            if ($own) {
+                return [$isClass, (int) $own];
+            }
+            $column = $isClass ? 'tests.class_id' : 'tests.entrance_exam_id';
+            $lastOfKind = DB::table('test_results')->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
+                ->join('tests', 'tests.id', '=', 'test_attempts.test_id')
+                ->where('test_results.user_id', $user->id)->whereNotNull($column)
+                ->orderByDesc('test_attempts.submitted_at')->orderByDesc('test_results.id')
+                ->value($column);
+
+            return $lastOfKind ? [$isClass, (int) $lastOfKind] : null;
+        }
 
         // Switched in My Profile: exactly that course.
         if ($profile?->active_track === 'class' && $class) {

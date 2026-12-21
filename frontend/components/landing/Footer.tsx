@@ -117,7 +117,7 @@ export function Footer() {
             {/* The one action, centred at the bottom. */}
             {authed ? (
               <ButtonLink
-                href={isStudent ? "/test/start" : "/super-admin"}
+                href={isStudent ? "/test/start" : "/dashboard"}
                 variant="white"
                 size="lg"
                 className="mt-7 h-[52px] min-w-[220px] justify-center rounded-full px-8 text-[15px] shadow-[0_14px_30px_-12px_rgba(0,0,0,0.55)]"

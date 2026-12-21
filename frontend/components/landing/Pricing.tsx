@@ -26,7 +26,7 @@ export function Pricing() {
   return (
     <section id="pricing" className="scroll-mt-20 border-y border-navy-100 bg-surface py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Pricing" title="Start free. Pay only for your exam." description="Pay once for the class or exam you need. No monthly bills, no hidden charges." />
+        <SectionHeading eyebrow="Pricing" title="Start free. Pay only for your exam." description="One-time payment, no hidden charges." />
 
         {/* Free tests */}
         <div className="tone-success tint mx-auto mt-10 flex max-w-4xl flex-col gap-4 rounded-2xl border bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-6">

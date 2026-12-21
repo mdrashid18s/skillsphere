@@ -1,5 +1,6 @@
 import type { PyqQuestionItem } from "@/services/extras.service";
 import { formatKeys } from "./answerKeys";
+import { withBase } from "@/utils/paths";
 
 const A4 = { w: 595.28, h: 841.89 };
 const MARGIN_X = 44;
@@ -54,7 +55,7 @@ async function loadLogoPng(): Promise<{ dataUrl: string; ratio: number } | null>
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
       img.onerror = () => reject(new Error("Logo load failed"));
-      img.src = "/logo.png";
+      img.src = withBase("/logo.png");
     });
     const w = img.naturalWidth || 256;
     const h = img.naturalHeight || 256;

@@ -44,13 +44,13 @@ export function Hero() {
             <span className="text-royal-600 [text-shadow:0_0_18px_rgba(62,85,200,0.28)]">Score higher.</span>
           </h1>
           <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-navy-100/90 sm:mt-5 sm:text-lg">
-            Chapter-wise tests for your class and full mock papers for your entrance exam, with step-by-step solutions and a clear report after every test.
+            Chapter tests, mock papers and clear reports.
           </p>
 
           <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:flex-row sm:gap-3 [&>*:only-child]:col-span-2 max-sm:[&>*]:h-11 max-sm:[&>*]:gap-1.5 max-sm:[&>*]:px-2 max-sm:[&>*]:text-[14px]">
             {authed ? (
               <>
-                <ButtonLink href={student ? "/test/start" : "/super-admin"} size="lg" variant="accent" className="bg-royal-600 text-white shadow-[0_8px_22px_-12px_rgba(62,85,200,0.55)] hover:bg-royal-500 hover:text-white" leftIcon={student ? <PlayCircle className="h-4 w-4" /> : <LayoutDashboard className="h-4 w-4" />} rightIcon={<ArrowRight className="hidden h-4 w-4 sm:block" />}>
+                <ButtonLink href={student ? "/test/start" : "/dashboard"} size="lg" variant="accent" className="bg-royal-600 text-white shadow-[0_8px_22px_-12px_rgba(62,85,200,0.55)] hover:bg-royal-500 hover:text-white" leftIcon={student ? <PlayCircle className="h-4 w-4" /> : <LayoutDashboard className="h-4 w-4" />} rightIcon={<ArrowRight className="hidden h-4 w-4 sm:block" />}>
                   {student ? "Start a test" : "Open admin panel"}
                 </ButtonLink>
                 {student && (

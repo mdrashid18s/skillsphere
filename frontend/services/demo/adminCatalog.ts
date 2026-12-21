@@ -84,6 +84,18 @@ export function demoSaveCatalogItem<T extends CatalogType>(type: T, raw: Catalog
   return clone();
 }
 
+/** Active / Inactive in one click (mirrors PUT /admin/catalog/{type}/{id}/status). */
+export function demoSetCatalogStatus(type: CatalogType, id: string, isActive: boolean): AdminCatalog {
+  const c = demoAdminCatalog();
+  const item =
+    type === "topics"
+      ? c.subjects.flatMap((s) => s.topics).find((t) => t.id === id)
+      : (c[type] as { id: string }[]).find((x) => x.id === id);
+  if (!item) throw new ApiError(404, { message: "Item not found.", code: "not_found" });
+  Object.assign(item, { isActive });
+  return clone();
+}
+
 export function demoDeleteCatalogItem(type: CatalogType, id: string): AdminCatalog {
   const c = demoAdminCatalog();
   const inUse = (n: number, label: string) => {

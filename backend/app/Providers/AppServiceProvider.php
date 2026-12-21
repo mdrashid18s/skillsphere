@@ -13,6 +13,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Named limiters have independent counters (unnamed throttles on one route share a key).
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(10)->by('auth|'.$r->ip()));
+        // Moving between the sites, twice per move: its own allowance, so it never uses up the sign-in one.
+        RateLimiter::for('handoff', fn (Request $r) => Limit::perMinute(60)->by('handoff|'.($r->user()?->id ?? $r->ip())));
         RateLimiter::for('email-lookup', fn (Request $r) => Limit::perMinute(20)->by('lookup|'.$r->ip()));
         RateLimiter::for('otp-verify', fn (Request $r) => Limit::perMinute(10)->by('otp-verify|'.strtolower((string) $r->input('email')).'|'.$r->ip()));
         RateLimiter::for('otp-resend', fn (Request $r) => Limit::perMinute(3)->by('otp|'.strtolower((string) $r->input('email')).'|'.$r->ip()));

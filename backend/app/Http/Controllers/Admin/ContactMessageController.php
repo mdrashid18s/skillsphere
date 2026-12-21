@@ -31,7 +31,7 @@ class ContactMessageController extends Controller
         $items = ContactMessage::query()
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
-                $like = '%'.$search.'%';
+                $like = '%'.addcslashes($search, '%_\\').'%';
                 $q->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('message', 'like', $like));
             })
             ->latest('id')->limit(500)->get();

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+
+import { useRouter } from "@/hooks/useNavRouter";
 import { useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock, Crown, Eye, FileText, Pencil, Sparkles, Trash2, Trophy, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
@@ -15,15 +16,16 @@ import { PageHeader } from "@/components/dashboard/StudentShell";
 import { StatStrip, StatStripItem } from "@/components/dashboard/StatStrip";
 import { Card } from "@/components/common/Card";
 import { Button, ButtonLink } from "@/components/common/Button";
-import { Badge, DifficultyBadge } from "@/components/common/Badge";
+import { Badge, DifficultyBadge, StudentIdBadge } from "@/components/common/Badge";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { OptionImage, QuestionImage } from "@/components/common/RichText";
 import { QuestionContent } from "@/components/common/QuestionHtml";
 import { formatDate, formatDuration } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 export default function AdminManagedTestDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteParams<{ id: string }>();
   const toast = useToast();
   const detail = useAsync(() => managedTestService.get(id), [id]);
   const [tab, setTab] = useState<"participation" | "rankings" | "questions">("participation");
@@ -33,7 +35,7 @@ export default function AdminManagedTestDetailPage() {
   const { user } = useAuth();
   // A student's row opens their page in Test Results (all their tests and results), for members who may see it.
   const seesResults = can(user, "results");
-  const resultsHref = (studentId: string | undefined) => (seesResults && studentId ? `/super-admin/results/students/${studentId}` : null);
+  const resultsHref = (studentId: string | undefined) => (seesResults && studentId ? `/dashboard/results/students/${studentId}` : null);
 
   const togglePublish = async () => {
     if (!detail.data) return;
@@ -76,7 +78,7 @@ export default function AdminManagedTestDetailPage() {
     try {
       await managedTestService.remove(id);
       toast.success("Test deleted.");
-      router.push("/super-admin/tests");
+      router.push("/dashboard/tests");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Cannot delete this test.");
       setBusy(false);
@@ -86,13 +88,13 @@ export default function AdminManagedTestDetailPage() {
   return (
     <RequirePermission perm="tests">
       <div className="mb-4">
-        <Link href="/super-admin/tests" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900">
-          <ArrowLeft className="h-4 w-4" /> Back to Test Management
+        <Link href="/dashboard/tests" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900">
+          <ArrowLeft className="h-4 w-4" /> Back
         </Link>
       </div>
 
       {detail.loading && !detail.data ? (
-        <CardSkeleton lines={8} />
+        <CardSkeleton label="Loading test…" lines={8} />
       ) : detail.error || !detail.data ? (
         <ErrorState message={detail.error?.message ?? "Test not found."} onRetry={detail.reload} />
       ) : (
@@ -101,7 +103,7 @@ export default function AdminManagedTestDetailPage() {
           // Ranking rows carry the attempt, not the student: find the student through the participation list.
           const studentOfAttempt = new Map(participation.map((p) => [p.attemptId, p.studentId]));
           return (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <PageHeader
                 title={test.title}
                 // A short summary that fits on one line; the full description is in "Test details" just below.
@@ -124,19 +126,15 @@ export default function AdminManagedTestDetailPage() {
                     <ButtonLink
                       size="sm"
                       variant="outline"
-                      href={`/super-admin/test-preview/${id}`}
+                      href={`/dashboard/test-preview/${id}`}
                       leftIcon={<Eye className="h-3.5 w-3.5" />}
                       title="See the test screen exactly as students will see it (nothing is saved)"
                     >
                       Preview
                     </ButtonLink>
-                    <ButtonLink size="sm" variant="outline" href={`/super-admin/tests/${id}/edit`} leftIcon={<Pencil className="h-3.5 w-3.5" />}>
-                      Edit
-                    </ButtonLink>
-                    <Button size="sm" variant={test.status === "published" ? "outline" : "accent"} loading={busy} onClick={() => void togglePublish()}>
-                      {test.status === "published" ? "Unpublish" : "Publish Now"}
-                    </Button>
-                    {test.status !== "published" && test.attemptsCount === 0 && (
+                    {can(user, "tests.update") && <ButtonLink size="sm" variant="outline" href={`/dashboard/tests/${id}/edit`} leftIcon={<Pencil className="h-3.5 w-3.5" />}>Edit</ButtonLink>}
+                    {can(user, "tests.update") && <Button size="sm" variant={test.status === "published" ? "outline" : "accent"} loading={busy} onClick={() => void togglePublish()}>{test.status === "published" ? "Unpublish" : "Publish Now"}</Button>}
+                    {can(user, "tests.delete") && test.status !== "published" && test.attemptsCount === 0 && (
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void handleDelete()} className="text-danger-600 hover:bg-danger-50" aria-label="Delete test">
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -146,7 +144,7 @@ export default function AdminManagedTestDetailPage() {
               />
 
               {/* Everything about the test itself (the list page shows only an overview). */}
-              <Card className="p-5">
+              <Card className="p-3 sm:p-5">
                 <h2 className="font-display text-[15px] font-semibold text-navy-900">Test details</h2>
                 {test.description && <p className="mt-1 text-sm text-navy-500">{test.description}</p>}
                 <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -274,13 +272,16 @@ export default function AdminManagedTestDetailPage() {
                               className={cn("group hover:bg-surface/60", open && "cursor-pointer")}
                             >
                               <td className="px-4 py-3">
-                                {open ? (
-                                  <Link href={open} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy-900 group-hover:text-royal-700 group-hover:underline">
-                                    {p.studentName}
-                                  </Link>
-                                ) : (
-                                  <p className="font-semibold text-navy-900">{p.studentName}</p>
-                                )}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {open ? (
+                                    <Link href={open} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy-900 group-hover:text-royal-700 group-hover:underline">
+                                      {p.studentName}
+                                    </Link>
+                                  ) : (
+                                    <p className="font-semibold text-navy-900">{p.studentName}</p>
+                                  )}
+                                  <StudentIdBadge id={p.studentCode} />
+                                </div>
                                 <p className="text-xs text-navy-500">{p.studentEmail}</p>
                               </td>
                               <td className="px-4 py-3 text-xs font-medium text-navy-600">{p.accessUsed}</td>
@@ -330,7 +331,8 @@ export default function AdminManagedTestDetailPage() {
                         </thead>
                         <tbody className="divide-y divide-navy-100">
                           {leaderboard.rows.map((r) => {
-                            const open = resultsHref(studentOfAttempt.get(r.attemptId));
+                            const stuId = studentOfAttempt.get(r.attemptId);
+                            const open = resultsHref(stuId);
                             return (
                             <tr
                               key={`${r.rank}-${r.attemptId}`}
@@ -340,13 +342,16 @@ export default function AdminManagedTestDetailPage() {
                             >
                               <td className="px-4 py-3 font-display font-bold text-navy-900">#{r.rank}</td>
                               <td className="px-4 py-3">
-                                {open ? (
-                                  <Link href={open} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy-900 group-hover:text-royal-700 group-hover:underline">
-                                    {r.name}
-                                  </Link>
-                                ) : (
-                                  <p className="font-semibold text-navy-900">{r.name}</p>
-                                )}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {open ? (
+                                    <Link href={open} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy-900 group-hover:text-royal-700 group-hover:underline">
+                                      {r.name}
+                                    </Link>
+                                  ) : (
+                                    <p className="font-semibold text-navy-900">{r.name}</p>
+                                  )}
+                                  <StudentIdBadge id={r.userCode} />
+                                </div>
                                 {r.city && <p className="text-xs text-navy-400">{r.city}</p>}
                               </td>
                               <td className="px-4 py-3">

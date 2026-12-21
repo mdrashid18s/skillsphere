@@ -80,6 +80,16 @@ export const DEMO_PLANS: Plan[] = [
 const DEMO_SUMMARY: AccessSummary = { freeTestLimit: 5, freeTrack: null, freeUsed: 0, freeRemaining: 5, active: [], pending: [], plans: DEMO_PLANS };
 const demoOnly = () => Promise.reject(new ApiError(501, { message: "Subscriptions need the real backend (set NEXT_PUBLIC_DEMO_MODE=false).", code: "demo_mode" }));
 
+const summaryCache = new Map<string, { at: number; data: AccessSummary }>();
+const summaryInflight = new Map<string, Promise<AccessSummary>>();
+const SUMMARY_TTL_MS = 5000;
+
+/** Drop the cached subscription summary after checkout, plan request, or test completion. */
+export function invalidateSubscriptionCache(): void {
+  summaryCache.clear();
+  summaryInflight.clear();
+}
+
 /** Student side. */
 export const subscriptionService = {
   /** Public pricing (no sign-in needed). */
@@ -93,7 +103,8 @@ export const subscriptionService = {
   /** `viewAs`: an admin reading one student's free tests and plans (read-only). */
   summary: (track?: "class" | "entrance", viewAs?: string): Promise<AccessSummary> => {
     if (DEMO_MODE) return Promise.resolve(DEMO_SUMMARY);
-    if (!tokenStore.get()) {
+    const token = tokenStore.get();
+    if (!token) {
       return Promise.resolve({
         freeTestLimit: 5,
         freeTrack: track ?? null,
@@ -108,9 +119,30 @@ export const subscriptionService = {
         plans: [],
       });
     }
-    return http.get("/subscription", { query: track ? { track } : undefined, viewAs });
+    if (viewAs) {
+      return http.get("/subscription", { query: track ? { track } : undefined, viewAs });
+    }
+    const key = `${token}:${track ?? ""}`;
+    const hit = summaryCache.get(key);
+    if (hit && Date.now() - hit.at < SUMMARY_TTL_MS) return Promise.resolve(hit.data);
+    const active = summaryInflight.get(key);
+    if (active) return active;
+    const req = http
+      .get<AccessSummary>("/subscription", { query: track ? { track } : undefined })
+      .then((res) => {
+        summaryCache.set(key, { at: Date.now(), data: res });
+        return res;
+      })
+      .finally(() => summaryInflight.delete(key));
+    summaryInflight.set(key, req);
+    return req;
   },
-  request: (planId: string, coupon?: string): Promise<AccessSummary> => (DEMO_MODE ? demoOnly() : http.post("/subscription/requests", { planId: Number(planId), coupon: coupon || undefined })),
+  request: async (planId: string, coupon?: string): Promise<AccessSummary> => {
+    if (DEMO_MODE) return demoOnly();
+    const res = await http.post<AccessSummary>("/subscription/requests", { planId, coupon: coupon || undefined });
+    invalidateSubscriptionCache();
+    return res;
+  },
 };
 
 /** Super admin side (permission subscriptions.manage). */
@@ -119,7 +151,6 @@ export const adminSubscriptionService = {
   approve: (id: string, note?: string): Promise<Subscription> => http.post(`/admin/subscriptions/${id}/approve`, { note }),
   reject: (id: string, note?: string): Promise<Subscription> => http.post(`/admin/subscriptions/${id}/reject`, { note }),
   cancel: (id: string, note?: string): Promise<Subscription> => http.post(`/admin/subscriptions/${id}/cancel`, { note }),
-  grant: (studentId: string, planId: string, days?: number, note?: string) => http.post(`/admin/students/${studentId}/subscriptions`, { planId: Number(planId), days, note }),
 
   plans: (): Promise<Plan[]> => (DEMO_MODE ? Promise.resolve(DEMO_PLANS) : http.get("/admin/plans")),
   meta: (): Promise<PlanMeta> =>

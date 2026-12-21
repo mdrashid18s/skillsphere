@@ -10,9 +10,19 @@ import { useToast } from "@/contexts/ToastContext";
 import { cn } from "@/utils/cn";
 
 export type PaymentResult =
-  | { kind: "success"; amount: number; packages: string[]; paymentId?: string; free?: boolean; receiptId?: string }
+  | { kind: "success"; amount: number; packages: string[]; paymentId?: string; free?: boolean; receiptId?: string; returnUrl?: string }
   | { kind: "failed"; amount: number; packages: string[]; reason: string; paymentId?: string };
 
+/** Where to go after a successful payment: the return page with the receipt; a path when it is on this site. */
+function afterPayment(returnUrl: string | undefined, receiptId: string): string {
+  try {
+    const url = new URL(returnUrl || "/thank-you", window.location.origin);
+    url.searchParams.set("receipt", receiptId);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}` : url.toString();
+  } catch {
+    return `/thank-you?receipt=${encodeURIComponent(receiptId)}`;
+  }
+}
 /**
  * The screen the student sees when Razorpay hands back: a clear success (what was unlocked, the payment id,
  * start a test) or a clear failure (why, that nothing was charged or it will be refunded, try again).
@@ -21,7 +31,8 @@ export function PaymentResultModal({ result, onClose, onRetry }: { result: Payme
   const toast = useToast();
   const router = useRouter();
   const panel = useRef<HTMLDivElement>(null);
-  const thankYou = result?.kind === "success" && result.receiptId ? `/thank-you?receipt=${result.receiptId}` : null;
+  // The page after paying comes from the API's .env (PAYMENT_RETURN_URL), /thank-you when not given.
+  const thankYou = result?.kind === "success" && result.receiptId ? afterPayment(result.returnUrl, result.receiptId) : null;
 
   // After a successful payment, go on to the thank-you page (with the receipt) after a few seconds.
   const [seconds, setSeconds] = useState(5);
@@ -34,7 +45,8 @@ export function PaymentResultModal({ result, onClose, onRetry }: { result: Payme
   useEffect(() => {
     if (thankYou && seconds <= 0) {
       onClose();
-      router.push(thankYou);
+      if (thankYou.startsWith("/")) router.push(thankYou);
+      else window.location.assign(thankYou);
     }
   }, [seconds, thankYou, onClose, router]);
 
@@ -107,14 +119,19 @@ export function PaymentResultModal({ result, onClose, onRetry }: { result: Payme
             {/* Receipt */}
             <div className="mx-6 rounded-2xl border border-navy-100 bg-surface/60 px-4 py-3">
               <dl className="space-y-2 text-[13px]">
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="shrink-0 text-navy-500">{result.packages.length === 1 ? "Package" : "Packages"}</dt>
-                  <dd className="text-right font-semibold text-navy-900">{result.packages.join(", ")}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-navy-500">Amount</dt>
-                  <dd className="font-display text-[15px] font-bold tabular-nums text-navy-900">{inr(result.amount)}</dd>
-                </div>
+                {/* Back from Razorpay's redirect, a failure carries no packages or amount: those rows are left out. */}
+                {result.packages.length > 0 && (
+                  <div className="flex items-start justify-between gap-4">
+                    <dt className="shrink-0 text-navy-500">{result.packages.length === 1 ? "Package" : "Packages"}</dt>
+                    <dd className="text-right font-semibold text-navy-900">{result.packages.join(", ")}</dd>
+                  </div>
+                )}
+                {(result.kind === "success" || result.amount > 0) && (
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-navy-500">Amount</dt>
+                    <dd className="font-display text-[15px] font-bold tabular-nums text-navy-900">{inr(result.amount)}</dd>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-4">
                   <dt className="text-navy-500">Date</dt>
                   <dd className="text-navy-700">{date}</dd>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SupportReplyRequest;
 use App\Models\SupportTicket;
 use App\Notifications\StudentMessage;
+use App\Support\IdCipher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class SupportTicketController extends Controller
         $tickets = SupportTicket::query()->with(['user:id,name,email,mobile', 'messages'])
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
-                $like = '%'.$search.'%';
+                $like = '%'.addcslashes($search, '%_\\').'%';
                 $id = (int) ltrim((string) preg_replace('/^#?T-?/i', '', $search), '0');
                 $q->where(fn ($w) => $w->where('subject', 'like', $like)
                     ->when($id > 0, fn ($x) => $x->orWhere('id', $id))
@@ -58,7 +59,7 @@ class SupportTicketController extends Controller
             'support',
             "Reply to your query #{$ticket->number()}",
             mb_strimwidth($request->validated('body'), 0, 160, '…'),
-            '/messages?ticket='.$ticket->id,
+            '/messages?ticket='.IdCipher::encode($ticket->id),
         ));
 
         return $this->ok($ticket->load(['user:id,name,email,mobile', 'messages'])->toApi(true, true));

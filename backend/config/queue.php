@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Queue Worker Inside The Scheduler
+    |--------------------------------------------------------------------------
+    |
+    | Shared hosting has no always-running queue worker, only a cron job that
+    | runs "schedule:run" every minute. When this is on, that minute also works
+    | through the queue (timed auto-submits, emails) for up to 50 seconds.
+    |
+    */
+
+    'work_in_scheduler' => (bool) env('QUEUE_WORK_IN_SCHEDULER', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue Connections
     |--------------------------------------------------------------------------
     |

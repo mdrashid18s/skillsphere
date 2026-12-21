@@ -94,6 +94,7 @@ export interface PaymentRow {
   id: string;
   student: {
     id: string;
+    code?: string;
     name: string;
     email: string;
     phone: string | null;

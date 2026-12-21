@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ChevronRight, Crown, FileText, Plus, Search, Sparkles } from "lucide-react";
+import { useRouter } from "@/hooks/useNavRouter";
+import { ChevronRight, Crown, FileText, Plus, Sparkles } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
-import { managedTestService } from "@/services/managedTest.service";
+import { usePageSearch } from "@/contexts/PageSearchContext";
+import { managedTestService, type ManagedTestSummary } from "@/services/managedTest.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { selectSm } from "@/components/admin/DataTable";
+import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
+import { useToast } from "@/contexts/ToastContext";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { StatStrip, StatStripItem } from "@/components/dashboard/StatStrip";
 import { Card } from "@/components/common/Card";
@@ -18,7 +21,7 @@ import { Badge, DifficultyBadge } from "@/components/common/Badge";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 
-const NEW_TEST = "/super-admin/tests/new";
+const NEW_TEST = "/dashboard/tests/new";
 
 const STATUS_BADGE = {
   published: { tone: "success" as const, label: "Published" },
@@ -29,7 +32,7 @@ const STATUS_BADGE = {
 export default function AdminManagedTestsPage() {
   const router = useRouter();
 
-  const [search, setSearch] = useState("");
+  const [search] = usePageSearch("Search tests");
   const [debounced, setDebounced] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [accessFilter, setAccessFilter] = useState("all");
@@ -43,6 +46,10 @@ export default function AdminManagedTestsPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  const mayPublish = can(user, "tests.update");
+  const toast = useToast();
+  const [toggling, setToggling] = useState<string | null>(null);
+
   const tests = useAsync(
     () =>
       managedTestService.list({
@@ -53,6 +60,21 @@ export default function AdminManagedTestsPage() {
       }),
     [statusFilter, accessFilter, levelFilter, debounced],
   );
+
+  // Published ↔ Unpublished from the list (a draft is finished and published on its own page).
+  const toggleLive = async (t: ManagedTestSummary) => {
+    if (toggling) return;
+    setToggling(t.id);
+    try {
+      const res = t.status === "published" ? await managedTestService.unpublish(t.id) : await managedTestService.publish(t.id);
+      tests.setData((prev) => (prev ?? []).map((x) => (x.id === t.id ? { ...x, status: res.test.status } : x)));
+      toast.success(res.test.status === "published" ? `${t.title} is live` : `${t.title} unpublished`, res.test.status === "published" ? undefined : "Hidden from students.");
+    } catch (e) {
+      toast.error("Couldn't update status", e instanceof Error ? e.message : undefined);
+    } finally {
+      setToggling(null);
+    }
+  };
 
   const items = tests.data ?? [];
   const pager = usePagination(items, 20);
@@ -73,10 +95,10 @@ export default function AdminManagedTestsPage() {
     <RequirePermission perm="tests">
       <PageHeader
         title="Test Management"
-        description="Create centralized Free & Paid Plan tests from the Question Bank, manage publication and monitor participation."
+        description="Create and publish Free & Plan tests."
         action={
           mayAdd && (
-            <ButtonLink href={NEW_TEST} leftIcon={<Plus className="h-4 w-4" />}>
+            <ButtonLink size="sm" href={NEW_TEST} leftIcon={<Plus className="h-4 w-4" />}>
               Create New Test
             </ButtonLink>
           )
@@ -84,7 +106,7 @@ export default function AdminManagedTestsPage() {
       />
 
       {/* KPI overview strip */}
-      <StatStrip className="mb-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+      <StatStrip className="mb-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
         <StatStripItem label="Total Tests" value={counts.total} />
         <StatStripItem label="Live Tests" value={counts.published} valueClassName="text-success-600" />
         <StatStripItem label="Free Tests" value={counts.free} />
@@ -93,40 +115,51 @@ export default function AdminManagedTestsPage() {
       </StatStrip>
 
       <Card className="overflow-hidden">
-        {/* Filters: two rows of two on phones (search + status, access + difficulty), one row on desktop. */}
-        <div className="grid grid-cols-2 gap-2 border-b border-navy-100 bg-surface/70 p-3 sm:gap-2.5 sm:p-4 lg:grid-cols-12">
-          <div className="relative min-w-0 lg:col-span-6">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400 sm:left-3.5" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search tests…"
-              aria-label="Search tests by title or instructions"
-              className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-9 pr-2 text-sm sm:pl-10 sm:pr-3 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
-            />
-          </div>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${selectSm} w-full lg:col-span-2`} aria-label="Status">
-            <option value="all">All statuses</option>
-            <option value="published">Published</option>
-            <option value="draft">Drafts</option>
-            <option value="unpublished">Unpublished</option>
-          </select>
-          <select value={accessFilter} onChange={(e) => setAccessFilter(e.target.value)} className={`${selectSm} w-full lg:col-span-2`} aria-label="Access">
-            <option value="all">Free & Paid</option>
-            <option value="free">Free Tests only</option>
-            <option value="paid">Paid Plan Tests only</option>
-          </select>
-          <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={`${selectSm} w-full lg:col-span-2`} aria-label="Difficulty">
-            <option value="all">All levels</option>
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
-          </select>
+        {/* Filters */}
+        <div className="grid grid-cols-3 gap-2 border-b border-navy-100 bg-surface/70 p-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5 sm:p-3.5">
+          <SelectMenu
+            size="sm"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            ariaLabel="Status"
+            className="w-full sm:w-36"
+            options={[
+              { value: "all", label: "All statuses" },
+              { value: "published", label: "Published" },
+              { value: "draft", label: "Drafts" },
+              { value: "unpublished", label: "Unpublished" },
+            ]}
+          />
+          <SelectMenu
+            size="sm"
+            value={accessFilter}
+            onChange={setAccessFilter}
+            ariaLabel="Access"
+            className="w-full sm:w-44"
+            options={[
+              { value: "all", label: "Free & Paid" },
+              { value: "free", label: "Free Tests only" },
+              { value: "paid", label: "Paid Plan Tests only" },
+            ]}
+          />
+          <SelectMenu
+            size="sm"
+            align="right"
+            value={levelFilter}
+            onChange={setLevelFilter}
+            ariaLabel="Difficulty"
+            className="w-full sm:w-32"
+            options={[
+              { value: "all", label: "All levels" },
+              { value: "easy", label: "Easy" },
+              { value: "medium", label: "Medium" },
+              { value: "hard", label: "Hard" },
+            ]}
+          />
         </div>
 
         {tests.loading && !tests.data ? (
-          <CardSkeleton lines={6} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading tests…" lines={6} className="border-0 shadow-none" />
         ) : tests.error ? (
           <div className="p-4">
             <ErrorState message={tests.error.message} onRetry={tests.reload} />
@@ -163,16 +196,20 @@ export default function AdminManagedTestsPage() {
               <tbody className="divide-y divide-navy-100">
                 {pager.items.map((t) => {
                   const st = STATUS_BADGE[t.status] ?? STATUS_BADGE.draft;
-                  const open = `/super-admin/tests/${t.id}`;
+                  const open = `/dashboard/tests/${t.id}`;
                   return (
                     <tr key={t.id} onClick={() => router.push(open)} className="group cursor-pointer transition hover:bg-surface/70">
                       <td className="max-w-[360px] px-4 py-2.5">
                         <Link href={open} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold text-navy-900 group-hover:text-royal-700">
                           {t.title}
                         </Link>
-                        <p className="truncate text-xs text-navy-400">{t.courseName}</p>
+                        <p className="truncate text-xs text-navy-400">
+                          {t.courseName}
+                          {/* Phones: a list card is only the name, course, free/paid and status; the rest is on the test page. */}
+                          <span className="md:hidden">{t.accessType === "free" ? " · Free" : " · Paid"}</span>
+                        </p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td data-stack="hide" className="px-4 py-2.5">
                         {t.accessType === "free" ? (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-success-700">
                             <Sparkles className="h-3 w-3" /> Free
@@ -183,15 +220,29 @@ export default function AdminManagedTestsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td data-stack="hide" className="px-4 py-2.5">
                         <DifficultyBadge difficulty={t.level} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-xs text-navy-600">
+                      <td data-stack="hide" className="whitespace-nowrap px-4 py-2.5 text-xs text-navy-600">
                         {t.totalQuestions} Q · {t.durationMinutes} min
                       </td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-navy-800">{t.submittedCount}</td>
+                      <td data-stack="hide" className="px-4 py-2.5 text-right font-semibold tabular-nums text-navy-800">{t.submittedCount}</td>
                       <td className="px-4 py-2.5">
-                        <Badge tone={st.tone}>{st.label}</Badge>
+                        {mayPublish && t.status !== "draft" ? (
+                          <span onClick={(e) => e.stopPropagation()}>
+                            <StatusToggleButton
+                              active={t.status === "published"}
+                              busy={toggling === t.id}
+                              label={st.label}
+                              tone={t.status === "published" ? "success" : "danger"}
+                              title={t.status === "published" ? "Click to unpublish" : "Click to publish"}
+                              ariaLabel={t.status === "published" ? `Unpublish ${t.title}` : `Publish ${t.title}`}
+                              onToggle={() => void toggleLive(t)}
+                            />
+                          </span>
+                        ) : (
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                        )}
                       </td>
                       <td className="px-2 py-2.5 text-navy-300 group-hover:text-royal-600">
                         <ChevronRight className="h-4 w-4" />

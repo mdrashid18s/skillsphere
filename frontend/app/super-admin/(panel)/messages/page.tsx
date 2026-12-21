@@ -1,14 +1,17 @@
 "use client";
 
 import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+
 import Link from "next/link";
-import { Check, ChevronRight, Clock, Eye, FileText, Globe, Inbox, MapPin, MessageCircle, RotateCcw, Save, Search, Settings2, Trash2, UserRound, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Eye, FileText, Globe, Inbox, MapPin, MessageCircle, RotateCcw, Save, Settings2, Trash2, UserRound, X } from "lucide-react";
+import { usePageSearch } from "@/contexts/PageSearchContext";
 import { useAsync } from "@/hooks/useAsync";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
-import { Badge } from "@/components/common/Badge";
+import { Badge, StudentIdBadge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { EmailField, Field, MobileField } from "@/components/common/Input";
@@ -157,7 +160,7 @@ function QueriesPanel({ search, openId, onOpen }: { search: string; openId: stri
       <StatusChips tabs={QUERY_TABS} value={status} onChange={setStatus} count={(k) => (k === "all" ? total : counts[k as TicketStatus])} />
 
       {list.loading && !list.data ? (
-        <CardSkeleton lines={6} />
+        <CardSkeleton label="Loading messages…" lines={6} />
       ) : list.error || !list.data ? (
         <ErrorState message={list.error?.message ?? "Couldn't load queries."} onRetry={list.reload} />
       ) : !list.data.items.length ? (
@@ -180,8 +183,9 @@ function QueriesPanel({ search, openId, onOpen }: { search: string; openId: stri
                 {pager.items.map((x) => (
                   <tr key={x.id} onClick={() => onOpen(x.id)} className={cn("group cursor-pointer transition hover:bg-surface/70", x.status === "open" && "bg-amber-50/30")}>
                     <td className={td}>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-navy-900 group-hover:text-royal-700">{x.student?.name ?? "Student"}</span>
+                        <StudentIdBadge id={x.student?.code} />
                         <SourceBadge source="queries" />
                       </div>
                       <p className="mt-0.5 text-[11px] text-navy-400">#{x.number}</p>
@@ -217,7 +221,7 @@ function QueriesPanel({ search, openId, onOpen }: { search: string; openId: stri
       {/* Query detail: the student, quick contact and the conversation with a reply box */}
       <Modal open={openId !== null} onClose={() => onOpen(null)} size="lg" title={t ? t.subject : "Query"} description={t ? `#${t.number} · ${TOPIC[t.category] ?? t.category} · Raised ${formatDate(t.createdAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}` : undefined}>
         {detail.loading && !t ? (
-          <CardSkeleton lines={4} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading tickets…" lines={4} className="border-0 shadow-none" />
         ) : detail.error || !t ? (
           <ErrorState message={detail.error?.message ?? "Couldn't load this query."} onRetry={detail.reload} />
         ) : (
@@ -245,7 +249,7 @@ function QueriesPanel({ search, openId, onOpen }: { search: string; openId: stri
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*]:min-w-0 [&>*]:break-words">
                 <Info label="Student">
                   {t.student?.id ? (
-                    <Link href={`/super-admin/students/${t.student.id}`} className="inline-flex items-center gap-0.5 text-royal-700 hover:underline">
+                    <Link href={`/dashboard/students/${t.student.id}`} className="inline-flex items-center gap-0.5 text-royal-700 hover:underline">
                       {t.student.name} <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   ) : (
@@ -337,7 +341,7 @@ function InquiriesPanel({ search, openId }: { search: string; openId?: string | 
       <StatusChips tabs={INQUIRY_TABS} value={status} onChange={setStatus} count={(k) => (k === "all" ? total : counts[k as ContactStatus])} />
 
       {list.loading && !list.data ? (
-        <CardSkeleton lines={6} />
+        <CardSkeleton label="Loading inquiries…" lines={6} />
       ) : list.error || !list.data ? (
         <ErrorState message={list.error?.message ?? "Couldn't load inquiries."} onRetry={list.reload} />
       ) : !list.data.items.length ? (
@@ -397,7 +401,7 @@ function InquiriesPanel({ search, openId }: { search: string; openId?: string | 
         onClose={() => setOpen(null)}
         size="lg"
         title={open?.name ?? "Inquiry"}
-        description={open ? `Inquiry #${open.id} · Submitted ${formatDate(open.createdAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}` : undefined}
+        description={open ? `Submitted ${formatDate(open.createdAt, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}` : undefined}
         footer={
           open && (
             <>
@@ -531,7 +535,7 @@ function ContactDetailsForm({ onSaved }: { onSaved: () => void }) {
     }
   };
 
-  if (loading) return <CardSkeleton lines={4} className="border-0 shadow-none" />;
+  if (loading) return <CardSkeleton label="Loading conversation…" lines={4} className="border-0 shadow-none" />;
   return (
     <form onSubmit={save} noValidate className="space-y-4">
       <EmailField label="Support email" required={false} value={form.email ?? ""} onValueChange={(v) => set("email", v)} error={errors.email} />
@@ -558,7 +562,7 @@ function MessagesInbox() {
   const params = useSearchParams();
   const source: Source = params.get("tab") === "inquiries" ? "inquiries" : "queries";
   const openTicket = params.get("ticket");
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch(source === "queries" ? "Search student, email, mobile, subject or #T-00012…" : "Search name, email, phone or message…");
   const [search, setSearch] = useState("");
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -587,7 +591,7 @@ function MessagesInbox() {
     <RequirePermission perm="messages">
       <PageHeader
         title="Messages"
-        description="Queries from registered students and inquiries from the website's Contact us page."
+        description="Student queries and website inquiries."
         action={
           <Button variant="outline" leftIcon={<Settings2 className="h-4 w-4" />} onClick={() => setDetailsOpen(true)}>
             Contact page details
@@ -595,8 +599,8 @@ function MessagesInbox() {
         }
       />
 
-      {/* The two parts */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-2">
+      {/* The two parts: always side-by-side on one row; description hidden on phones for a clean tab bar */}
+      <div className="mb-3.5 grid grid-cols-2 gap-2 sm:mb-4 sm:gap-3">
         {(
           [
             { k: "queries", title: "Queries", sub: "Registered students' tickets", icon: UserRound, n: waiting, nLabel: "waiting" },
@@ -611,36 +615,26 @@ function MessagesInbox() {
               onClick={() => go({ tab: p.k, ticket: null })}
               aria-pressed={on}
               className={cn(
-                "flex items-center gap-3.5 rounded-2xl border p-4 text-left transition",
+                "flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-left transition sm:justify-start sm:gap-3.5 sm:rounded-2xl sm:p-4",
                 on ? "border-navy-900 bg-navy-900 text-white shadow-soft" : "border-navy-100 bg-white text-navy-900 shadow-card hover:border-navy-300",
               )}
             >
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", on ? "bg-white/10 text-white" : "bg-royal-50 text-royal-700")}>
-                <p.icon className="h-5 w-5" />
+              <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg sm:h-10 sm:w-10 sm:rounded-xl", on ? "bg-white/10 text-white" : "bg-royal-50 text-royal-700")}>
+                <p.icon className="h-4 w-4 sm:h-5 sm:w-5" />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-[15px] font-bold">{p.title}</span>
-                <span className={cn("block text-xs", on ? "text-navy-300" : "text-navy-500")}>{p.sub}</span>
+              <span className="min-w-0 sm:flex-1">
+                <span className="block truncate font-display text-[13.5px] font-bold sm:text-[15px]">{p.title}</span>
+                <span className={cn("hidden truncate text-xs sm:block", on ? "text-navy-300" : "text-navy-500")}>{p.sub}</span>
               </span>
               {p.n > 0 && (
-                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums", on ? "bg-white text-navy-900" : "bg-amber-100 text-amber-800")}>
-                  {p.n} {p.nLabel}
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums sm:px-2.5 sm:py-1 sm:text-xs", on ? "bg-white text-navy-900" : "bg-amber-100 text-amber-800")}>
+                  <span>{p.n}</span>
+                  <span className="hidden sm:inline"> {p.nLabel}</span>
                 </span>
               )}
             </button>
           );
         })}
-      </div>
-
-      <div className="relative mb-4 max-w-md">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={source === "queries" ? "Search student, email, mobile, subject or #T-00012…" : "Search name, email, phone or message…"}
-          className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-10 pr-3 text-sm focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
-        />
       </div>
 
       {source === "queries" ? (
@@ -665,7 +659,7 @@ function MessagesInbox() {
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={<CardSkeleton lines={6} />}>
+    <Suspense fallback={<CardSkeleton label="Loading messages…" lines={6} />}>
       <MessagesInbox />
     </Suspense>
   );

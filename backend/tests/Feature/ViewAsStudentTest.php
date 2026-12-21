@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Board;
 use App\Models\EntranceExam;
 use App\Models\SchoolClass;
 use App\Models\Subject;
@@ -9,6 +10,7 @@ use App\Models\Test;
 use App\Models\TestAttempt;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
+use Database\Seeders\SampleQuestionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -85,6 +87,38 @@ class ViewAsStudentTest extends TestCase
             ->assertForbidden()->assertJsonPath('code', 'view_only');
         // Other routes ignore the header: they run as the admin.
         $this->getJson('/api/v1/admin/students', $this->viewAs($student))->assertOk();
+    }
+
+    public function test_test_logs_open_the_result_of_a_students_test(): void
+    {
+        $this->seed(CatalogSeeder::class);
+        (new SampleQuestionSeeder)->run(8);
+        $student = $this->withPackages(User::factory()->create());
+        $sub = $this->subtopicOf('projectile-motion', 12);
+        $attemptId = $this->actingAs($student)->postJson('/api/v1/attempts', [
+            'category' => 'class',
+            'class_id' => SchoolClass::query()->where('level', 12)->value('id'),
+            'board_id' => Board::query()->value('id'),
+            'subject_id' => $sub->topic->subject_id,
+            'topic_id' => $sub->topic_id,
+            'subtopic_id' => $sub->id,
+        ])->assertCreated()->json('data.id');
+        $this->postJson("/api/v1/attempts/{$attemptId}/submit")->assertOk();
+
+        $admin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $this->actingAs($admin)->getJson("/api/v1/results/{$attemptId}", $this->viewAs($student))
+            ->assertOk()->assertJsonPath('data.attemptId', $attemptId);
+        // The question paper with the student's answers.
+        $this->getJson("/api/v1/results/{$attemptId}/review", $this->viewAs($student))
+            ->assertOk()->assertJsonStructure(['data' => [['id', 'number', 'correctOption', 'selected']]]);
+
+        // Read as another student, the test isn't theirs.
+        $this->getJson("/api/v1/results/{$attemptId}", $this->viewAs(User::factory()->create()))->assertNotFound();
+        $this->getJson("/api/v1/results/{$attemptId}/review", $this->viewAs(User::factory()->create()))->assertNotFound();
+        // Without access to students, test logs or results there's no reading as the student.
+        $contentManager = User::factory()->create(['role' => User::ROLE_CONTENT_MANAGER]);
+        $this->actingAs($contentManager)->getJson("/api/v1/results/{$attemptId}", $this->viewAs($student))->assertForbidden();
+        $this->actingAs($contentManager)->getJson("/api/v1/results/{$attemptId}/review", $this->viewAs($student))->assertForbidden();
     }
 
     public function test_only_people_who_manage_students_can_view_as_a_student(): void

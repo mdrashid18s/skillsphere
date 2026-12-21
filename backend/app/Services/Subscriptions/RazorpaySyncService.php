@@ -91,7 +91,7 @@ class RazorpaySyncService
                 try {
                     $response = Http::withBasicAuth((string) config('services.razorpay.key_id'), (string) config('services.razorpay.key_secret'))
                         ->timeout(10)
-                        ->get("https://api.razorpay.com/v1/orders/{$orderId}/payments");
+                        ->get($this->payments->api("orders/{$orderId}/payments"));
 
                     if (! $response->successful()) {
                         $failedToSync++;

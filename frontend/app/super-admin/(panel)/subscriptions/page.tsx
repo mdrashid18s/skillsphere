@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+import { useRouter } from "@/hooks/useNavRouter";
 import {
-  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Crown,
-  FileText,
   GraduationCap,
   Pencil,
   Plus,
@@ -22,15 +22,18 @@ import {
 import { useAsync } from "@/hooks/useAsync";
 import { adminSubscriptionService, inr } from "@/services/subscription.service";
 import { catalogService } from "@/services/catalog.service";
-import type { AdminSubscription, Plan, PlanCategory, PlanInput, PlanMeta, PlanResetPreview, SubscriptionStatus } from "@/types/subscription";
+import type { AdminSubscription, Plan, PlanCategory, PlanInput, PlanResetPreview } from "@/types/subscription";
 import { PlanResetDialog } from "@/components/admin/PlanResetDialog";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
+import { DataTable } from "@/components/admin/DataTable";
+import { SelectMenu } from "@/components/common/SelectMenu";
+import { usePageSearch } from "@/contexts/PageSearchContext";
+import { formatStudentId } from "@/utils/format";
 import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
-import { Badge } from "@/components/common/Badge";
+import { StudentIdBadge } from "@/components/common/Badge";
 import { Avatar } from "@/components/common/Avatar";
 import { Button } from "@/components/common/Button";
 import { Field } from "@/components/common/Input";
@@ -43,16 +46,6 @@ import { can } from "@/utils/rbac";
 import { formatRelative } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
-const STATUS_BADGE: Record<SubscriptionStatus, { tone: "warning" | "success" | "neutral" | "danger"; label: string }> = {
-  pending: { tone: "warning", label: "Pending" },
-  used_up: { tone: "neutral", label: "Used up" },
-  active: { tone: "success", label: "Active" },
-  expired: { tone: "neutral", label: "Expired" },
-  rejected: { tone: "danger", label: "Rejected" },
-  cancelled: { tone: "neutral", label: "Cancelled" },
-  refunded: { tone: "danger", label: "Refunded" },
-};
-
 type ViewTab = "subscribers" | "plans";
 
 interface SubscriberGroup {
@@ -61,27 +54,20 @@ interface SubscriberGroup {
   items: AdminSubscription[];
 }
 
-const STATUS_PRIORITY: SubscriptionStatus[] = ["active", "pending", "used_up", "expired", "cancelled", "rejected", "refunded"];
+/** The class or entrance exam a plan is for. */
+const courseOf = (s: AdminSubscription) => (s.category === "class" ? s.classId : s.examId);
 
-function groupStatus(items: AdminSubscription[]): SubscriptionStatus {
-  for (const s of STATUS_PRIORITY) {
-    if (items.some((it) => it.status === s)) return s;
-  }
-  return items[0]?.status ?? "active";
-}
-
-function summarizeTestsLeft(items: AdminSubscription[]): string {
-  const countable = items.filter((it) => it.status !== "pending" && it.status !== "rejected");
-  if (!countable.length) return "—";
-  if (countable.some((it) => it.testsLeft === null)) return "Unlimited";
-  const left = countable.reduce((sum, it) => sum + (it.testsLeft ?? 0), 0);
-  const total = countable.reduce((sum, it) => sum + (it.testCount ?? 0), 0);
-  return `${left} of ${total}`;
+/** The student's page opened on Plan; with one plan in the row, that plan is already chosen. */
+function planPageOf(g: SubscriberGroup): string {
+  const qs = new URLSearchParams({ tab: "plans", from: "subscribers" });
+  if (g.items.length === 1) qs.set("plan", g.items[0].id);
+  return `/dashboard/students/${g.student.id}?${qs}`;
 }
 
 export default function SubscriptionsPage() {
   const toast = useToast();
   const confirm = useConfirm();
+  const router = useRouter();
   // One page for two sidebar items (Payments → Plans, Payments → Subscribers): the address decides which section shows.
   const onPlansRoute = usePathname().endsWith("/plans");
   const activeTab: ViewTab = onPlansRoute ? "plans" : "subscribers";
@@ -97,7 +83,7 @@ export default function SubscriptionsPage() {
   const { loading, error, reload } = main;
   const meta = useAsync(() => adminSubscriptionService.meta(), [], onPlansRoute);
 
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search student by name, ID or email");
   // Only active plans are listed; narrow them to classes or entrance exams, then to one class / exam.
   const [track, setTrack] = useState<"all" | PlanCategory>("all");
   const [course, setCourse] = useState("");
@@ -115,7 +101,6 @@ export default function SubscriptionsPage() {
     setPlanFilter(qs.get("plan") ?? "");
   }, []);
   const [busy, setBusy] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [planDialog, setPlanDialog] = useState<{ plan?: Plan } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [checkingReset, setCheckingReset] = useState(false);
@@ -133,26 +118,32 @@ export default function SubscriptionsPage() {
     return [...seen.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   }, [plans.data, track]);
 
-  // Active plans that match the filters, grouped by student so 2 subscribers = 2 top-level rows.
-  const rows = useMemo<SubscriberGroup[]>(() => {
+  // Active plans that match the search and plan, before the class / exam filter (the filter's counts come from these).
+  const searched = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const filtered = (data?.subscriptions ?? []).filter(
+    return (data?.subscriptions ?? []).filter(
       (s) =>
         s.status === "active" &&
-        (track === "all" || s.category === track) &&
-        (!course || (s.category === "class" ? s.classId : s.examId) === course) &&
         (!planFilter || s.planId === planFilter) &&
-        (!t || (s.student.name ?? "").toLowerCase().includes(t) || (s.student.email ?? "").toLowerCase().includes(t))
+        (!t || (s.student.name ?? "").toLowerCase().includes(t) || (s.student.email ?? "").toLowerCase().includes(t) || formatStudentId(s.student.code).toLowerCase().includes(t))
     );
+  }, [data, q, planFilter]);
+  /** Students (each once) with an active plan in that track / course. */
+  const studentsIn = (tr: "all" | PlanCategory, co = "") =>
+    new Set(searched.filter((s) => (tr === "all" || s.category === tr) && (!co || courseOf(s) === co)).map((s) => s.student.id || s.student.email || s.id)).size;
+
+  // Grouped by student so 2 subscribers = 2 top-level rows.
+  const rows = useMemo<SubscriberGroup[]>(() => {
     const byStudent = new Map<string, SubscriberGroup>();
-    for (const s of filtered) {
+    for (const s of searched) {
+      if ((track !== "all" && s.category !== track) || (course && courseOf(s) !== course)) continue;
       const key = s.student.id || s.student.email || s.id;
       const group = byStudent.get(key);
       if (group) group.items.push(s);
       else byStudent.set(key, { key, student: s.student, items: [s] });
     }
     return Array.from(byStudent.values());
-  }, [data, q, track, course, planFilter]);
+  }, [searched, track, course]);
 
   /** Students with an active subscription to each plan (a student counted once per plan). */
   const studentsByPlan = useMemo(() => {
@@ -167,7 +158,6 @@ export default function SubscriptionsPage() {
   }, [data]);
   const filteredPlanName = planFilter ? (plans.data?.find((p) => p.id === planFilter)?.name ?? "This plan") : null;
 
-  const toggleGroup = (key: string) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
   const pending = (data?.subscriptions ?? []).filter((s) => s.status === "pending");
 
   const act = async (s: AdminSubscription, action: "approve" | "reject") => {
@@ -229,9 +219,49 @@ export default function SubscriptionsPage() {
     <RequirePermission perm={onPlansRoute ? "plans" : "subscriptions"}>
       <PageHeader
         title={onPlansRoute ? "Plans" : "Subscribers"}
-        description={onPlansRoute ? `${plans.data?.length ?? 0} plans. Each card: price, discount, test count and features. Add, edit, turn on/off or delete a plan.` : "Students with a plan, and plan requests waiting for approval."}
+        description={onPlansRoute ? `${plans.data?.length ?? 0} plans — add, edit or turn on/off.` : "Students' plans and pending requests."}
         action={
-          onPlansRoute && (
+          !onPlansRoute ? (
+            // The filter sits beside the title; each option carries how many students it has ("All (3)").
+            <div className="flex items-center gap-2">
+              <SelectMenu
+                size="xs"
+                align="right"
+                value={track}
+                onChange={(v) => {
+                  setTrack(v as typeof track);
+                  setCourse("");
+                  setPlanFilter("");
+                }}
+                ariaLabel="Class or entrance"
+                className="w-24 sm:w-32"
+                buttonClassName="h-8 rounded-lg px-2.5 font-medium"
+                options={[
+                  { value: "all", label: `All (${studentsIn("all")})` },
+                  { value: "class", label: `Class (${studentsIn("class")})` },
+                  { value: "entrance", label: `Entrance (${studentsIn("entrance")})` },
+                ]}
+              />
+              {track !== "all" && (
+                <SelectMenu
+                  size="xs"
+                  align="right"
+                  value={course}
+                  onChange={(v) => {
+                    setCourse(v);
+                    setPlanFilter("");
+                  }}
+                  ariaLabel={track === "class" ? "Class" : "Entrance exam"}
+                  className="w-28 sm:w-40"
+                  buttonClassName="h-8 rounded-lg px-2.5 font-medium"
+                  options={[
+                    { value: "", label: `${track === "class" ? "All classes" : "All exams"} (${studentsIn(track)})` },
+                    ...courseOptions.map((c) => ({ value: c.id, label: `${c.name} (${studentsIn(track, c.id)})` })),
+                  ]}
+                />
+              )}
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -252,14 +282,14 @@ export default function SubscriptionsPage() {
       />
 
       {loading && !main.data ? (
-        <CardSkeleton lines={4} />
+        <CardSkeleton label="Loading…" lines={4} />
       ) : error || !main.data ? (
         <ErrorState message={error?.message ?? (onPlansRoute ? "Couldn't load the plans." : "Couldn't load subscriptions.")} onRetry={reload} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* TAB 1: SUBSCRIBERS */}
           {activeTab === "subscribers" && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {/* Requests waiting for approval */}
               {pending.length > 0 && (
                 <Card>
@@ -274,7 +304,10 @@ export default function SubscriptionsPage() {
                           <div className="flex min-w-0 flex-1 items-center gap-3">
                             <Avatar name={s.student.name ?? "?"} size="sm" />
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-navy-900">{s.student.name}</p>
+                              <p className="flex items-center gap-1.5 text-sm font-semibold text-navy-900">
+                                <span className="truncate">{s.student.name}</span>
+                                <StudentIdBadge id={s.student.code} />
+                              </p>
                               <p className="truncate text-xs text-navy-500">
                                 {s.student.email} · {s.student.mobile}
                               </p>
@@ -303,213 +336,62 @@ export default function SubscriptionsPage() {
                 </Card>
               )}
 
-              {/* All subscriptions */}
+              {/* All subscriptions. Phones/tablets: no outer box, one card per student. Desktop: one card with the table. */}
               <Card>
-                <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center">
-                  <SearchInput value={q} onChange={setQ} placeholder="Search student by name or email" />
-                  <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-                    <select
-                      value={track}
-                      onChange={(e) => {
-                        setTrack(e.target.value as typeof track);
-                        setCourse("");
-                        setPlanFilter("");
-                      }}
-                      className={selectSm}
-                      aria-label="Class or entrance"
-                    >
-                      <option value="all">Class & Entrance</option>
-                      <option value="class">Class</option>
-                      <option value="entrance">Entrance</option>
-                    </select>
-                    {/* The second list appears once Class or Entrance is chosen. */}
-                    {track !== "all" && (
-                      <select
-                        value={course}
-                        onChange={(e) => {
-                          setCourse(e.target.value);
-                          setPlanFilter("");
-                        }}
-                        className={selectSm} aria-label={track === "class" ? "Class" : "Entrance exam"}>
-                        <option value="">{track === "class" ? "All classes" : "All entrance exams"}</option>
-                        {courseOptions.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {filteredPlanName && (
-                      <span className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-navy-200 bg-white pl-3 pr-1.5 text-sm font-semibold text-navy-800">
-                        Plan: {filteredPlanName}
-                        <button type="button" onClick={() => setPlanFilter("")} className="grid h-7 w-7 place-items-center rounded-lg text-navy-400 hover:bg-navy-100 hover:text-navy-900" aria-label="Show every plan">
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    )}
-                    <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-royal-50 px-3 text-sm font-semibold text-royal-700" title="Students with an active plan that matches the filters">
-                      <Crown className="h-4 w-4" />
-                      {rows.length} {rows.length === 1 ? "subscriber" : "subscribers"}
+                {/* Only when a plan card opened this list for one plan: which plan, and a way back to all. */}
+                {filteredPlanName && (
+                  <div className="flex items-center justify-end pb-2.5 lg:border-b lg:border-navy-100 lg:p-4">
+                    <span className="inline-flex h-9 min-w-0 items-center gap-1.5 rounded-xl border border-navy-200 bg-white pl-3 pr-1.5 text-sm font-semibold text-navy-800">
+                      <span className="truncate">Plan: {filteredPlanName}</span>
+                      <button type="button" onClick={() => setPlanFilter("")} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-navy-400 hover:bg-navy-100 hover:text-navy-900" aria-label="Show every plan">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
                     </span>
                   </div>
-                </div>
+                )}
+                {/* A list only: who and how many plans. A row opens the student's page on Plan, where each
+                    plan's price, tests left, dates and payment are shown. */}
                 <DataTable
+                  dense
+                  cards={false}
                   rows={rows}
                   rowKey={(g) => g.key}
                   pageSize={10}
-                  isRowClickable={(g) => g.items.length > 1}
-                  onRowClick={(g) => toggleGroup(g.key)}
+                  onRowClick={(g) => router.push(planPageOf(g))}
                   empty={<EmptyState icon={<Crown className="h-5 w-5" />} title={track === "all" && !q ? "No active subscribers yet" : "No subscribers match"} description={track === "all" && !q ? "Students appear here once their plan is active." : "Try another class, exam or search."} />}
-                  renderExpanded={(g) =>
-                    g.items.length > 1 && expanded[g.key] ? (
-                      <div className="border-t border-navy-100/80 px-5 py-3">
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-navy-400">
-                          {g.items.length} courses for {g.student.name}
-                        </p>
-                        <div className="divide-y divide-navy-100 rounded-xl border border-navy-100 bg-white">
-                          {g.items.map((item) => {
-                            const b = STATUS_BADGE[item.status] ?? { tone: "neutral" as const, label: String(item.status).replace(/_/g, " ") };
-                            return (
-                              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:flex-nowrap">
-                                <div className="min-w-0 flex-1">
-                                  <p className="font-semibold text-navy-900">
-                                    {item.planName} · {inr(item.amount)}
-                                    {item.couponCode && <span className="ml-1.5 text-royal-700">({item.couponCode})</span>}
-                                  </p>
-                                  <p className="mt-0.5 text-[11px] text-navy-400">
-                                    {formatRelative(item.createdAt)}
-                                    {item.refundAmount != null && <span className="ml-2 font-medium text-danger-600">· Refunded {inr(item.refundAmount)}</span>}
-                                  </p>
-                                </div>
-                                <div className="w-24 text-navy-700 tabular-nums">
-                                  {item.status === "pending" || item.status === "rejected" ? "—" : item.testsLeft === null ? "Unlimited" : `${item.testsLeft} of ${item.testCount}`}
-                                </div>
-                                <div className="w-24">
-                                  <Badge tone={b.tone}>{b.label}</Badge>
-                                </div>
-                                <div className="flex min-w-[110px] justify-end gap-3">
-                                  {item.status === "pending" && (
-                                    <>
-                                      <button className="font-semibold text-primary-700 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(item, "approve")}>
-                                        Approve
-                                      </button>
-                                      <button className="font-semibold text-danger-600 hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => void act(item, "reject")}>
-                                        Reject
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : null
-                  }
                   columns={[
                     {
                       key: "student",
                       header: "Student",
                       cell: (g) => (
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 font-medium text-navy-900">
-                            <span className="truncate">{g.student.name}</span>
-                            {g.items.length > 1 && (
-                              <ChevronDown
-                                className={cn(
-                                  "h-4 w-4 shrink-0 text-navy-500 transition-transform",
-                                  expanded[g.key] && "rotate-180 text-primary-700",
-                                )}
-                                aria-hidden
-                              />
-                            )}
-                          </p>
-                          <p className="truncate text-xs text-navy-500">{g.student.email}</p>
-                        </div>
+                        <Link href={planPageOf(g)} onClick={(e) => e.stopPropagation()} className="group flex min-w-0 items-center gap-2.5" title="Open the student's plans">
+                          <span className="hidden lg:inline-flex"><Avatar name={g.student.name ?? "?"} size="sm" /></span>
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                            <span className="truncate font-medium capitalize text-navy-900 group-hover:text-royal-700 group-hover:underline">{g.student.name}</span>
+                            <StudentIdBadge id={g.student.code} className="lg:hidden" />
+                          </span>
+                        </Link>
+                      ),
+                    },
+                    { key: "id", header: "ID", mobile: "hide", cell: (g) => <StudentIdBadge id={g.student.code} /> },
+                    {
+                      key: "plans",
+                      header: "Plans",
+                      align: "right",
+                      mobile: "badge",
+                      cell: (g) => (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-royal-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-royal-700">
+                          <Crown className="h-3.5 w-3.5" aria-hidden />
+                          {g.items.length} {g.items.length === 1 ? "plan" : "plans"}
+                        </span>
                       ),
                     },
                     {
-                      key: "plan",
-                      header: "Plan & Price",
-                      cell: (g) => {
-                        if (g.items.length === 1) {
-                          const r = g.items[0];
-                          return (
-                            <span>
-                              {r.planName} · {inr(r.amount)}
-                              {r.couponCode && <span className="ml-1 text-xs text-royal-700">({r.couponCode})</span>}
-                              {r.refundAmount != null && <span className="block text-xs text-danger-600">Refunded {inr(r.refundAmount)}</span>}
-                            </span>
-                          );
-                        }
-                        const totalAmount = g.items.reduce((sum, it) => sum + (it.amount ?? 0), 0);
-                        // The same plan bought again is listed once, e.g. "Class 2 Intermediate ×3".
-                        const counts = new Map<string, number>();
-                        for (const it of g.items) counts.set(it.planName, (counts.get(it.planName) ?? 0) + 1);
-                        const names = [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(", ");
-                        return (
-                          // A fixed width: a long course list is cut with "…" instead of stretching the table sideways.
-                          <div className="min-w-0 md:w-[min(320px,40vw)] md:min-w-[200px]">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex items-center rounded-full bg-royal-50 px-2 py-0.5 text-xs font-semibold text-royal-700">
-                                {g.items.length} courses
-                              </span>
-                              <span className="font-medium text-navy-900 tabular-nums">· {inr(totalAmount)}</span>
-                            </div>
-                            <p className="mt-0.5 line-clamp-2 break-words text-xs text-navy-500" title={names}>
-                              {names}
-                            </p>
-                          </div>
-                        );
-                      },
-                    },
-                    {
-                      key: "period",
-                      header: "Tests Left",
-                      cell: (g) => {
-                        if (g.items.length === 1) {
-                          const r = g.items[0];
-                          return r.status === "pending" || r.status === "rejected" ? "—" : r.testsLeft === null ? "Unlimited" : `${r.testsLeft} of ${r.testCount}`;
-                        }
-                        return summarizeTestsLeft(g.items);
-                      },
-                    },
-                    {
-                      key: "status",
-                      header: "Status",
-                      cell: (g) => {
-                        const status = g.items.length === 1 ? g.items[0].status : groupStatus(g.items);
-                        // A status the page doesn't know (e.g. edited by hand in the database) shows as-is instead of crashing.
-                        const b = STATUS_BADGE[status] ?? { tone: "neutral" as const, label: String(status).replace(/_/g, " ") };
-                        return <Badge tone={b.tone}>{b.label}</Badge>;
-                      },
-                    },
-                    {
-                      key: "x",
+                      key: "open",
                       header: "",
                       align: "right",
-                      // On phones the toggle sits under the card, so the name and email keep the full width.
-                      mobile: "footer",
-                      cell: (g) => {
-                        if (g.items.length > 1) {
-                          const isOpen = !!expanded[g.key];
-                          return (
-                            <button
-                              type="button"
-                              aria-expanded={isOpen}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleGroup(g.key);
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-royal-700 hover:underline"
-                            >
-                              {isOpen ? "Hide courses" : `View ${g.items.length} courses`}
-                            </button>
-                          );
-                        }
-                        // No refund or cancel from this list: a single plan has no actions here.
-                        return null;
-                      },
+                      mobile: "actions",
+                      cell: () => <ChevronRight className="ml-auto h-4 w-4 text-navy-300" aria-hidden />,
                     },
                   ]}
                 />
@@ -594,7 +476,7 @@ function CoursePlansManager({
   const pager = usePagination(filtered, 12);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Category selector */}
       {/* Phones: the two tabs share the full width (shorter labels) and the note goes below them. */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -630,11 +512,11 @@ function CoursePlansManager({
       </div>
 
       {/* Grid of Course Plans */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {pager.items.map((p) => (
           <Card key={p.id} className={cn("group flex flex-col justify-between border-navy-200 transition-all hover:border-navy-300 hover:shadow-card", !p.isActive && "opacity-75 bg-navy-50/50")}>
             {/* Phones: tighter padding and type; the description is hidden and the features fold into a tap-to-open line. */}
-            <CardBody className="space-y-3 px-4 pb-4 pt-3.5 sm:space-y-4 sm:px-6 sm:pb-6 sm:pt-4">
+            <CardBody className="space-y-3 px-4 pb-4 pt-3.5 sm:px-5 sm:pb-4 sm:pt-4">
               <div className="flex items-start justify-between gap-2 sm:gap-3">
                 {/* The name takes the room that is left; the icon is dropped on small phones so it never gets squeezed. */}
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -723,7 +605,7 @@ function CoursePlansManager({
                 const courseId = p.category === "class" ? p.classId : p.examId;
                 return n > 0 ? (
                   <Link
-                    href={`/super-admin/subscriptions?track=${p.category}${courseId ? `&course=${courseId}` : ""}&plan=${p.id}`}
+                    href={`/dashboard/subscriptions?track=${p.category}${courseId ? `&course=${courseId}` : ""}&plan=${p.id}`}
                     className="group/count flex items-center justify-between gap-2 rounded-xl border border-royal-100 bg-royal-50/50 px-3 py-1.5 transition sm:py-2 hover:border-royal-300 hover:bg-royal-50"
                     title={`See the students who have ${p.name}`}
                   >

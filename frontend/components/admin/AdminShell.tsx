@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { Activity, Award, BarChart3, ClipboardList, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, GraduationCap, Inbox, Layers, IndianRupee, KeyRound, ListChecks, LayoutDashboard, Lock, LogOut, PieChart, ScrollText, ShieldCheck, Timer, Upload, UserCog, UserRound, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+
+import { Activity, Award, FileCheck2, ClipboardList, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, GraduationCap, Inbox, Layers, IndianRupee, KeyRound, ListChecks, LayoutDashboard, Lock, LogOut, PieChart, ScrollText, ShieldCheck, Timer, Upload, UserCog, UserRound, Users } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarLabel, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
+import { AdminAlertsBell } from "@/components/admin/AdminAlertsBell";
 import { useAuth } from "@/contexts/AuthContext";
 import { can, type Permission } from "@/utils/rbac";
 import { usePrefs } from "@/contexts/PreferencesContext";
@@ -12,19 +15,24 @@ import { useConfirm } from "@/contexts/ConfirmContext";
 import type { MessageKey } from "@/utils/i18n";
 
 /*
- * /super-admin… — the super admin runs everything: students, results, subscriptions, content
+ * /dashboard… — the super admin runs everything: students, results, subscriptions, content
  * and engine settings. Items are shown only if the signed-in role has the permission (backend enforces the same).
  */
 /** `also`: more path prefixes that light this link up; `unless`: hidden when the user has that permission. */
-type Item = { path: string; label: MessageKey; icon: typeof Users; perm: Permission; exact?: boolean; also?: string[]; unless?: Permission };
-type Group = { label: MessageKey; items: Item[] };
+// home: for a member without the Dashboard this page is their Dashboard, at /dashboard itself.
+type Item = { path: string; label: MessageKey; icon: typeof Users; perm: Permission; exact?: boolean; also?: string[]; unless?: Permission; home?: boolean };
+
+/** Where a link points for this user: a `home` page sits at /dashboard for a member without the Dashboard. */
+function itemPath(n: Item, user: Parameters<typeof can>[0]): string {
+  return n.home && !can(user, "dashboard") ? "" : n.path;
+}
+type Group = { label?: MessageKey; items: Item[] };
 
 // Daily work first (students, payments, content, tests), then logs, then the set-once settings.
 // The reviewer's module stays at the very bottom.
 const NAV: Group[] = [
   {
-    label: "nav.group.overview",
-    items: [{ path: "", label: "nav.dashboard", icon: BarChart3, perm: "dashboard", exact: true }],
+    items: [{ path: "", label: "nav.dashboard", icon: LayoutDashboard, perm: "dashboard", exact: true }],
   },
   {
     // The students themselves: who they are, their results and their messages.
@@ -57,7 +65,12 @@ const NAV: Group[] = [
   },
   {
     label: "nav.group.testManagement",
-    items: [{ path: "/tests", label: "nav.manageTests", icon: ClipboardList, perm: "tests" }],
+    items: [
+      { path: "/tests", label: "nav.manageTests", icon: ClipboardList, perm: "tests" },
+      { path: "/tests-taken", label: "nav.testsTaken", icon: ClipboardCheck, perm: "test_logs" },
+      // Each finished test's result (marks, answers, solutions) opens here, from any list.
+      { path: "/test-results", label: "nav.testResults", icon: FileCheck2, perm: "test_logs" },
+    ],
   },
   {
     // Everything about questions: the overview, the full list (with add / edit and Bulk Import, which
@@ -91,19 +104,27 @@ const NAV: Group[] = [
     ],
   },
   {
-    // The reviewer's own module, at the bottom: their dashboard, then the questions waiting for review.
+    // The reviewer's own module, at the bottom: their dashboard at /dashboard, then the questions waiting for review.
     label: "nav.group.review",
     items: [
-      { path: "/review-dashboard", label: "nav.reviewDashboard", icon: LayoutDashboard, perm: "review_dashboard" },
+      { path: "/review-dashboard", label: "nav.reviewDashboard", icon: LayoutDashboard, perm: "review_dashboard", home: true, exact: true, unless: "dashboard" },
       { path: "/review", label: "nav.review", icon: ShieldCheck, perm: "review", exact: true },
     ],
   },
 ];
 
+/** Flat list of permitted workspace links for roles whose home is /dashboard without main/review analytics. */
+export function adminLinksFor(user: Parameters<typeof can>[0], base: string, t: (k: MessageKey) => string) {
+  return NAV.flatMap((g) => g.items)
+    .filter((n) => can(user, n.perm) && !(n.unless && can(user, n.unless)))
+    .filter((n) => itemPath(n, user) !== "")
+    .map((n) => ({ to: `${base}${n.path}`, label: t(n.label), icon: n.icon }));
+}
+
 /** The first admin page this member may open (their landing page when the Dashboard isn't theirs). */
 export function firstAdminPath(user: Parameters<typeof can>[0]): string | null {
   const item = NAV.flatMap((g) => g.items).find((n) => can(user, n.perm));
-  return item ? `/super-admin${item.path}` : null;
+  return item ? `/dashboard${itemPath(item, user)}` : null;
 }
 
 /** Guards a page by permission (UI only — backend enforces the same rules). */
@@ -111,11 +132,11 @@ export function RequirePermission({ perm, children }: { perm: Permission; childr
   const { user } = useAuth();
   if (!can(user, perm))
     return (
-      <div className="rounded-2xl border border-navy-100 bg-white p-10 text-center shadow-card">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl icon-chip">
+      <div className="rounded-2xl border border-navy-100 bg-white p-6 text-center shadow-card">
+        <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl icon-chip">
           <Lock className="h-5 w-5" />
         </span>
-        <p className="mt-4 font-semibold text-navy-900">You don’t have access to this section</p>
+        <p className="mt-3 font-semibold text-navy-900">You don’t have access to this section</p>
         <p className="mt-1 text-sm text-navy-500">The super admin hasn’t given you access to it. Ask them if you need it.</p>
       </div>
     );
@@ -131,17 +152,26 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   useEffect(() => setDrawer(false), [pathname]);
 
-  const base = "/super-admin";
+  const base = "/dashboard";
   const grouped: NavGroup[] = NAV.map((g) => ({
-    label: t(g.label),
+    label: g.label ? t(g.label) : "",
     items: g.items
       .filter((n) => can(user, n.perm) && !(n.unless && can(user, n.unless)))
       .map((n) => {
-        const to = `${base}${n.path}`;
-        const active = (n.exact ? pathname === to : pathname.startsWith(to)) || !!n.also?.some((p) => pathname.startsWith(`${base}${p}`));
+        const path = itemPath(n, user);
+        const to = `${base}${path}`;
+        // A whole path segment must match: /dashboard/tests is not active on /dashboard/tests-taken.
+        const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+        const active = (n.exact || path === "" ? pathname === to : under(to)) || !!n.also?.some((p) => under(`${base}${p}`));
         return { to, label: t(n.label), icon: n.icon, active };
       }),
   })).filter((g) => g.items.length);
+  if (user && !grouped.some((g) => g.items.some((i) => i.to === base))) {
+    grouped.unshift({
+      label: "",
+      items: [{ to: base, label: t("nav.dashboard"), icon: LayoutDashboard, active: pathname === base }],
+    });
+  }
   // Only a few links (e.g. a reviewer's Review Dashboard and Review Questions): a plain list, no modules or headings.
   const linkCount = grouped.reduce((n, g) => n + g.items.length, 0);
   const groups: NavGroup[] = user?.role !== "super_admin" && linkCount <= 3 ? [{ label: "", items: grouped.flatMap((g) => g.items) }] : grouped;
@@ -181,11 +211,24 @@ export function AdminShell({ children }: { children: ReactNode }) {
         drawer={drawer}
         setDrawer={setDrawer}
         sidebar={sidebar}
-        header={<TopBar page={page} onMenu={() => setDrawer(true)} right={user && <AccountMenu name={user.name} email={user.email} role={roleLabel} entries={entries} />} />}
+        header={
+          <TopBar
+            page={page}
+            onMenu={() => setDrawer(true)}
+            right={
+              user && (
+                <>
+                  {can(user, "test_logs") && <AdminAlertsBell />}
+                  <AccountMenu name={user.name} email={user.email} role={roleLabel} entries={entries} />
+                </>
+              )
+            }
+          />
+        }
       >
-        <main id="main" className="flex min-h-[calc(100vh-4rem)] flex-col justify-between w-full px-4 pb-8 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+        <main id="main" className="flex min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-60px)] flex-col justify-between w-full px-2.5 pb-5 pt-1.5 sm:px-5 sm:pt-3 lg:px-6">
           <div>{children}</div>
-          <footer className="mt-12 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-navy-100 pt-6 text-center text-xs text-navy-500">
+          <footer className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-navy-100 pt-4 text-center text-xs text-navy-500">
             <span>© {new Date().getFullYear()} SkillSphere. All rights reserved.</span>
             <span className="hidden text-navy-300 sm:inline" aria-hidden>·</span>
             <span>

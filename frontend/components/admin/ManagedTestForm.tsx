@@ -18,6 +18,7 @@ import type { AdminQuestion } from "@/types/admin";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { DifficultyBadge } from "@/components/common/Badge";
 import { cn } from "@/utils/cn";
 
@@ -54,7 +55,7 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
   const isEdit = Boolean(t);
   const isPublished = t?.status === "published";
   const questionsLocked = isPublished || Boolean(t?.hasAttempts);
-  const backHref = t ? `/super-admin/tests/${t.id}` : "/super-admin/tests";
+  const backHref = t ? `/dashboard/tests/${t.id}` : "/dashboard/tests";
 
   const [title, setTitle] = useState(t?.title ?? "");
   const [description, setDescription] = useState(t?.description ?? "");
@@ -213,8 +214,8 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
       const payload = {
         title: title.trim(),
         description: description.trim() || null,
-        class_id: scopeType === "class" && classId ? Number(classId) : null,
-        entrance_exam_id: scopeType === "entrance" && examId ? Number(examId) : null,
+        class_id: scopeType === "class" && classId ? classId : null,
+        entrance_exam_id: scopeType === "entrance" && examId ? examId : null,
         level,
         access_type: accessType,
         max_attempts: parsedAttempts,
@@ -224,17 +225,17 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
         available_from: availableFrom ? new Date(availableFrom).toISOString() : null,
         available_until: availableUntil ? new Date(availableUntil).toISOString() : null,
         plan_ids: accessType === "paid" ? selectedPlanIds.map(Number) : [],
-        ...(questionsLocked ? {} : { question_ids: picked.map((p) => Number(p.id)) }),
+        ...(questionsLocked ? {} : { question_ids: picked.map((p) => p.id) }),
       };
 
       if (t) {
         await managedTestService.update(t.id, payload);
         toast.success("Test updated.");
-        router.push(`/super-admin/tests/${t.id}`);
+        router.push(`/dashboard/tests/${t.id}`);
       } else {
         const created = await managedTestService.create(payload);
         toast.success("Draft test created. Review & publish when ready.");
-        router.push(`/super-admin/tests/${created.test.id}`);
+        router.push(`/dashboard/tests/${created.test.id}`);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save test.");
@@ -246,12 +247,12 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
     <form onSubmit={save}>
       <div className="mb-4">
         <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900">
-          <ArrowLeft className="h-4 w-4" /> {isEdit ? "Back to the test" : "Back to Manage Tests"}
+          <ArrowLeft className="h-4 w-4" /> Back
         </Link>
       </div>
       <PageHeader
         title={isEdit ? `Edit: ${t!.title}` : "Create a test"}
-        description={isEdit ? "Change the test's settings and questions, then save." : "Fill in the details, choose who can take it, then pick the questions. It is saved as a draft; publish it from the test's page."}
+        description={isEdit ? "Change settings and questions, then save." : "Fill details, pick questions — saved as draft."}
       />
 
       <div className="space-y-6">
@@ -325,32 +326,28 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
 
               {scopeType === "class" && (
                 <div>
-                  <label className={labelCls} htmlFor="mt-class">
-                    Class *
-                  </label>
-                  <select id="mt-class" value={classId} onChange={(e) => setClassId(e.target.value)} className={field} required>
-                    <option value="">Choose class…</option>
-                    {meta.classes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <span className={labelCls}>Class *</span>
+                  <SelectMenu
+                    value={classId}
+                    onChange={setClassId}
+                    ariaLabel="Class"
+                    className="w-full"
+                    buttonClassName="h-10 rounded-xl border-navy-200 font-normal"
+                    options={[{ value: "", label: "Choose class…" }, ...meta.classes.map((c) => ({ value: c.id, label: c.name }))]}
+                  />
                 </div>
               )}
               {scopeType === "entrance" && (
                 <div>
-                  <label className={labelCls} htmlFor="mt-exam">
-                    Entrance exam *
-                  </label>
-                  <select id="mt-exam" value={examId} onChange={(e) => setExamId(e.target.value)} className={field} required>
-                    <option value="">Choose exam…</option>
-                    {meta.exams.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.name}
-                      </option>
-                    ))}
-                  </select>
+                  <span className={labelCls}>Entrance exam *</span>
+                  <SelectMenu
+                    value={examId}
+                    onChange={setExamId}
+                    ariaLabel="Entrance exam"
+                    className="w-full"
+                    buttonClassName="h-10 rounded-xl border-navy-200 font-normal"
+                    options={[{ value: "", label: "Choose exam…" }, ...meta.exams.map((ex) => ({ value: ex.id, label: ex.name }))]}
+                  />
                 </div>
               )}
 
@@ -416,14 +413,21 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
           <CardHeader title="3. Paper settings" subtitle="Time, marking, attempts and when the test is open." />
           <CardBody className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <label className={labelCls} htmlFor="mt-level">
-                Difficulty (leaderboard)
-              </label>
-              <select id="mt-level" value={level} disabled={questionsLocked} onChange={(e) => setLevel(e.target.value as ManagedTestLevel)} className={field}>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
+              <span className={labelCls}>Difficulty (leaderboard)</span>
+              <SelectMenu
+                value={level}
+                onChange={(val) => {
+                  if (!questionsLocked) setLevel(val as ManagedTestLevel);
+                }}
+                ariaLabel="Difficulty"
+                className={cn("w-full", questionsLocked && "pointer-events-none opacity-60")}
+                buttonClassName="h-10 rounded-xl border-navy-200 font-normal"
+                options={[
+                  { value: "easy", label: "Easy" },
+                  { value: "medium", label: "Medium" },
+                  { value: "hard", label: "Hard" },
+                ]}
+              />
             </div>
             <div>
               <label className={labelCls} htmlFor="mt-dur">
@@ -483,30 +487,32 @@ export function ManagedTestForm({ meta, editing }: { meta: ManagedTestMeta; edit
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
                       <input value={qSearch} onChange={(e) => setQSearch(e.target.value)} placeholder="Search the Question Bank…" className={cn(field, "pl-9")} />
                     </div>
-                    <select value={qSubject} onChange={(e) => setQSubject(e.target.value)} className={cn(field, "sm:col-span-2")} aria-label="Subject">
-                      <option value="">All subjects</option>
-                      {subjectGroups.length === 1
-                        ? subjectGroups[0].subjects.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))
-                        : subjectGroups.map((g) => (
-                            <optgroup key={g.key} label={g.name}>
-                              {g.subjects.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.name} · {g.name}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                    </select>
-                    <select value={qDifficulty} onChange={(e) => setQDifficulty(e.target.value)} className={field} aria-label="Difficulty">
-                      <option value="">Any difficulty</option>
-                      <option value="easy">Easy</option>
-                      <option value="medium">Medium</option>
-                      <option value="hard">Hard</option>
-                    </select>
+                    <SelectMenu
+                      value={qSubject}
+                      onChange={setQSubject}
+                      ariaLabel="Subject"
+                      className="w-full sm:col-span-2"
+                      buttonClassName="h-10 rounded-xl border-navy-200 font-normal"
+                      options={[
+                        { value: "", label: "All subjects" },
+                        ...(subjectGroups.length === 1
+                          ? subjectGroups[0].subjects.map((s) => ({ value: s.id, label: s.name }))
+                          : subjectGroups.flatMap((g) => g.subjects.map((s) => ({ value: s.id, label: s.name, hint: g.name })))),
+                      ]}
+                    />
+                    <SelectMenu
+                      value={qDifficulty}
+                      onChange={setQDifficulty}
+                      ariaLabel="Difficulty"
+                      className="w-full"
+                      buttonClassName="h-10 rounded-xl border-navy-200 font-normal"
+                      options={[
+                        { value: "", label: "Any difficulty" },
+                        { value: "easy", label: "Easy" },
+                        { value: "medium", label: "Medium" },
+                        { value: "hard", label: "Hard" },
+                      ]}
+                    />
                   </div>
 
                   <div className="mb-2 flex items-center justify-between text-xs text-navy-500">

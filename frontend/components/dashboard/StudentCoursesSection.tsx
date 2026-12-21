@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -16,10 +15,12 @@ import { useCart } from "@/contexts/CartContext";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
 import { ButtonLink } from "@/components/common/Button";
+import { ErrorState, Skeleton } from "@/components/common/Feedback";
 import { useToast } from "@/contexts/ToastContext";
 import type { Plan, Subscription } from "@/types/subscription";
 import { cn } from "@/utils/cn";
 import { PlanCard } from "@/components/subscription/PlanPicker";
+import { useSection } from "@/utils/section";
 
 function NoPackages({ name }: { name: string }) {
   return (
@@ -34,12 +35,14 @@ export function StudentCoursesSection() {
   const toast = useToast();
   const cart = useCart();
   const router = useRouter();
-  const { data: summary } = useAsync(() => subscriptionService.summary(), []);
+  const { data: summary, loading: summaryLoading, error: summaryError, reload: reloadSummary } = useAsync(() => subscriptionService.summary(), []);
 
   const activeSubs = summary?.active ?? [];
   const pendingSubs = summary?.pending ?? [];
-  const currentClass = profile?.currentClass ?? null;
-  const targetExam = profile?.targetExam ?? null;
+  // The Classes site shows only the class and its packages, the Entrance site only the exam.
+  const section = useSection();
+  const currentClass = section === "entrance" ? null : (profile?.currentClass ?? null);
+  const targetExam = section === "class" ? null : (profile?.targetExam ?? null);
   const board = profile?.board ?? null;
 
   // Packages for the profile's course (sorted cheapest first).
@@ -126,20 +129,14 @@ export function StudentCoursesSection() {
           </div>
           <p className="mt-0.5 text-[13px] text-navy-500">
             {hasCourse
-              ? "Your tests, subjects and practice are tailored to this curriculum."
-              : "Set up your class or entrance exam in My Profile to personalise your tests and dashboard."}
+              ? "Your current course"
+              : "Pick a course"}
           </p>
         </div>
-        <Link
-          href="/profile#courses"
-          className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-royal-700 transition-colors hover:text-royal-900"
-        >
-          Add or change course <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
       </div>
 
       {!hasCourse && (
-        <div className="rounded-2xl border border-dashed border-navy-200 bg-white p-6 text-center">
+        <div className="rounded-2xl border border-dashed border-navy-200 bg-white p-5 text-center">
           <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-royal-50 text-royal-700 ring-1 ring-inset ring-royal-100">
             <GraduationCap className="h-5 w-5" />
           </span>
@@ -164,7 +161,7 @@ export function StudentCoursesSection() {
                 icon={GraduationCap}
                 name={enrolledClass.name}
                 tag={board}
-                description="The complete school curriculum across all your core subjects."
+                description="Full school syllabus"
                 features={[
                   "Topic tests",
                   "Practice tests",
@@ -180,7 +177,7 @@ export function StudentCoursesSection() {
                 icon={Trophy}
                 name={enrolledExam.name}
                 tag="Entrance exam"
-                description="Exam-pattern preparation with timed, full-length tests."
+                description="Timed exam-pattern tests"
                 features={[
                   "Topic tests",
                   "Practice tests",
@@ -192,9 +189,17 @@ export function StudentCoursesSection() {
             )}
           </div>
 
-          {/* Actual package card(s) neatly below the enrolled course banner in exact original proportions */}
+          {/* Actual package card(s) neatly below the enrolled course banner */}
           {showPackages && (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            summaryLoading && !summary ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Skeleton className="h-44 rounded-2xl" />
+                <Skeleton className="h-44 rounded-2xl" />
+              </div>
+            ) : summaryError ? (
+              <ErrorState message={summaryError.message} onRetry={reloadSummary} />
+            ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {showClassPackage && enrolledClass && (
                 classPlans.length ? (
                   <PlanCard
@@ -227,6 +232,7 @@ export function StudentCoursesSection() {
                 )
               )}
             </div>
+            )
           )}
         </div>
       )}

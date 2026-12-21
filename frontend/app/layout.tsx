@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/common/JsonLd";
 import { StackTableLabels } from "@/components/common/StackTable";
 import { NavigationProgress } from "@/components/common/NavigationProgress";
 import { Suspense } from "react";
+import { sectionMarkScript } from "@/utils/sectionSites";
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_IMAGE,
@@ -17,9 +18,12 @@ import {
   SITE_URL,
   webSiteJsonLd,
 } from "@/utils/seo";
+import { withBase } from "@/utils/paths";
 
 // One typeface for the whole site (headings, numbers and text).
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+// Classes / Entrance sites: marks <html data-section> before the first paint (utils/sectionSites.ts).
+const sectionMark = sectionMarkScript();
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
 
@@ -52,9 +56,9 @@ export const metadata: Metadata = {
   },
   icons: {
     // The tab icon: a 192 px copy of icon.png (43 KB instead of 657 KB, same picture).
-    icon: { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-    shortcut: "/favicon.ico",
-    apple: "/icon.png",
+    icon: { url: withBase("/icon-192.png"), sizes: "192x192", type: "image/png" },
+    shortcut: withBase("/favicon.ico"),
+    apple: withBase("/icon.png"),
   },
   manifest: "/manifest.webmanifest",
   ...(googleVerification || bingVerification
@@ -76,8 +80,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={sans.variable} data-scroll-behavior="smooth">
+    // suppressHydrationWarning: the section script below may add data-section to <html> before React starts.
+    <html lang="en-IN" className={sans.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        {sectionMark && <script dangerouslySetInnerHTML={{ __html: sectionMark }} />}
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={webSiteJsonLd()} />
       </head>

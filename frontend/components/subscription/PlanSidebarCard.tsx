@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { Crown, Sparkles } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
@@ -10,8 +9,7 @@ import { cn } from "@/utils/cn";
 
 /** Sidebar card: with a package, the package's tests left; otherwise the free tests left (any class or exam). */
 export function PlanSidebarCard() {
-  const pathname = usePathname();
-  const { data } = useAsync(() => subscriptionService.summary(), [pathname]);
+  const { data } = useAsync(() => subscriptionService.summary(), []);
   const { t } = usePrefs();
   const packages = data?.active ?? [];
   const unlimited = packages.some((s) => s.testsLeft === null);

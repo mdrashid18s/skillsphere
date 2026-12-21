@@ -11,7 +11,7 @@ export default function BadgesPage() {
 
   return (
     <>
-      <PageHeader title="My badges" description="Earn points in every test and unlock badges from Bronze to Grand Master." />
+      <PageHeader title="My badges" description="Points and badges" />
       {loading ? (
         <CardSkeleton lines={8} />
       ) : !data ? (

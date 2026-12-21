@@ -9,10 +9,11 @@ import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { useToast } from "@/contexts/ToastContext";
 import { RequirePermission } from "@/components/admin/AdminShell";
+import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { BoardForm, ClassForm, ExamForm, NameForm, SUBJECT_ICONS, SubjectForm, type FormErrors } from "@/components/admin/CatalogForms";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
-import { Badge } from "@/components/common/Badge";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -101,6 +102,30 @@ export default function AdminCatalogPage() {
     }
   };
 
+  // Active / Inactive in one click; inactive items stay (questions and tests keep them) but students don't see them.
+  const [toggling, setToggling] = useState<string | null>(null);
+  const toggleStatus = async (type: CatalogType, id: string, name: string, isActive: boolean) => {
+    const key = `${type}:${id}`;
+    if (toggling === key) return;
+    setToggling(key);
+    try {
+      setData(await adminService.setCatalogStatus(type, id, !isActive));
+      toast.success(isActive ? `${name} marked Inactive` : `${name} marked Active`, isActive ? "Hidden from students." : "Visible to students.");
+    } catch (e) {
+      toast.error("Couldn't update status", e instanceof Error ? e.message : undefined);
+    } finally {
+      setToggling(null);
+    }
+  };
+  const statusButton = (type: CatalogType, id: string, name: string, isActive: boolean) => (
+    <StatusToggleButton
+      active={isActive}
+      busy={toggling === `${type}:${id}`}
+      ariaLabel={isActive ? `Mark ${name} Inactive` : `Mark ${name} Active`}
+      onToggle={() => void toggleStatus(type, id, name, isActive)}
+    />
+  );
+
   const remove = async () => {
     if (!deleting) return;
     setSaving(true);
@@ -129,17 +154,17 @@ export default function AdminCatalogPage() {
     <RequirePermission perm="catalog">
       <PageHeader
         title="Catalog"
-        description="Classes, boards, entrance exams, subjects and topics."
+        description="Classes, exams, subjects and topics."
         action={
           data && (
-            <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => openDialog({ kind: tab })}>
+            <Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => openDialog({ kind: tab })}>
               {addLabel[tab]}
             </Button>
           )
         }
       />
 
-      <div role="tablist" aria-label="Catalog sections" className="mb-6 flex flex-wrap gap-1 rounded-2xl border border-navy-100 bg-white p-1.5 shadow-card">
+      <div role="tablist" aria-label="Catalog sections" className="mb-3.5 flex flex-wrap gap-1 rounded-2xl border border-navy-100 bg-white p-1.5 shadow-card sm:mb-5">
         {tabs.map((t) => (
           <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={cn("relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition", tab === t.k ? "text-white" : "text-navy-600 hover:bg-navy-50")}>
             {tab === t.k && <motion.span layoutId="catalog-tab" className="absolute inset-0 rounded-xl bg-primary-700" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
@@ -151,11 +176,7 @@ export default function AdminCatalogPage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <CardSkeleton key={i} lines={3} />
-          ))}
-        </div>
+        <CardSkeleton label="Loading catalog…" lines={10} />
       ) : error || !data ? (
         <ErrorState message={error?.message ?? "Couldn’t load the catalog."} onRetry={reload} />
       ) : (
@@ -190,11 +211,10 @@ export default function AdminCatalogPage() {
                       <div className="mt-4">
                         <SubjectChips ids={c.subjectIds} subjects={data.subjects} />
                       </div>
-                      {!c.isActive && (
-                        <Badge tone="warning" className="mt-3">
-                          Hidden from students
-                        </Badge>
-                      )}
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {statusButton("classes", c.id, c.name, c.isActive)}
+                        {!c.isActive && <span className="text-xs text-navy-500">Hidden from students</span>}
+                      </div>
                     </Card>
                   ))}
                 </div>
@@ -236,9 +256,11 @@ export default function AdminCatalogPage() {
                       <div className="mt-4">
                         <SubjectChips ids={e.subjectIds} subjects={data.subjects} />
                       </div>
-                      <div className="mt-3 flex items-center gap-2 text-xs text-navy-500">
-                        <FileQuestion className="h-3 w-3" /> {e.questionCount} questions
-                        {!e.isActive && <Badge tone="warning">Hidden from students</Badge>}
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-navy-500">
+                        <span className="inline-flex items-center gap-1">
+                          <FileQuestion className="h-3 w-3" /> {e.questionCount} questions
+                        </span>
+                        <span className="ml-auto">{statusButton("exams", e.id, e.shortName, e.isActive)}</span>
                       </div>
                     </Card>
                   ))}
@@ -254,16 +276,15 @@ export default function AdminCatalogPage() {
               (data.boards.length ? (
                 <Card className="divide-y divide-navy-100">
                   {data.boards.map((b) => (
-                    <div key={b.id} className="flex items-center gap-4 px-5 py-4">
+                    <div key={b.id} className={cn("flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5", !b.isActive && "bg-navy-50/50")}>
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl icon-chip">
                         <School className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-navy-900">
-                          {b.name} {!b.isActive && <Badge tone="warning" className="ml-1">Hidden</Badge>}
-                        </p>
+                        <p className="truncate font-semibold text-navy-900">{b.name}</p>
                         {b.description && <p className="truncate text-sm text-navy-500">{b.description}</p>}
                       </div>
+                      {statusButton("boards", b.id, b.name, b.isActive)}
                       <IconButton label={`Edit ${b.name}`} onClick={() => openDialog({ kind: "boards", item: b })}>
                         <Pencil className="h-4 w-4" />
                       </IconButton>
@@ -281,27 +302,21 @@ export default function AdminCatalogPage() {
 
             {/* ------------------------------------------------ subjects & topics */}
             {tab === "subjects" && (
-              <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+              <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
                 <Card className="h-fit p-2">
-                  <label className="block px-2 pb-2 pt-1">
+                  <div className="px-2 pb-2 pt-1">
                     <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-navy-400">Class / exam</span>
-                    <select value={owner} onChange={(e) => setOwner(e.target.value)} className="h-10 w-full rounded-xl border border-navy-200 bg-white px-3 text-sm font-medium text-navy-900">
-                      <optgroup label="Classes">
-                        {data.classes.map((c) => (
-                          <option key={c.id} value={`class:${c.id}`}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Entrance exams">
-                        {data.exams.map((x) => (
-                          <option key={x.id} value={`exam:${x.id}`}>
-                            {x.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </label>
+                    <SelectMenu
+                      size="sm"
+                      ariaLabel="Class or exam"
+                      value={owner}
+                      onChange={setOwner}
+                      options={[
+                        ...data.classes.map((c) => ({ value: `class:${c.id}`, label: c.name, hint: "Class" })),
+                        ...data.exams.map((x) => ({ value: `exam:${x.id}`, label: x.name, hint: "Exam" })),
+                      ]}
+                    />
+                  </div>
                   {visibleSubjects.length === 0 && <p className="p-4 text-sm text-navy-500">No subjects for this class / exam yet.</p>}
                   {visibleSubjects.map((s) => {
                     const Icon = SUBJECT_ICONS[s.icon] ?? BookOpen;
@@ -311,10 +326,11 @@ export default function AdminCatalogPage() {
                         <span className={cn("grid h-9 w-9 place-items-center rounded-lg", on ? "bg-primary-700 text-white" : "bg-navy-50 text-navy-600")}>
                           <Icon className="h-4 w-4" />
                         </span>
-                        <span className="min-w-0 flex-1">
+                        <span className={cn("min-w-0 flex-1", s.isActive === false && "opacity-60")}>
                           <span className="block truncate text-sm font-semibold text-navy-900">{s.name}</span>
                           <span className="block text-xs text-navy-500">
                             {s.topics.length} topics · {s.questionCount} questions
+                            {s.isActive === false && " · Inactive"}
                           </span>
                         </span>
                         <ChevronRight className={cn("h-4 w-4", on ? "text-primary-600" : "text-navy-300")} />
@@ -328,14 +344,13 @@ export default function AdminCatalogPage() {
                     <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-5">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-royal-600">{subject.ownerName}</p>
-                        <p className="font-display text-lg font-bold text-navy-900">
-                          {subject.name} {subject.isActive === false && <span className="ml-1 rounded-full bg-navy-100 px-2 py-0.5 align-middle text-[11px] font-semibold text-navy-500">Hidden</span>}
-                        </p>
+                        <p className="font-display text-lg font-bold text-navy-900">{subject.name}</p>
                         <p className="text-sm text-navy-500">
                           {`${subject.topics.length} topics · ${subject.questionCount} questions`}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {statusButton("subjects", subject.id, subject.name, subject.isActive !== false)}
                         <Button size="sm" variant="outline" leftIcon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openDialog({ kind: "subjects", item: subject })}>
                           Edit
                         </Button>
@@ -357,12 +372,13 @@ export default function AdminCatalogPage() {
                       <Card className="overflow-hidden">
                         <ul className="divide-y divide-navy-100">
                           {subject.topics.map((t) => (
-                            <li key={t.id} className="flex items-center gap-3 px-4 py-3">
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-royal-500" />
+                            <li key={t.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3", t.isActive === false && "bg-navy-50/50")}>
+                              <span className={cn("h-2 w-2 shrink-0 rounded-full", t.isActive === false ? "bg-navy-300" : "bg-royal-500")} />
                               <span className="min-w-0 flex-1 truncate font-semibold text-navy-900">{t.name}</span>
                               <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums", t.questionCount ? "bg-success-50 text-success-700" : "bg-warning-50 text-warning-700")}>
                                 {`${t.questionCount} ${t.questionCount === 1 ? "question" : "questions"}`}
                               </span>
+                              {statusButton("topics", t.id, t.name, t.isActive !== false)}
                               <IconButton label={`Rename ${t.name}`} onClick={() => openDialog({ kind: "topics", item: t, subject })}>
                                 <Pencil className="h-4 w-4" />
                               </IconButton>

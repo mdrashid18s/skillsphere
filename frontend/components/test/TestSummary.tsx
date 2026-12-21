@@ -14,8 +14,8 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
     ...(labels.mode !== "Practice test" && labels.topic ? [{ k: "Topic", v: labels.topic }] : []),
   ];
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-      <div className="rounded-2xl border border-navy-100 bg-white p-6">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+      <div className="rounded-2xl border border-navy-100 bg-white p-4 sm:p-5">
         <h3 className="flex items-center gap-2 font-display font-semibold text-navy-900">
           <Layers className="h-4 w-4 text-primary-700" /> Your test
         </h3>
@@ -40,7 +40,7 @@ export function TestSummary({ labels, config }: { labels: SelectionLabels; confi
           </div>
         </div>
       </div>
-      <div className="rounded-2xl border border-navy-100 bg-white p-6">
+      <div className="rounded-2xl border border-navy-100 bg-white p-4 sm:p-5">
         <h3 className="flex items-center gap-2 font-display font-semibold text-navy-900">
           <BookOpen className="h-4 w-4 text-primary-700" /> Before you begin
         </h3>

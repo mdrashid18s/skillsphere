@@ -13,22 +13,24 @@ export interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   trailing?: ReactNode;
   /** Show the error/hint in the gap below the field (no layout shift). Give the form ≥ 20px row gaps. */
   floatingMessage?: boolean;
+  /** Compact height and spacing for dense forms. */
+  compact?: boolean;
 }
 
 export const inputClass =
   "h-11 w-full rounded-xl border bg-white px-3.5 text-[15px] text-navy-900 placeholder:text-navy-300 transition focus:outline-none focus:ring-4 disabled:bg-navy-50";
 
-export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ label, error, hint, icon, trailing, floatingMessage, className, id, ...rest }, ref) {
+export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ label, error, hint, icon, trailing, floatingMessage, compact = false, className, id, ...rest }, ref) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const descId = `${inputId}-desc`;
   return (
     <div className={cn(floatingMessage && "relative", className)}>
-      <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-navy-700">
+      <label htmlFor={inputId} className={cn("block font-medium text-navy-700", compact ? "mb-1 text-[12.5px]" : "mb-1.5 text-sm")}>
         {label}
       </label>
       <div className="relative">
-        {icon && <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-navy-400">{icon}</span>}
+        {icon && <span className={cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-navy-400", compact ? "left-3" : "left-3.5")}>{icon}</span>}
         <input
           ref={ref}
           id={inputId}
@@ -36,7 +38,8 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
           aria-describedby={error || hint ? descId : undefined}
           className={cn(
             inputClass,
-            icon && "pl-10",
+            compact && "h-9 rounded-lg px-3 text-sm",
+            icon && (compact ? "pl-9" : "pl-10"),
             trailing && "pr-11",
             error ? "border-danger-500/70 focus:border-danger-500 focus:ring-danger-50" : "border-navy-200 focus:border-primary-400 focus:ring-primary-100",
           )}
@@ -45,7 +48,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ l
         {trailing && <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
       </div>
       {(error || hint) && (
-        <p id={descId} className={cn(floatingMessage ? "absolute left-0 top-full mt-1 text-xs leading-4" : "mt-1.5 text-[13px]", error ? "text-danger-600" : "text-navy-500")}>
+        <p id={descId} className={cn(floatingMessage ? "absolute left-0 top-full mt-1 text-xs leading-4" : compact ? "mt-1 text-[11.5px]" : "mt-1.5 text-[13px]", error ? "text-danger-600" : "text-navy-500")}>
           {error ?? hint}
         </p>
       )}
@@ -148,7 +151,11 @@ export const PasswordField =forwardRef<HTMLInputElement, Omit<FieldProps, "type"
           onClick={() => setShow((s) => !s)}
           aria-pressed={show}
           title={show ? "Hide password" : "Show password"}
-          className={cn("rounded-lg p-2 hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300", show ? "text-navy-800" : "text-navy-400 hover:text-navy-700")}
+          className={cn(
+            "rounded-lg hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300",
+            props.compact ? "p-1.5" : "p-2",
+            show ? "text-navy-800" : "text-navy-400 hover:text-navy-700",
+          )}
           aria-label={show ? "Hide password" : "Show password"}
         >
           {show ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}

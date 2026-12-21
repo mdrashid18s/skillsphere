@@ -1141,7 +1141,7 @@ export function AuthModal() {
                         }}
                         className="inline-flex items-center gap-1.5 font-bold text-royal-700 hover:underline"
                       >
-                        <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back
                       </button>
                     </div>
                   </form>

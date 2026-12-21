@@ -6,14 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\PublicCatalogController;
 use App\Models\Plan;
 use App\Models\Subscription;
-use App\Models\User;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Services\Testing\TestRules;
 use Database\Seeders\PlanSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Super admin: plans, subscription requests, direct grants and the free-test allowance. */
+/** Super admin: plans, subscription requests and the free-test allowance. */
 class SubscriptionController extends Controller
 {
     public function __construct(private readonly SubscriptionService $subscriptions) {}
@@ -74,20 +73,6 @@ class SubscriptionController extends Controller
         $v = $request->validate(['amount' => ['nullable', 'integer', 'min:0'], 'note' => ['nullable', 'string', 'max:255']]);
 
         return $this->ok($this->subscriptions->refund($subscription, $v['amount'] ?? null, null, $v['note'] ?? null)->toApi());
-    }
-
-    /** POST /admin/students/{student}/subscriptions { planId, days?, note? } */
-    public function grant(Request $request, User $student): JsonResponse
-    {
-        abort_unless($student->role === User::ROLE_STUDENT, 404);
-        $data = $request->validate([
-            'planId' => ['required', 'integer', 'exists:plans,id'],
-            'days' => ['nullable', 'integer', 'min:1', 'max:1825'],
-            'note' => ['nullable', 'string', 'max:255'],
-        ]);
-        $this->subscriptions->grant($student, Plan::query()->findOrFail($data['planId']), $request->user(), $data['days'] ?? null, $data['note'] ?? null);
-
-        return $this->ok($this->subscriptions->summary($student), 201);
     }
 
     /** GET /admin/plans */

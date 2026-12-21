@@ -26,13 +26,14 @@ export function FreeTestsCard() {
 
   return (
     <Card>
-      <CardHeader title="Free tests" subtitle="Free tests every new student gets on their first course (class or entrance exam), before they need a plan." />
+      {/* The title says what the box is; no separate label above the box. */}
+      <CardHeader title="Free tests per student" />
       <CardBody className="space-y-3">
         {meta.error ? (
           <ErrorState message={meta.error.message} onRetry={meta.reload} />
         ) : (
           <form
-            className="flex items-end gap-3"
+            className="flex items-start gap-3"
             onSubmit={async (e) => {
               e.preventDefault();
               if (!valid) return;
@@ -50,7 +51,9 @@ export function FreeTestsCard() {
           >
             <div className="flex-1">
               <Field
-                label="Free tests per student"
+                label=""
+                aria-label="Free tests per student"
+                className="[&>label]:hidden"
                 type="number"
                 min={0}
                 max={1000}
@@ -61,12 +64,11 @@ export function FreeTestsCard() {
                 icon={<Gift className="h-4 w-4" />}
               />
             </div>
-            <Button type="submit" loading={saving} disabled={!valid || n === current}>
+            <Button type="submit" className="h-11" loading={saving} disabled={!valid || n === current}>
               Save
             </Button>
           </form>
         )}
-        <p className="text-xs text-navy-500">Students see the new number straight away on the home page, the test catalog and their dashboard.</p>
       </CardBody>
     </Card>
   );

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
-import { Info } from "lucide-react";
+import { InfoTip } from "@/components/common/InfoTip";
 import { cn } from "@/utils/cn";
 import type { Tone } from "./StatTile";
 
@@ -57,24 +57,22 @@ export function StatStripItem({
 }) {
   const body = (
     <>
-      <div className="flex min-h-7 items-center gap-2">
-        {/* The icon is dropped on the smallest phones (under 360px) so the label isn't squeezed to a word per line. */}
-        {icon && <span className="icon-chip grid h-7 w-7 shrink-0 max-[359px]:hidden place-items-center rounded-lg [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}</span>}
-        <p className="min-w-0 break-words text-[11.5px] font-semibold uppercase leading-tight tracking-wide text-navy-500 sm:line-clamp-2 sm:text-[12px] sm:tracking-wider" title={label}>
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {icon && <span className="icon-chip grid h-6 w-6 shrink-0 place-items-center rounded-md sm:h-7 sm:w-7 sm:rounded-lg max-[349px]:hidden [&_svg]:h-3 [&_svg]:w-3 sm:[&_svg]:h-3.5 sm:[&_svg]:w-3.5">{icon}</span>}
+        <p className="min-w-0 flex-1 whitespace-nowrap truncate text-[10.5px] font-semibold uppercase leading-tight tracking-tight text-navy-500 sm:text-[12px] sm:tracking-wider" title={label}>
           {label}
         </p>
         {hint && (
-          <span className="ml-auto shrink-0 self-start text-navy-300 hover:text-navy-500" title={hint} aria-label={hint}>
-            <Info className="h-3.5 w-3.5" />
-          </span>
+          <InfoTip label={`${label}: ${hint}`} align="right" className="ml-auto shrink-0">
+            {hint}
+          </InfoTip>
         )}
       </div>
-      <p className={cn("mt-3 font-display text-2xl font-bold leading-none tabular-nums text-navy-900", valueClassName)}>{value}</p>
-      {sub && <p className="mt-1.5 break-words text-xs leading-snug text-navy-500">{sub}</p>}
+      <p className={cn("mt-2 font-display text-2xl font-bold leading-none tabular-nums text-navy-900 sm:mt-2.5", valueClassName)}>{value}</p>
+      {sub && <p className="mt-1 break-words text-xs leading-snug text-navy-500">{sub}</p>}
     </>
   );
-  // Phones: tighter padding so two cells side by side keep room for their labels (they wrap, never cut).
-  const cell = cn("group block min-w-0 px-3.5 py-3.5 sm:px-5 sm:py-4", TONE_CLASS[tone]);
+  const cell = cn("group block min-w-0 px-3 py-2.5 sm:px-5 sm:py-4", TONE_CLASS[tone]);
   return href ? (
     <Link href={href} className={cn(cell, "transition-colors hover:bg-navy-50/60 focus-visible:bg-navy-50 focus-visible:outline-none")}>
       {body}

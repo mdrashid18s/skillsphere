@@ -1,7 +1,6 @@
 "use client";
 
 import { useSite } from "@/contexts/SiteContext";
-import { useParams } from "next/navigation";
 import { ArrowUpRight, Sparkles, FileSearch, ThumbsUp, TrendingUp, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { resultService } from "@/services/result.service";
@@ -10,7 +9,7 @@ import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { ButtonLink } from "@/components/common/Button";
 import { SubscribeBanner } from "@/components/subscription/SubscribeBanner";
 import { subscriptionService } from "@/services/subscription.service";
-import { CardSkeleton, ErrorState, Skeleton } from "@/components/common/Feedback";
+import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { ResultHero } from "@/components/results/ResultHero";
 import { ResultStats } from "@/components/results/ResultStats";
 import { TopicTable } from "@/components/results/TopicTable";
@@ -22,38 +21,28 @@ import { useRef } from "react";
 import { DownloadPdfButton } from "@/components/common/DownloadPdfButton";
 import { pdfFileName } from "@/utils/pagePdf";
 import { PointsPopup } from "@/components/badges/Badges";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 const DIFF_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
 
 export default function ResultPage() {
   const { href } = useSite();
-  const { attemptId } = useParams<{ attemptId: string }>();
+  const { attemptId } = useRouteParams<{ attemptId: string }>();
   const { data: result, loading, error, reload } = useAsync(() => resultService.get(attemptId), [attemptId]);
   const { data: attempt } = useAsync(() => testService.get(attemptId), [attemptId]);
   const { data: access } = useAsync(() => subscriptionService.summary(), [attemptId]);
   // The cards below go into the PDF (buttons and banners are left out).
   const pageRef = useRef<HTMLDivElement>(null);
 
-  if (loading)
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-56 rounded-3xl" />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
-          ))}
-        </div>
-        <CardSkeleton lines={5} />
-      </div>
-    );
+  if (loading) return <CardSkeleton label="Loading result…" />;
   if (error || !result) return <ErrorState message={error?.message ?? "Result not found."} onRetry={reload} />;
 
   return (
     <>
       {/* Points earned by this test: a 2-second popup (kept out of the PDF). */}
       <PointsPopup />
-      <div ref={pageRef} className="space-y-6">
-        <ResultHero result={result} />
+      <div ref={pageRef} className="space-y-4">
+        <ResultHero result={result} reviewHref={href(`/results/${attemptId}/analysis`)} />
         <ResultStats result={result} attemptId={attemptId} />
 
         {access && access.freeRemaining <= 0 && !access.active.length ? (
@@ -78,15 +67,15 @@ export default function ResultPage() {
           <DownloadPdfButton size="lg" variant="ghost" className="sm:ml-auto" target={pageRef} fileName={pdfFileName(attempt?.title ?? "Test result", "result")} />
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
           <Card>
-            <CardHeader title="Performance through the paper" subtitle="Score per block of 10 questions (questions get harder as you go)" />
+            <CardHeader title="Performance through the paper" subtitle="Per 10 questions" />
             <CardBody>
               <ColumnChart ariaLabel="Score per block of ten questions" max={100} format={(v) => `${Math.round(v)}%`} data={result.progression.map((p) => ({ label: p.label, value: p.accuracy, color: SERIES[0] }))} />
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="By difficulty" subtitle="Correct out of total questions" />
+            <CardHeader title="By difficulty" subtitle="Correct vs total" />
             <CardBody>
               <BarList
                 format={(v) => `${Math.round(v)}%`}
@@ -101,7 +90,7 @@ export default function ResultPage() {
           </Card>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Strengths" action={<ThumbsUp className="h-5 w-5 text-success-600" />} />
             <CardBody>
@@ -114,7 +103,7 @@ export default function ResultPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-navy-500">No topic crossed 70% score (with at least 3 attempts) this time — keep at it.</p>
+                <p className="text-sm text-navy-500">No strong topics yet</p>
               )}
             </CardBody>
           </Card>
@@ -133,19 +122,19 @@ export default function ResultPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-navy-500">No weak spots stood out. Try a harder topic next.</p>
+                <p className="text-sm text-navy-500">No weak spots</p>
               )}
             </CardBody>
           </Card>
         </div>
 
         <Card>
-          <CardHeader title="Topic-wise performance" subtitle="How you did in each topic of this test" />
+          <CardHeader title="Topic-wise performance" subtitle="Topic-wise score" />
           <CardBody>
             <TopicTable rows={result.topicPerformance} />
           </CardBody>
         </Card>
-        <p className="text-center text-xs text-navy-400">Scores here are practice indicators, not official academic grades.</p>
+        <p className="text-center text-xs text-navy-400">Practice scores only</p>
       </div>
     </>
   );

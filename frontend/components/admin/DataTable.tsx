@@ -48,6 +48,8 @@ export function DataTable<T>({
   onRowClick,
   isRowClickable,
   dense = false,
+  cards = false,
+  renderCard,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -60,6 +62,10 @@ export function DataTable<T>({
   isRowClickable?: (row: T) => boolean;
   /** Shorter rows (less padding). */
   dense?: boolean;
+  /** Below lg: each row its own card with a gap between, instead of lines between rows (put the table outside any card there). */
+  cards?: boolean;
+  /** Below lg: draw each row's whole card yourself (the columns are then used only for the lg+ table). */
+  renderCard?: (row: T) => ReactNode;
 }) {
   const pager = usePagination(rows, pageSize);
   const visible = hidePagination ? rows : pager.items;
@@ -69,8 +75,8 @@ export function DataTable<T>({
   const pick = (role: MobileRole) => columns.filter((_, i) => roles[i] === role);
   return (
     <div>
-      {/* Phones and tablets (below lg): one card per row */}
-      <ul className="divide-y divide-navy-100 border-y border-navy-100 lg:hidden">
+      {/* Phones and tablets (below lg): one row per line, or with `cards` a separate card per row (no lines between). */}
+      <ul className={cn("lg:hidden", cards || renderCard ? "space-y-1.5" : "divide-y divide-navy-100 border-y border-navy-100")}>
         {visible.map((r) => {
           const key = rowKey(r);
           const expanded = renderExpanded?.(r);
@@ -80,13 +86,24 @@ export function DataTable<T>({
           const pairs = columns.filter((_, i) => roles[i] === "pair" || roles[i] === "full");
           // Taps on buttons in the card don't also open the row.
           const keep = (e: MouseEvent) => clickable && e.stopPropagation();
+          if (renderCard)
+            return (
+              <li
+                key={key}
+                onClick={clickable ? () => onRowClick(r) : undefined}
+                className={cn("rounded-2xl border border-navy-100 bg-white p-3 shadow-sm", clickable && "cursor-pointer active:bg-primary-50/70")}
+              >
+                {renderCard(r)}
+              </li>
+            );
           return (
-            <li key={key} className={cn(expanded && "bg-primary-50/40")}>
+            <li key={key} className={cn(cards && "overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-sm", expanded && "bg-primary-50/40")}>
               <div
                 onClick={clickable ? () => onRowClick(r) : undefined}
-                className={cn("px-4", dense ? "py-2.5" : "py-3", clickable && "cursor-pointer active:bg-primary-50/70")}
+                className={cn("px-3.5", dense ? "py-2" : "py-2.5", clickable && "cursor-pointer active:bg-primary-50/70")}
               >
-                <div className="flex items-start gap-2">
+                {/* A card with only a title line centres its badge and actions on it; with details below they sit at the top. */}
+                <div className={cn("flex gap-2", pairs.length ? "items-start" : "items-center")}>
                   <div className="min-w-0 flex-1 text-sm text-navy-800">
                     {pick("title").map((c) => (
                       <div key={c.key} className="min-w-0 break-words [&_.truncate]:whitespace-normal [&_.truncate]:[overflow:visible]">
@@ -95,7 +112,7 @@ export function DataTable<T>({
                     ))}
                   </div>
                   {side.length > 0 && (
-                    <div className="-my-1 -mr-2 flex shrink-0 items-center gap-1" onClick={keep}>
+                    <div className={cn("-mr-2 flex shrink-0 items-center gap-1", pairs.length && "-my-1")} onClick={keep}>
                       {side.map((c) => (
                         <div key={c.key} className="flex items-center">
                           {c.cell(r)}
@@ -138,7 +155,7 @@ export function DataTable<T>({
           <thead>
             <tr className="border-y border-navy-100 bg-surface text-left text-[11px] uppercase tracking-[0.1em] text-navy-500">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn("whitespace-nowrap px-2.5 py-3 font-semibold first:pl-4 last:pr-4 xl:px-4 xl:first:pl-5 xl:last:pr-5", c.align === "right" && "text-right", c.className)}>
+                <th key={c.key} scope="col" className={cn("whitespace-nowrap px-2.5 py-2.5 font-semibold first:pl-4 last:pr-4 xl:px-4 xl:first:pl-5 xl:last:pr-5", c.align === "right" && "text-right", c.className)}>
                   {c.header}
                 </th>
               ))}
@@ -156,7 +173,7 @@ export function DataTable<T>({
                     className={cn("transition hover:bg-primary-50/70", clickable && "cursor-pointer", expanded && "bg-primary-50/40")}
                   >
                     {columns.map((c) => (
-                      <td key={c.key} className={cn("px-2.5 align-middle xl:px-4", dense ? "py-2" : "py-3.5", " text-navy-700 first:pl-4 last:pr-4 xl:first:pl-5 xl:last:pr-5", c.align === "right" && "text-right tabular-nums", c.className)}>
+                      <td key={c.key} className={cn("px-2.5 align-middle xl:px-4", dense ? "py-2" : "py-2.5", " text-navy-700 first:pl-4 last:pr-4 xl:first:pl-5 xl:last:pr-5", c.align === "right" && "text-right tabular-nums", c.className)}>
                         {c.cell(r)}
                       </td>
                     ))}

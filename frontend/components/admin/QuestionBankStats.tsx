@@ -7,7 +7,6 @@ import { DonutChart, type DonutSlice } from "@/components/charts/DonutChart";
 import { BarList } from "@/components/charts/BarList";
 import { SERIES } from "@/components/charts/palette";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
-import { InfoTip } from "@/components/common/InfoTip";
 import { formatCompact } from "@/utils/format";
 
 export const num = (v: number) => Math.round(v).toLocaleString("en-IN");
@@ -33,14 +32,7 @@ export function mergeSubjects(rows: { subject: string; count: number }[]) {
 
 const TotalCenter = ({ total }: { total: number }) => (
   <div>
-    <div className="flex items-center justify-center gap-0.5 font-display text-xl font-bold tabular-nums text-navy-900">
-      {formatCompact(total)}
-      {formatCompact(total) !== num(total) && (
-        <InfoTip label={`Total questions: ${num(total)}`} align="right" className="pointer-events-auto font-sans">
-          {num(total)}
-        </InfoTip>
-      )}
-    </div>
+    <div className="font-display text-xl font-bold tabular-nums text-navy-900">{formatCompact(total)}</div>
     <div className="text-[11px] font-medium text-navy-400">Questions</div>
   </div>
 );
@@ -70,7 +62,7 @@ export function QuestionBankBreakdown({ data }: { data: PlatformAnalytics }) {
   const subjects = mergeSubjects(data.questionBreakdown?.topSubjects ?? []);
   const top = subjects[0]?.count ?? 1;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
       <Card className="flex flex-col">
         <CardHeader title="By difficulty" subtitle="How the questions are split across Easy, Medium and Hard" />
         <CardBody className="flex flex-1 flex-col justify-center">

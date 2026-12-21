@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Services\Scoring\AnswerMarker;
 use App\Services\Testing\QuestionBankService;
+use App\Services\Testing\ReviewAssigner;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -178,7 +179,10 @@ class QuestionImporter
                     foreach ($payload['optionsHtml'] as $label => $h) {
                         $payload['optionsHtml'][$label] = $this->finalHtml($h, $checked, $stored, $urls);
                     }
-                    $ids[] = $this->bank->save($payload + ['status' => $status], null, $userId)->id;
+                    $ids[] = $this->bank->save($payload + ['status' => $status], null, $userId, assignReview: false)->id;
+                }
+                if ($status === Question::STATUS_REVIEW) {
+                    app(ReviewAssigner::class)->assignWaiting();
                 }
                 $saved = Question::query()->whereKey($ids)->count();
                 if ($saved !== count($checked['prepared'])) {

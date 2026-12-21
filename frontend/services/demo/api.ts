@@ -12,7 +12,7 @@ import type { DashboardSummary, RecommendedTest } from "@/types/dashboard";
 import type { SkillScoreOverview, SubjectSkill, TopicMastery } from "@/types/skill";
 import type { AdaptiveEngineConfig, DifficultyScopeStats } from "@/types/adaptive";
 import type { AdminCatalog, AdminQuestion, AdminQuestionInput, AdminResultRow, AdminStudent, CatalogNode, CatalogPayloads, CatalogType, PlatformAnalytics, QuestionPayload } from "@/types/admin";
-import { demoAdminCatalog, demoAdminCatalogSnapshot, demoDeleteCatalogItem, demoSaveCatalogItem } from "./adminCatalog";
+import { demoAdminCatalog, demoAdminCatalogSnapshot, demoDeleteCatalogItem, demoSaveCatalogItem, demoSetCatalogStatus } from "./adminCatalog";
 import { demoRules, setDemoRules } from "./rules";
 import { latency, loadDb, saveDb, uid, type DemoDB, type DemoUser, type ServerAttempt } from "./db";
 import { seedDemo } from "./seed";
@@ -721,6 +721,12 @@ export const demoAdmin = {
     await latency(400);
     requireAdmin();
     return demoDeleteCatalogItem(type, id);
+  },
+
+  async setCatalogStatus(type: CatalogType, id: string, isActive: boolean): Promise<AdminCatalog> {
+    await latency(300);
+    requireAdmin();
+    return demoSetCatalogStatus(type, id, isActive);
   },
 
   /* ---------------------------------------------------------------- test rules */

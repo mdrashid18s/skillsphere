@@ -18,9 +18,22 @@ export interface BarItem {
 }
 
 /** Horizontal bars, label + value as text (never colour-only), animated on mount. */
-export function BarList({ items, format = (v) => `${Math.round(v)}%`, className, defaultMax = 100 }: { items: BarItem[]; format?: (v: number) => string; className?: string; defaultMax?: number }) {
+export function BarList({
+  items,
+  format = (v) => `${Math.round(v)}%`,
+  className,
+  defaultMax = 100,
+  cards = false,
+}: {
+  items: BarItem[];
+  format?: (v: number) => string;
+  className?: string;
+  defaultMax?: number;
+  /** Render each bar in its own standalone card instead of one shared list. */
+  cards?: boolean;
+}) {
   return (
-    <ul className={cn("space-y-3.5", className)}>
+    <ul className={cn(cards ? "grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" : "space-y-3.5", className)}>
       {items.map((it, i) => {
         const pct = Math.max(2, Math.min(100, (it.value / (it.max ?? defaultMax)) * 100));
         const body = (
@@ -48,11 +61,23 @@ export function BarList({ items, format = (v) => `${Math.round(v)}%`, className,
         );
         const title = `${it.label}: ${format(it.value)}${it.meta ? ` · ${it.meta}` : ""}`;
         return (
-          <li key={it.label} className="group" title={title}>
+          <li
+            key={it.label}
+            className={cn("group", cards && "overflow-hidden rounded-xl border border-navy-100 bg-white shadow-card transition hover:border-navy-200")}
+            title={title}
+          >
             {it.href ? (
-              <Link href={it.href} className="-mx-2 block rounded-xl px-2 py-1.5 transition-colors hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
+              <Link
+                href={it.href}
+                className={cn(
+                  "block transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300",
+                  cards ? "p-3.5 hover:bg-navy-50/40 focus-visible:ring-inset" : "-mx-2 rounded-xl px-2 py-1.5 hover:bg-navy-50",
+                )}
+              >
                 {body}
               </Link>
+            ) : cards ? (
+              <div className="p-3.5">{body}</div>
             ) : (
               body
             )}

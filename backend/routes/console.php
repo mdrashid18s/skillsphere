@@ -98,3 +98,14 @@ Schedule::call(fn () => Artisan::call('payments:sync-razorpay'))
     ->cron((string) config('services.razorpay.sync_cron', '*/5 * * * *'))
     ->name('payments-sync-razorpay')
     ->withoutOverlapping();
+
+/*
+| Shared hosting (QUEUE_WORK_IN_SCHEDULER=true): no queue worker runs all the time, so the every-minute
+| cron works through the queue here, in-process, until it is empty (at most 50 seconds). Kept last so
+| the other tasks of the minute run first.
+*/
+Schedule::call(fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 50, '--tries' => 3]))
+    ->everyMinute()
+    ->name('queue-work-in-scheduler')
+    ->withoutOverlapping(5)
+    ->when(fn (): bool => (bool) config('queue.work_in_scheduler'));

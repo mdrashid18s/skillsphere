@@ -47,7 +47,7 @@ export function InfoTip({ children, label, className, align = "left" }: { childr
         <span
           role="tooltip"
           className={cn(
-            "absolute top-full z-30 mt-1.5 whitespace-nowrap rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg",
+            "pointer-events-none absolute top-full z-30 mt-1.5 w-max max-w-[230px] whitespace-normal rounded-lg bg-navy-900 px-2.5 py-1.5 text-left text-xs font-medium leading-snug text-white shadow-lg",
             align === "right" ? "right-0" : "left-0",
           )}
         >

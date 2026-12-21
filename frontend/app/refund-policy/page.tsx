@@ -17,7 +17,7 @@ export default function RefundPolicyPage() {
       <LegalPage
       title="Refund policy"
       updated="27 November 2026"
-      intro="Packages are digital and start working as soon as they are activated. Here is when we refund and how."
+      intro="When and how we refund."
       sections={[
         {
           title: "Try before you buy",

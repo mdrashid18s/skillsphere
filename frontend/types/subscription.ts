@@ -98,6 +98,12 @@ export interface CheckoutOrder {
   name: string;
   description: string;
   prefill: { name: string; email: string; contact: string | null };
+  /** The page after a successful payment (PAYMENT_RETURN_URL on the API, on this site's address). */
+  returnUrl?: string;
+  /** The page after a failed or abandoned payment (PAYMENT_CANCEL_URL). */
+  cancelUrl?: string;
+  /** Set (RAZORPAY_CALLBACK_URL): Razorpay redirects through the API instead of answering this page. */
+  callbackUrl?: string | null;
 }
 
 /**
@@ -121,7 +127,7 @@ export interface AccessSummary {
 }
 
 export interface AdminSubscription extends Subscription {
-  student: { id: string; name: string | null; email: string | null; mobile: string | null };
+  student: { id: string; code?: string; name: string | null; email: string | null; mobile: string | null };
 }
 
 export interface AdminSubscriptions {

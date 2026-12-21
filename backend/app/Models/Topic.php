@@ -10,6 +10,11 @@ class Topic extends Model
 {
     protected $fillable = ['subject_id', 'slug', 'name', 'description', 'is_active', 'sort_order'];
 
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean', 'sort_order' => 'integer'];
+    }
+
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);

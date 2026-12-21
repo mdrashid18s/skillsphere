@@ -7,8 +7,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Maximize, MonitorSmartphone, X } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { attemptExtras } from "@/services/extras.service";
+import { testService } from "@/services/test.service";
 import { canFullscreen, enterFullscreen, exitFullscreen, inFullscreen } from "@/utils/fullscreen";
 import { cn } from "@/utils/cn";
+import { normalizePath } from "@/utils/paths";
 
 /** Warnings when the super admin hasn't set any (the backend always sends the course's value). */
 export const DEFAULT_MAX_WARNINGS = 3;
@@ -17,12 +19,13 @@ type Flash = { n: number; how: "tab" | "fullscreen" };
 
 /**
  * Exam integrity during a running test:
- *  - the test runs in full screen: it is entered on "Start Test"; if the page opens without it
- *    (refresh, resuming, after exiting it), the test is covered until the student enters full screen again
- *    (browsers allow it only from a click; where full screen isn't supported, e.g. iPhone Safari, the test runs without it);
- *  - leaving the test screen (switching to another tab or app, minimising, exiting full screen) gives a
- *    warning, counted on the server (so a refresh doesn't reset it), with a flash message showing the
- *    warnings left; after `maxWarnings` warnings (0 = none), leaving again submits the test (onLeave);
+ *  - the test runs in full screen: it is entered on "Start Test"; after exiting it, the test is covered
+ *    until the student enters full screen again (browsers allow it only from a click; where full screen
+ *    isn't supported, e.g. iPhone Safari, the test runs without it);
+ *  - there is no resuming: leaving the test screen (another tab or app, minimising, closing or reloading
+ *    the page) submits the test at once (onLeave);
+ *  - exiting full screen (making the screen smaller) gives a warning, counted on the server, with a flash
+ *    message showing the warnings left; after `maxWarnings` warnings (0 = none), doing it again submits;
  *  - the super admin sets the warnings and can turn the screen lock off per course (then none of this runs);
  *  - if the test is running on another device, answering here is blocked until the student moves it here.
  */
@@ -38,7 +41,8 @@ export function ExamGuard({
   attemptId: string;
   otherDevice?: boolean;
   active: boolean;
-  onLeave: () => void;
+  /** The test must end now: "tab" = left the screen, "fullscreen" = exited full screen with no warnings left. */
+  onLeave: (how: "tab" | "fullscreen") => void;
   initialLosses?: number;
   /** Set by the super admin per course: off = no full screen, no tab check, no warnings. */
   screenLock?: boolean;
@@ -58,6 +62,8 @@ export function ExamGuard({
   const wasFull = useRef(inFullscreen());
   const losses = useRef(initialLosses);
   const last = useRef(0);
+  // The student has left: the test is being submitted.
+  const gone = useRef(false);
 
   useEffect(() => setSupported(canFullscreen()), []);
 
@@ -138,26 +144,36 @@ export function ExamGuard({
 
   useEffect(() => {
     if (!active) return;
-    const lost = (how: Flash["how"]) => {
-      // Switching tab often fires "hidden" and "left full screen" together: count it once.
-      if (Date.now() - last.current < 1500) return;
+    let fsTimer: ReturnType<typeof setTimeout> | undefined;
+    // Leaving the test screen (another tab or app, closing or reloading the page) submits at once: no
+    // warning and no way back into the test.
+    const leaveNow = (how: Flash["how"]) => {
+      if (gone.current) return;
+      gone.current = true;
+      clearTimeout(fsTimer);
+      track({ category: "test", action: how === "tab" ? "left_window" : "left_fullscreen", status: "warning", data: { attemptId, warning: losses.current + 1 } });
+      logTest(attemptId, "left_submit", { data: { warning: losses.current + 1, max, how } });
+      flushTestLog();
+      setFlash(null);
+      onLeaveRef.current(how);
+    };
+    // Exiting full screen (the screen made smaller) gives a warning; past the warnings it submits too.
+    const warn = () => {
+      if (gone.current || Date.now() - last.current < 1500) return;
       last.current = Date.now();
       const n = losses.current + 1;
       losses.current = n;
       setUsed(Math.min(n, max));
-      track({ category: "test", action: how === "tab" ? "left_window" : "left_fullscreen", status: "warning", data: { attemptId, warning: n } });
       if (n > max) {
-        logTest(attemptId, "left_submit", { data: { warning: n, max, how } });
-        flushTestLog();
-        setFlash(null);
-        // Tell the server first: past the warnings it ends the test itself, even if this tab is
-        // frozen in the background or closed before the normal submit below finishes.
+        // Tell the server first: past the warnings it ends the test itself, even if this tab is closed
+        // before the normal submit finishes.
         attemptExtras.focusLost(attemptId).catch(() => undefined);
-        onLeaveRef.current();
+        leaveNow("fullscreen");
         return;
       }
-      logTest(attemptId, "warning_shown", { data: { warning: n, max, how } });
-      setFlash({ n, how });
+      track({ category: "test", action: "left_fullscreen", status: "warning", data: { attemptId, warning: n } });
+      logTest(attemptId, "warning_shown", { data: { warning: n, max, how: "fullscreen" } });
+      setFlash({ n, how: "fullscreen" });
       attemptExtras
         .focusLost(attemptId)
         .then((r) => {
@@ -167,21 +183,61 @@ export function ExamGuard({
         .catch(() => undefined);
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") lost("tab");
+      if (document.visibilityState === "hidden") leaveNow("tab");
     };
     const onFullscreen = () => {
       const now = inFullscreen();
       setFull(now);
-      if (!now && wasFull.current) lost("fullscreen");
+      // Switching tab also drops full screen: wait a moment, and if the page went hidden it was a tab
+      // switch (submitted above), not a warning.
+      if (!now && wasFull.current) {
+        clearTimeout(fsTimer);
+        fsTimer = setTimeout(() => {
+          if (document.visibilityState === "visible") warn();
+        }, 600);
+      }
       wasFull.current = now;
+    };
+    // Closing or reloading the page: submit with a request that outlives the page. Sent even when the
+    // "hidden" step above already started a submit (the page may unload before that one goes out);
+    // the server keeps the first.
+    const onPageHide = () => {
+      if (!gone.current) {
+        gone.current = true;
+        logTest(attemptId, "left_submit", { data: { warning: losses.current + 1, max, how: "close" } });
+        flushTestLog();
+      }
+      testService.submit(attemptId, "left_window").catch(() => undefined);
     };
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("fullscreenchange", onFullscreen);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
+      clearTimeout(fsTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("fullscreenchange", onFullscreen);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, [attemptId, active, max]);
+
+  // Leaving the test page inside the site (browser Back, a link) is leaving the screen too: submit.
+  // Checked a moment after the guard goes away, so a quick remount (dev double render) or the error
+  // screen (same address) does not count.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => {
+    return () => {
+      if (!activeRef.current) return;
+      const path = `/test/${attemptId}`;
+      setTimeout(() => {
+        if (!normalizePath(window.location.pathname).endsWith(path)) {
+          logTest(attemptId, "left_submit", { data: { how: "navigate" } });
+          flushTestLog();
+          testService.submit(attemptId, "left_window").catch(() => undefined);
+        }
+      }, 300);
+    };
+  }, [attemptId]);
 
   // Leave full screen when the test ends.
   useEffect(() => {
@@ -227,7 +283,7 @@ export function ExamGuard({
             "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold",
             left === max ? "bg-navy-50 text-navy-600" : left === 0 ? "bg-danger-50 text-danger-700" : "bg-warning-50 text-warning-700",
           )}
-          title={max === 0 ? "Switching tab or app, or exiting full screen, submits your test." : "Switching tab or app, or exiting full screen, uses a warning. With none left, it submits your test."}
+          title={max === 0 ? "Switching tab or app, or exiting full screen, submits your test." : "Switching tab or app submits your test. Exiting full screen uses a warning; with none left, it submits your test."}
           aria-label={max === 0 ? "No warnings: leaving the screen submits the test" : `${left} of ${max} warnings left`}
         >
           <AlertTriangle className="h-3.5 w-3.5" />
@@ -259,8 +315,8 @@ export function ExamGuard({
               <p id="fs-desc" className="mt-1.5 text-sm text-navy-500">
                 The test runs in full screen and the timer keeps running.{" "}
                 {left > 0
-                  ? `Exiting full screen or switching tab or app uses a warning (${left} of ${max} left).`
-                  : "No warnings left: exiting full screen or switching tab or app again submits your test."}
+                  ? `Exiting full screen uses a warning (${left} of ${max} left). Switching tab or app submits your test.`
+                  : "No warnings left: exiting full screen or switching tab or app submits your test."}
               </p>
               <Button
                 variant="accent"
@@ -359,8 +415,8 @@ function WarningFlash({ flash, max, onClose }: { flash: Flash | null; max: numbe
                 </p>
                 <p className="mt-1 text-sm text-navy-600">
                   {final
-                    ? "Switching tab or app, or exiting full screen once more, will submit your test automatically."
-                    : `Stay on this screen until you submit. ${left} ${left === 1 ? "warning" : "warnings"} left; after that, your test is submitted automatically.`}
+                    ? "Exiting full screen once more will submit your test automatically."
+                    : `Keep the test in full screen. ${left} ${left === 1 ? "warning" : "warnings"} left; after that, your test is submitted automatically.`}
                 </p>
               </div>
               <button type="button" onClick={onClose} className="rounded-lg p-1 text-navy-400 hover:bg-navy-50 hover:text-navy-700" aria-label="Dismiss warning">

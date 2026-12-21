@@ -134,8 +134,8 @@ function ThankYou() {
               <ButtonLink href="/test/start" size="lg" leftIcon={<PlayCircle />} className="w-full justify-center">
                 Start a test
               </ButtonLink>
-              <ButtonLink href="/profile#purchases" size="lg" variant="outline" leftIcon={<UserRound />} rightIcon={<ArrowRight />} className="w-full justify-center">
-                Go to My profile
+              <ButtonLink href="/subscription#purchases" size="lg" variant="outline" leftIcon={<UserRound />} rightIcon={<ArrowRight />} className="w-full justify-center">
+                My plans &amp; receipts
               </ButtonLink>
             </section>
           </div>

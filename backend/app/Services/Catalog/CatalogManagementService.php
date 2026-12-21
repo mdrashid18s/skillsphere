@@ -94,6 +94,19 @@ class CatalogManagementService
         return $this->overview();
     }
 
+    /**
+     * Switch one item on or off (Active / Inactive) without touching anything else; returns the fresh overview.
+     * Inactive items stay in the database (questions and tests keep pointing at them) but are hidden from students.
+     */
+    public function setActive(string $type, int $id, bool $isActive): array
+    {
+        $model = $this->find($type, $id);
+        $model->forceFill(['is_active' => $isActive])->save();
+        $this->flushCaches();
+
+        return $this->overview();
+    }
+
     public function delete(string $type, int $id): array
     {
         $model = $this->find($type, $id);

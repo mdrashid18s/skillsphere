@@ -15,6 +15,7 @@ import { BadgeProgress, useMyBadge } from "@/components/badges/Badges";
 import { ButtonLink } from "@/components/common/Button";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { ProgressBar } from "@/components/common/ProgressBar";
+import { profileCourseName, useSection } from "@/utils/section";
 
 /** Reusable locked analytics preview overlay: shows faded structure behind a crisp Lock badge. */
 function LockedCard({
@@ -63,19 +64,19 @@ function LockedCard({
  */
 export function FirstTimeDashboard({ name }: { name: string }) {
   const { href } = useSite();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const facts = useCatalogFacts();
   const startHref = href("/test/start");
-  const activeCourseName = profile?.currentClass
-    ? `Class ${profile.currentClass}`
-    : profile?.targetExam ?? null;
+  // On the Classes / Entrance site, that site's course.
+  const activeCourseName = profileCourseName(profile, useSection());
   // A new account starts at Bronze 1 (0 points) and sees how many points lead to Bronze 2.
   const myBadge = useMyBadge().data;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Greeting
         name={name}
+        studentId={user?.role === "student" ? user.code : null}
         badge={myBadge && <BadgeProgress data={myBadge} />}
         courseName={activeCourseName}
         subtitle={
@@ -99,11 +100,12 @@ export function FirstTimeDashboard({ name }: { name: string }) {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile
           index={0}
-          label="Overall percentage"
+          label="Overall %"
           value={0}
           format={() => "—"}
           icon={<Award />}
           tone="indigo"
+          hint="The average of your marks in every test, as a percentage of the maximum marks."
           footer={
             <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
               <Lock className="h-3.5 w-3.5 text-royal-600" /> Unlocks after your first test
@@ -117,6 +119,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
           format={() => "—"}
           icon={<Trophy />}
           tone="info"
+          hint="Your leaderboard rank. It appears after you finish the Easy practice test of every subject."
           href="/leaderboard"
           footer={
             <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
@@ -130,6 +133,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
           value={0}
           icon={<CheckCircle2 />}
           tone="success"
+          hint="Total tests you have submitted so far, plus your weekly goal."
           footer={
             <div>
               <div className="flex items-baseline justify-between text-[12px]">
@@ -147,10 +151,11 @@ export function FirstTimeDashboard({ name }: { name: string }) {
           format={() => "0 days"}
           icon={<Flame />}
           tone="orange"
+          hint="Consecutive days of practice. Submit a test within 30 hours to keep it alive."
           footer={
             <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
               <span className="h-1.5 w-1.5 rounded-full bg-navy-300" aria-hidden />
-              Take a test today to start one
+              Take a test today
             </p>
           }
         />
@@ -159,7 +164,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
       {/* Score over time graph (locked preview) */}
       <LockedCard
         title={activeCourseName ? `Score over time · ${activeCourseName}` : "Score over time"}
-        subtitle="Percentage trend across your submitted tests"
+        subtitle="Your score trend"
         lockTitle="Score graph unlocks after your first test"
         startHref={startHref}
         preview={
@@ -187,7 +192,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
       {/* Topic mastery (locked preview) */}
       <LockedCard
         title="Topic mastery"
-        subtitle="Weighted by question difficulty"
+        subtitle="Difficulty weighted"
         lockTitle="Topic mastery unlocks after your first test"
         startHref={startHref}
         preview={
@@ -210,7 +215,7 @@ export function FirstTimeDashboard({ name }: { name: string }) {
       {/* Subject performance (locked preview) */}
       <LockedCard
         title="Subject performance"
-        subtitle="Average percentage and topic breakdown per subject"
+        subtitle="Subject-wise score"
         lockTitle="Subject performance unlocks after your first test"
         startHref={startHref}
         preview={

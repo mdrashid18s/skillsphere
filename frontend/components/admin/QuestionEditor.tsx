@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Eye, Info, Languages, ListPlus, Lock, Plus, Route, Save, ShieldAlert, Shuffle, Target, X } from "lucide-react";
@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
 import { useToast } from "@/contexts/ToastContext";
 import { Button } from "@/components/common/Button";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { Field } from "@/components/common/Input";
 import { Modal } from "@/components/common/Modal";
 import { RichEditor } from "@/components/editor/RichEditor";
@@ -219,21 +220,34 @@ function Section({ n, title, hint, aside, children, id }: { n: number; title: st
 }
 
 function SelectField({ id, label, value, onChange, error, disabled, hint, children }: { id: string; label: string; value: string; onChange: (v: string) => void; error?: string; disabled?: boolean; hint?: string; children: ReactNode }) {
+  const options = Children.toArray(children).flatMap((child) => {
+    if (!isValidElement<{ value?: string; children?: ReactNode }>(child) || child.type !== "option") return [];
+    const text = Children.toArray(child.props.children)
+      .map((part) => (typeof part === "string" || typeof part === "number" ? String(part) : ""))
+      .join("")
+      .trim();
+    return [{ value: String(child.props.value ?? ""), label: text }];
+  });
   return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-navy-700">
-        {label}
-      </label>
-      <select id={id} className={cn(select, error ? badBorder : okBorder)} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-invalid={!!error || undefined}>
-        {children}
-      </select>
+    <div id={id}>
+      <span className="mb-1.5 block text-sm font-medium text-navy-700">{label}</span>
+      <SelectMenu
+        value={value}
+        onChange={(v) => {
+          if (!disabled) onChange(v);
+        }}
+        ariaLabel={label}
+        className={cn("w-full", disabled && "pointer-events-none opacity-60")}
+        buttonClassName={cn("h-11 rounded-xl font-normal text-[15px]", error ? "border-danger-500/70" : "border-navy-200")}
+        options={options}
+      />
       {error ? <p className="mt-1.5 text-[13px] text-danger-600">{error}</p> : hint ? <p className="mt-1.5 text-xs text-navy-500">{hint}</p> : null}
     </div>
   );
 }
 
 /** The status a question keeps when a reviewer corrects it. */
-const STATUS_LABEL: Record<string, string> = { active: "Published", review: "Waiting for review", rejected: "Not published", draft: "Draft", retired: "Inactive" };
+const STATUS_LABEL: Record<string, string> = { active: "Published", review: "Waiting for review", rejected: "Sent back", draft: "Draft", retired: "Inactive" };
 
 const Err = ({ children }: { children?: string }) => (children ? <p className="mt-1.5 text-[13px] text-danger-600">{children}</p> : null);
 
@@ -470,13 +484,13 @@ export function QuestionEditor({ catalog, initial, mode = "bank" }: { catalog: A
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <button type="button" onClick={cancel} className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
-            <ArrowLeft className="h-4 w-4" /> {asReviewer ? "Back to Review Questions" : "Back to Question Bank"}
+            <ArrowLeft className="h-4 w-4" /> Back
           </button>
           <h1 className="font-display text-2xl font-bold tracking-tight text-navy-900">{initial ? "Edit question" : "Add question"}</h1>
           <p className="mt-1 text-sm text-navy-500">
             {initial ? (
               <>
-                #{initial.id} · {initial.scope} · {initial.subject} · {initial.topic}
+                {initial.scope} · {initial.subject} · {initial.topic}
                 {initial.stats.attempts ? ` · answered ${initial.stats.attempts.toLocaleString("en-IN")} times` : ""}
               </>
             ) : (
@@ -496,7 +510,7 @@ export function QuestionEditor({ catalog, initial, mode = "bank" }: { catalog: A
         <div role="alert" className="mb-5 flex gap-3 rounded-2xl border border-danger-500/20 bg-danger-50 p-4 text-sm">
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-danger-600" />
           <div>
-            <p className="font-semibold text-danger-800">Not published{initial.review.reviewedBy ? ` by ${initial.review.reviewedBy}` : ""} — what to fix</p>
+            <p className="font-semibold text-danger-800">Sent back{initial.review.reviewedBy ? ` by ${initial.review.reviewedBy}` : ""} — what to fix</p>
             <p className="mt-1 whitespace-pre-line text-danger-700">{initial.review.note}</p>
             <p className="mt-2 text-xs text-danger-700/80">Fix it, then save with “Send for review”.</p>
           </div>
@@ -927,7 +941,7 @@ export function QuestionEditor({ catalog, initial, mode = "bank" }: { catalog: A
       </div>
 
       {/* Actions, always in reach */}
-      <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-navy-100 bg-white/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-0 z-20 -mx-2.5 mt-6 border-t border-navy-100 bg-white/90 px-2.5 py-3 backdrop-blur sm:-mx-5 sm:px-5 lg:-mx-6 lg:px-6">
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
           {errorCount > 0 && (
             <p className="col-span-2 flex items-center gap-1.5 text-sm font-medium text-danger-600 sm:mr-auto">

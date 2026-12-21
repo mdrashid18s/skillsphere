@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AdaptiveConfigRequest;
+use App\Http\Resources\ResultResource;
+use App\Http\Resources\ReviewQuestionResource;
 use App\Models\ContactMessage;
 use App\Models\DifficultySetting;
 use App\Models\EntranceExam;
@@ -22,6 +25,7 @@ use App\Models\User;
 use App\Services\AdaptiveEngine\AdaptiveConfig;
 use App\Services\Scoring\ProgressService;
 use App\Services\Subscriptions\SubscriptionService;
+use App\Services\Testing\AttemptService;
 use App\Support\LocalTime;
 use App\Support\QuestionStats;
 use Illuminate\Http\JsonResponse;
@@ -224,7 +228,7 @@ class AdminController extends Controller
      */
     private function recentMessages(int $limit = 6): array
     {
-        $queries = SupportTicket::query()->with('user:id,name')->latest('last_activity_at')->latest('id')->limit($limit)->get()
+        $queries = SupportTicket::query()->with(['user:id,name', 'messages'])->latest('last_activity_at')->latest('id')->limit($limit)->get()
             ->map(fn (SupportTicket $t) => [
                 'kind' => 'query',
                 'id' => (string) $t->id,
@@ -468,6 +472,7 @@ class AdminController extends Controller
     /** GET /admin/results/students/{student} — full test result history for one student. */
     public function studentResults(User $student, ProgressService $progress): JsonResponse
     {
+        abort_if($student->role !== User::ROLE_STUDENT, 404, 'Student not found.');
         $student->load('profile:user_id,current_class,target_exam,active_track');
         $plans = Subscription::query()->current()->withCount('attempts')
             ->where('user_id', $student->id)->orderBy('id')->get()
@@ -505,6 +510,41 @@ class AdminController extends Controller
                 'rank' => $rank,
             ],
             'results' => $results,
+        ]);
+    }
+
+    /** GET /admin/results/attempts/{attempt} — full score breakdown and question-by-question answers for any submitted attempt. */
+    public function attemptResult(Request $request, TestAttempt $attempt, AttemptService $attempts): JsonResponse
+    {
+        $attempts->enforceExpiry($attempt);
+        $attempt->refresh();
+        if ($attempt->isInProgress() || ! $attempt->result) {
+            throw new ApiException(409, 'Result is available only after submission.', 'attempt_in_progress');
+        }
+
+        $attempt->load([
+            'user:id,name,email,mobile',
+            'subscription:id,plan_name',
+            'test.subject:id,name',
+            'test.schoolClass:id,name',
+            'test.entranceExam:id,name,short_name',
+            'result',
+            'answers.question.options',
+            'answers.question.topic',
+        ]);
+
+        $answers = $attempt->answers->filter(fn ($a) => $a->question !== null)->values();
+
+        return $this->ok([
+            'student' => $attempt->user ? [
+                'userId' => (string) $attempt->user->id,
+                'name' => $attempt->user->name,
+                'email' => $attempt->user->email,
+                'mobile' => $attempt->user->mobile,
+            ] : null,
+            'planName' => $attempt->subscription?->plan_name,
+            'result' => (new ResultResource($attempt->result))->resolve($request),
+            'questions' => ReviewQuestionResource::collection($answers)->resolve($request),
         ]);
     }
 
@@ -626,10 +666,11 @@ class AdminController extends Controller
     private function formatResultRow(TestResult $r): array
     {
         return [
-            'attemptId' => $r->attempt->public_id,
-            'student' => $r->user->name,
-            'email' => $r->user->email,
-            'title' => $r->attempt->test->title,
+            'attemptId' => $r->attempt?->public_id,
+            'userId' => (string) $r->user_id,
+            'student' => $r->user?->name ?? 'Deleted student',
+            'email' => $r->user?->email ?? '',
+            'title' => $r->attempt?->test?->title ?? 'Practice test',
             'score' => $r->score,
             'maxScore' => $r->max_score,
             'correct' => (int) $r->correct,
@@ -637,11 +678,11 @@ class AdminController extends Controller
             'unattempted' => (int) $r->unattempted,
             'accuracy' => $r->accuracy,
             'timeTakenSeconds' => (int) $r->time_taken_seconds,
-            'status' => $r->attempt->status,
-            'focusLosses' => (int) $r->attempt->focus_losses,
-            'lateAnswers' => (int) $r->attempt->late_answers,
-            'submitReason' => $r->attempt->submit_reason,
-            'submittedAt' => $r->attempt->submitted_at->toIso8601String(),
+            'status' => $r->attempt?->status,
+            'focusLosses' => (int) ($r->attempt?->focus_losses ?? 0),
+            'lateAnswers' => (int) ($r->attempt?->late_answers ?? 0),
+            'submitReason' => $r->attempt?->submit_reason,
+            'submittedAt' => $r->attempt?->submitted_at?->toIso8601String(),
         ];
     }
 

@@ -84,10 +84,16 @@ class AttemptFlowTest extends TestCase
         $this->assertSame(2, (int) $platformRows->first()->attempts);
     }
 
-    public function test_only_one_attempt_in_progress(): void
+    public function test_starting_a_new_test_ends_the_one_left_running(): void
     {
         $first = $this->start();
-        $this->postJson('/api/v1/attempts', $this->selection())->assertStatus(409)->assertJsonPath('code', 'attempt_in_progress')->assertJsonPath('errors.attemptId.0', $first['id']);
+        $second = $this->postJson('/api/v1/attempts', $this->selection())->assertCreated()->json('data.id');
+
+        $this->assertNotSame($first['id'], $second);
+        $left = TestAttempt::query()->where('public_id', $first['id'])->firstOrFail();
+        $this->assertSame(TestAttempt::AUTO_SUBMITTED, $left->status);
+        $this->assertSame(TestAttempt::REASON_LEFT_WINDOW, $left->submit_reason);
+        $this->assertSame(1, TestAttempt::query()->where('user_id', $this->student->id)->where('status', TestAttempt::IN_PROGRESS)->count());
     }
 
     public function test_answers_persist_and_restore_and_grading_matches_key(): void
@@ -134,6 +140,22 @@ class AttemptFlowTest extends TestCase
         // Best score: the only test so far, linked to its result.
         $this->assertEquals(17.5, $dash['bestTest']['percent']);
         $this->assertSame($attempt['id'], $dash['bestTest']['attemptId']);
+    }
+
+    public function test_the_time_on_a_question_left_unanswered_is_kept_for_the_result(): void
+    {
+        $attempt = $this->start();
+        $this->saveAnswer($attempt, 2, ['selected_option' => null, 'time_spent' => 14])->assertOk();
+
+        $row = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail()
+            ->answers()->where('question_id', $attempt['questions'][2]['id'])->firstOrFail();
+        $this->assertSame(14, $row->time_spent);
+        $this->assertNull($row->selected_label);
+        $this->assertNull($row->answered_at);
+
+        $this->postJson("/api/v1/attempts/{$attempt['id']}/submit")->assertOk();
+        $this->getJson("/api/v1/results/{$attempt['id']}/review")->assertOk()
+            ->assertJsonPath('data.2.timeSpent', 14)->assertJsonPath('data.2.selected', null);
     }
 
     private function saveAnswer(array $attempt, int $index, array $extra = []): TestResponse
@@ -237,14 +259,14 @@ class AttemptFlowTest extends TestCase
 
     public function test_the_server_submits_once_the_warnings_are_used_up(): void
     {
-        PlatformSetting::put(TestRules::INTEGRITY_KEY, ['screen_lock' => 1, 'max_warnings' => 1]);
+        PlatformSetting::put(TestRules::INTEGRITY_KEY, ['screen_lock' => 1, 'max_warnings' => 2]);
         $attempt = $this->start();
 
         // First time: a warning only.
         $this->postJson("/api/v1/attempts/{$attempt['id']}/focus-lost")->assertOk()->assertJsonPath('data.focusLosses', 1);
         $this->assertSame('in_progress', TestAttempt::query()->where('public_id', $attempt['id'])->value('status'));
 
-        // Second time, with no warnings left: the server ends the test itself.
+        // Reaching max warnings (2/2): the server ends the test right at 2, not 3/2.
         $this->postJson("/api/v1/attempts/{$attempt['id']}/focus-lost")->assertOk()->assertJsonPath('data.focusLosses', 2);
         $model = TestAttempt::query()->where('public_id', $attempt['id'])->firstOrFail();
         $this->assertSame('auto_submitted', $model->status);

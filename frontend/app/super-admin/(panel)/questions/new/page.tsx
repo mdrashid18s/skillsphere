@@ -16,7 +16,7 @@ export default function NewQuestionPage() {
       ) : catalog.error ? (
         <ErrorState message={catalog.error.message} onRetry={catalog.reload} />
       ) : (
-        <CardSkeleton lines={10} />
+        <CardSkeleton label="Loading form…" lines={10} />
       )}
     </RequirePermission>
   );

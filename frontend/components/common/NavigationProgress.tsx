@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+import { normalizePath } from "@/utils/paths";
 
 /** Longest the bar stays if a page never arrives (or a click was not a navigation after all). */
 const GIVE_UP_MS = 12000;
@@ -38,7 +40,7 @@ export function NavigationProgress() {
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       // The same page (or only a #section of it): nothing to wait for.
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      if (normalizePath(url.pathname) === normalizePath(window.location.pathname) && url.search === window.location.search) return;
       if (timer.current) clearTimeout(timer.current);
       setActive(true);
       timer.current = setTimeout(stop, GIVE_UP_MS);

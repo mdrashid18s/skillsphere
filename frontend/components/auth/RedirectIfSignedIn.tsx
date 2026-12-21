@@ -3,11 +3,11 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { isStudentPath } from "@/utils/area";
 
-/** Where a signed-in user belongs: students on their dashboard, staff in the admin panel. */
-export function homeFor(role: string | undefined): string {
-  if (role === "reviewer") return "/super-admin/review-dashboard";
-  return role && role !== "student" ? "/super-admin" : "/dashboard";
+/** Where a signed-in user belongs: /dashboard for everyone (it shows each role its own screens; a reviewer's is the review desk). */
+export function homeFor(_role: string | undefined): string {
+  return "/dashboard";
 }
 
 /**
@@ -17,8 +17,10 @@ export function homeFor(role: string | undefined): string {
 export function afterSignIn(role: string | undefined, returnUrl: string | null | undefined): string {
   if (!returnUrl) return homeFor(role);
   const staff = !!role && role !== "student";
-  if (staff && !returnUrl.startsWith("/super-admin")) return homeFor(role);
-  if (!staff && returnUrl.startsWith("/super-admin")) return homeFor(role);
+  // Both sides live under /dashboard (the role is not in the URL): staff stay inside it; a student is
+  // sent home if the page was one of the admin panel's.
+  if (staff && returnUrl !== "/dashboard" && !returnUrl.startsWith("/dashboard/") && !returnUrl.startsWith("/dashboard?")) return homeFor(role);
+  if (!staff && !isStudentPath(returnUrl)) return homeFor(role);
   return returnUrl;
 }
 

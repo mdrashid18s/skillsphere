@@ -9,6 +9,8 @@ use App\Models\Plan;
 use App\Models\RazorpayWebhookEvent;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\IdCipher;
+use App\Support\PaymentUrls;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +25,12 @@ class PaymentService
     public const PROVIDER = 'razorpay';
 
     public function __construct(private readonly SubscriptionService $subscriptions, private readonly CartService $cart) {}
+
+    /** An address of Razorpay's API ("orders" → https://api.razorpay.com/v1/orders); the base is in config/services.php. */
+    public function api(string $path): string
+    {
+        return rtrim((string) config('services.razorpay.api_url', 'https://api.razorpay.com/v1'), '/').'/'.ltrim($path, '/');
+    }
 
     public function enabled(): bool
     {
@@ -67,7 +75,7 @@ class PaymentService
 
         $response = Http::withBasicAuth((string) config('services.razorpay.key_id'), (string) config('services.razorpay.key_secret'))
             ->timeout(20)
-            ->post('https://api.razorpay.com/v1/orders', [
+            ->post($this->api('orders'), [
                 'amount' => $amountPaise,
                 'currency' => 'INR',
                 'receipt' => 'cart_'.$toPay->first()->id,
@@ -99,7 +107,8 @@ class PaymentService
         }
 
         $orderId = (string) $response->json('id');
-        $payment = DB::transaction(function () use ($user, $toPay, $listPaise, $amountPaise, $orderId) {
+        $urls = PaymentUrls::forCurrentRequest();
+        $payment = DB::transaction(function () use ($user, $toPay, $listPaise, $amountPaise, $orderId, $urls) {
             $p = Payment::query()->create([
                 'user_id' => $user->id,
                 'plan_id' => $toPay->first()->plan_id,
@@ -112,7 +121,8 @@ class PaymentService
                 'currency' => 'INR',
                 'status' => Payment::STATUS_PENDING,
                 'razorpay_order_id' => $orderId,
-                'metadata' => ['subscription_ids' => $toPay->pluck('id')->all()],
+                // The pages to come back to (the website address it was started on), for the redirect flow.
+                'metadata' => ['subscription_ids' => $toPay->pluck('id')->all(), 'return_url' => $urls['return'], 'cancel_url' => $urls['cancel']],
             ]);
 
             Subscription::query()->whereIn('id', $toPay->pluck('id'))->update([
@@ -139,7 +149,56 @@ class PaymentService
                 ? $names->first().($plans->first()->test_count ? " · {$plans->first()->test_count} tests" : '')
                 : "{$names->count()} packages: ".$names->implode(', '),
             'prefill' => ['name' => $user->name, 'email' => $user->email, 'contact' => $user->mobile],
+            // From the .env (App\Support\PaymentUrls): the pages after paying, and Razorpay's redirect
+            // address when that flow is switched on (null = Checkout hands the result to the page).
+            'returnUrl' => $urls['return'],
+            'cancelUrl' => $urls['cancel'],
+            'callbackUrl' => $urls['callback'],
         ];
+    }
+
+    /**
+     * Razorpay's redirect after Checkout (POST to RAZORPAY_CALLBACK_URL, when set). The result is checked
+     * with the same signature as the page's own confirmation; the student comes back to the return page
+     * with the receipt, or to the cancel page with the reason.
+     *
+     * @param  array<string, mixed>  $input  the posted razorpay_order_id / razorpay_payment_id / razorpay_signature, or error[…]
+     */
+    public function callback(array $input): string
+    {
+        $orderId = (string) ($input['razorpay_order_id'] ?? '');
+        $paymentId = (string) ($input['razorpay_payment_id'] ?? '');
+        $signature = (string) ($input['razorpay_signature'] ?? '');
+        $error = is_array($input['error'] ?? null) ? $input['error'] : null;
+        if ($error !== null && $orderId === '') {
+            $meta = json_decode((string) ($error['metadata'] ?? ''), true) ?: [];
+            $orderId = (string) ($meta['order_id'] ?? '');
+            $paymentId = (string) ($meta['payment_id'] ?? '');
+        }
+
+        $payment = $orderId !== '' ? Payment::query()->where('razorpay_order_id', $orderId)->first() : null;
+        $return = (string) ($payment?->metadata['return_url'] ?? config('services.razorpay.return_url'));
+        $cancel = (string) ($payment?->metadata['cancel_url'] ?? config('services.razorpay.cancel_url'));
+        $failed = fn (string $reason) => PaymentUrls::withQuery($cancel, ['payment' => 'failed', 'reason' => mb_substr($reason, 0, 200), 'paymentId' => $paymentId ?: null]);
+
+        if (! $payment) {
+            return $failed('Payment not found.');
+        }
+        if ($signature === '') {
+            $reason = (string) ($error['description'] ?? 'The payment could not be completed.');
+            $this->markFailedByOrder($orderId, $paymentId, $reason, 'callback');
+
+            return $failed($reason);
+        }
+        $expected = hash_hmac('sha256', $orderId.'|'.$paymentId, (string) config('services.razorpay.key_secret'));
+        if ($paymentId === '' || ! hash_equals($expected, $signature)) {
+            return $failed('Payment could not be verified. If money was deducted, contact support with your payment id.');
+        }
+
+        $first = $this->markPaidByOrder($orderId, $paymentId, 'callback', $signature)->sortBy('id')->first();
+        $receipt = $first ? (IdCipher::enabled() ? IdCipher::encode((int) $first->id) : (string) $first->id) : null;
+
+        return PaymentUrls::withQuery($return, ['receipt' => $receipt]);
     }
 
     /**
@@ -178,7 +237,7 @@ class PaymentService
         foreach ($orders as $orderId => $subscriptions) {
             try {
                 $response = Http::withBasicAuth((string) config('services.razorpay.key_id'), (string) config('services.razorpay.key_secret'))
-                    ->timeout(8)->get("https://api.razorpay.com/v1/orders/{$orderId}/payments");
+                    ->timeout(8)->get($this->api("orders/{$orderId}/payments"));
             } catch (\Throwable) {
                 continue;
             }

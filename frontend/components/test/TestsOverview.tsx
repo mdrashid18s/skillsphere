@@ -22,7 +22,6 @@ export function TestsOverview() {
   if (error || !data) return <ErrorState message={error?.message ?? "Couldn't load your tests."} onRetry={reload} />;
 
   const s = data.summary;
-  const running = [...data.freeTests, ...data.paidTests].find((t) => t.studentStatus === "in_progress" && t.activeAttemptId);
   const freeDone = s.freeTotal > 0 && s.freeAvailable === 0;
   const startHref = href("/test/start");
 
@@ -30,17 +29,12 @@ export function TestsOverview() {
     <Card className="overflow-hidden">
       <CardHeader
         title="Your tests"
-        subtitle="Free tests for everyone, and tests that come with your plan."
+        subtitle="Free and plan tests"
         action={
-          running ? (
-            <ButtonLink href={href(`/test/${running.activeAttemptId}`)} size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
-              Resume test
-            </ButtonLink>
-          ) : (
-            <ButtonLink href={startHref} size="sm" leftIcon={<PlayCircle className="h-3.5 w-3.5" />}>
-              Start test
-            </ButtonLink>
-          )
+          // No "Resume test": a test left part-way ends when the student leaves it.
+          <ButtonLink href={startHref} size="sm" leftIcon={<PlayCircle className="h-3.5 w-3.5" />}>
+            Start test
+          </ButtonLink>
         }
       />
       <div className="grid grid-cols-2 divide-x divide-navy-100 border-t border-navy-100">

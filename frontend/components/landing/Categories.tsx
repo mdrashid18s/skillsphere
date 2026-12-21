@@ -39,10 +39,12 @@ export function Categories() {
   return (
     <section id="categories" className="scroll-mt-20 bg-white py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Explore courses" title="What are you preparing for?" description={`Pick your class or your entrance exam. Every test has ${f.questions} questions, and your first ${f.freeTests} tests are free.`} />
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
+        <SectionHeading eyebrow="Explore courses" title="What are you preparing for?" description={`First ${f.freeTests} tests free.`} />
+        {/* Classes / Entrance sites: only this site's card (data-only, globals.css). On the main site
+            each card opens its tests on its own site, still signed in (middleware.ts → /handoff/open). */}
+        <div className="section-pair mt-10 grid gap-5 md:grid-cols-2">
           {CATS.map((c, i) => (
-            <motion.div key={c.intent} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ delay: i * 0.08 }}>
+            <motion.div key={c.intent} data-only={c.intent} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ delay: i * 0.08 }}>
               <Link
                 href={catalogListPath(c.intent)}
                 title={`${c.title} — ${c.tag} on SkillSphere`}

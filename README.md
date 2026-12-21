@@ -15,7 +15,7 @@ An adaptive online test platform for school students (Class 1–12, CBSE / ICSE 
 - Weekly progress email and an optional weekly report for parents
 
 **Super admin**
-- Catalog: classes, boards, entrance exams, subjects, topics, subtopics
+- Catalog: classes, boards, entrance exams, subjects and topics, each switched Active / Inactive in one click
 - Question bank with CSV bulk import, images and Hindi text; reported-question queue
 - Test settings: questions, time, marking, mock test, screen lock and warnings, globally and per course
 - Packages, coupons, subscriptions, refunds and revenue
@@ -34,9 +34,10 @@ An adaptive online test platform for school students (Class 1–12, CBSE / ICSE 
 
 ```
 backend/    Laravel API (/api/v1), jobs, migrations, seeders, tests
-frontend/   Next.js website, student portal and super admin panel (/super-admin)
+frontend/   Next.js website, student portal and admin panel (both at /dashboard, by role)
 apis/       API reference (Markdown)
 docs/       Project documents
+deploy/     Build for shared hosting without Node.js (see deploy/README.md)
 start.bat   Starts every local service on Windows (XAMPP)
 ```
 
@@ -112,6 +113,9 @@ cd frontend && npx tsc --noEmit
 ```
 
 ## Deploying an update
+
+Shared hosting (Apache + PHP, no Node.js): run `deploy/make-build.ps1` and follow [deploy/README.md](deploy/README.md).
+On a server with Node.js:
 
 1. `composer install --no-dev` and `php artisan migrate --force` in `backend/`
 2. `npm ci && npm run build` in `frontend/`

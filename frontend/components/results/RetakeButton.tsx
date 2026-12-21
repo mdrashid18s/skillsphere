@@ -90,11 +90,6 @@ export function RetakeButton({ attempt, trigger }: { attempt: TestAttempt | null
     } catch (e) {
       setStarting(false);
       setBriefing(false);
-      if (e instanceof ApiError && e.code === "attempt_in_progress" && e.errors.attemptId?.[0]) {
-        toast.info("You already have a test running — resuming it now.");
-        router.push(href(`/test/${e.errors.attemptId[0]}`));
-        return;
-      }
       exitFullscreen();
       if (e instanceof ApiError && (e.code === "subscription_required" || e.code === "pyq_requires_upgrade")) {
         toast.error("Buy a plan to unlock", e.message);

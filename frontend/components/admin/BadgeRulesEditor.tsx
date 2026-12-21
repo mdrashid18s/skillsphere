@@ -6,9 +6,10 @@ import type { BadgeAdminData, BadgeRules, PointBand } from "@/services/badge.ser
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
 import { cn } from "@/utils/cn";
+import { withBase } from "@/utils/paths";
 
 /*
- * The parts of the admin Points & Badges page (/super-admin/badges): who earns points, points per
+ * The parts of the admin Points & Badges page (/dashboard/badges): who earns points, points per
  * test and the badge levels. The page loads and saves; these only edit the rules in memory.
  */
 
@@ -104,7 +105,7 @@ export function WhoEarns({ form, data, set }: { form: BadgeRules; data: BadgeAdm
 
   return (
     <Card>
-      <CardHeader title="Who earns points" subtitle="Only tests that match all of these earn points." />
+      <CardHeader title="Who earns points" subtitle="Only matching tests earn points." />
       <CardBody className="space-y-5">
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -144,7 +145,7 @@ export function WhoEarns({ form, data, set }: { form: BadgeRules; data: BadgeAdm
 
         <SwitchRow
           title="Free tests earn points"
-          hint="Tests taken without a plan (the free tests every student gets)."
+          hint="Tests taken without a plan."
           checked={form.freeTests}
           onChange={(v) => set({ freeTests: v })}
         />
@@ -201,7 +202,7 @@ export function PointBands({ bands, errors, onChange }: { bands: PointBand[]; er
   const edit = (i: number, k: keyof PointBand, v: string) => onChange(bands.map((b, j) => (j === i ? { ...b, [k]: v === "" ? 0 : Math.round(Number(v)) } : b)));
   return (
     <Card>
-      <CardHeader title="Points per test" subtitle="The test’s final percentage, rounded to a whole number, picks the band. Bands must cover 0–100% once each." />
+      <CardHeader title="Points per test" subtitle="Score % picks the band; cover 0–100% once." />
       <CardBody>
         <div className="overflow-hidden rounded-xl border border-navy-100">
           <table className="w-full text-sm">
@@ -272,7 +273,7 @@ export function TierTable({ form, data, errors, set }: { form: BadgeRules; data:
   const edit = (i: number, patch: Partial<BadgeRules["tiers"][number]>) => set({ tiers: form.tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   return (
     <Card>
-      <CardHeader title="Badge levels" subtitle="Each badge starts where the one before ends (levels × points per level). Points add up for life and are never taken away." />
+      <CardHeader title="Badge levels" subtitle="Each badge starts where the last one ends." />
       <CardBody className="space-y-2.5">
         {form.tiers.map((t, i) => {
           const last = i === form.tiers.length - 1;
@@ -284,7 +285,7 @@ export function TierTable({ form, data, errors, set }: { form: BadgeRules; data:
               <div className="flex items-center gap-3">
                 {t.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={t.image} alt="" className="h-11 w-11 shrink-0 object-contain" />
+                  <img src={withBase(t.image)} alt="" className="h-11 w-11 shrink-0 object-contain" />
                 ) : (
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-navy-50">
                     <Award className="h-5 w-5" style={{ color: t.color ?? undefined }} />

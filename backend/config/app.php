@@ -105,6 +105,15 @@ return [
 
     'key' => env('APP_KEY'),
 
+    /*
+    | Record ids never leave the API as plain numbers: they are AES-256 encrypted into short tokens
+    | (see App\Support\IdCipher) and decrypted again on the way in. ID_CIPHER_KEY falls back to
+    | APP_KEY; changing it changes every id token, so links shared earlier stop working.
+    */
+    'id_cipher_key' => env('ID_CIPHER_KEY'),
+
+    'encrypt_ids' => (bool) env('ENCRYPT_IDS', true),
+
     'previous_keys' => [
         ...array_filter(
             explode(',', (string) env('APP_PREVIOUS_KEYS', ''))

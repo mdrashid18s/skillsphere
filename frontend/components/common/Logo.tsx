@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/utils/cn";
 import { APP_NAME } from "@/utils/config";
+import { withBase } from "@/utils/paths";
 
 /** The logo (transparent PNG) on a white tile with a hairline border, so it reads on light and dark backgrounds. */
 export function LogoMark({ className }: { className?: string }) {
@@ -13,7 +14,7 @@ export function LogoMark({ className }: { className?: string }) {
     >
       {/* A 256 px copy of logo.png (instead of the 999 px, 657 KB original): the tile is at most 80 px, so it looks the same even on 3× screens. */}
       <img
-        src="/logo-mark.png"
+        src={withBase("/logo-mark.png")}
         width={256}
         height={256}
         decoding="async"

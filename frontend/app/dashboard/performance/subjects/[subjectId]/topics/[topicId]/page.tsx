@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, ExternalLink, Minus, PlayCircle, X, XCircle } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { insightsService, type TopicMistake } from "@/services/insights.service";
@@ -12,10 +11,12 @@ import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { OptionImage, QuestionImage } from "@/components/common/RichText";
 import { QuestionContent } from "@/components/common/QuestionHtml";
+import { ExplanationToggle } from "@/components/results/ExplanationToggle";
 import { formatDate } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { shortOptions } from "@/utils/optionLayout";
-import { formatKeys, hasKey } from "@/utils/answerKeys";
+import { hasKey } from "@/utils/answerKeys";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 type Filter = "all" | "correct" | "wrong" | "unanswered";
 
@@ -26,7 +27,7 @@ type Filter = "all" | "correct" | "wrong" | "unanswered";
  * answer and the explanation.
  */
 export default function TopicMistakesPage() {
-  const { subjectId, topicId } = useParams<{ subjectId: string; topicId: string }>();
+  const { subjectId, topicId } = useRouteParams<{ subjectId: string; topicId: string }>();
   const { data, loading, error, reload } = useAsync(() => insightsService.topicMistakes(topicId), [topicId]);
   const progress = useAsync(() => insightsService.progress(), []);
   const [filter, setFilter] = useState<Filter>("all");
@@ -58,7 +59,7 @@ export default function TopicMistakesPage() {
     <>
       <PageHeader
         title={data ? data.topic.name : "Topic"}
-        description={data ? `${data.subject.name} · every question of this topic from all your tests: correct, wrong and left` : "Your questions in this topic"}
+        description={data ? `${data.subject.name} · correct, wrong and left` : "Your questions in this topic"}
         action={
           data && (
             <ButtonLink href={practise} variant="accent" leftIcon={<PlayCircle className="h-4 w-4" />}>
@@ -67,19 +68,19 @@ export default function TopicMistakesPage() {
           )
         }
       />
-      <Link href={`/dashboard/performance/subjects/${subjectId}`} className="-mt-2 mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
-        <ArrowLeft className="h-4 w-4" /> Back to {data?.subject.name ?? "subject"}
+      <Link href={`/dashboard/performance/subjects/${subjectId}`} className="-mt-2 mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
+        <ArrowLeft className="h-4 w-4" /> Back
       </Link>
 
       {loading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <CardSkeleton lines={2} />
           <CardSkeleton lines={6} />
         </div>
       ) : error || !data || !c ? (
         <ErrorState message={error?.message ?? "Couldn’t load this topic."} onRetry={reload} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Every question of this topic in your tests: right, wrong, left */}
           <div className="no-hover overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
             <div className="grid grid-cols-2 divide-navy-100 sm:grid-cols-4 sm:divide-x">
@@ -298,12 +299,7 @@ function MistakeItem({ q }: { q: TopicMistake }) {
           })}
         </ul>
 
-        {(q.explanation || q.explanationHtml) && (
-          <div className="rounded-xl border border-royal-100 bg-royal-50/50 px-4 py-3">
-            <p className="text-[12px] font-bold uppercase tracking-wide text-royal-700">{`Why ${formatKeys(q.correctOption)} ${q.correctOption.length > 1 ? "are" : "is"} correct`}</p>
-            <QuestionContent html={q.explanationHtml} text={q.explanation} className="mt-1 text-[14px] leading-relaxed text-navy-700" />
-          </div>
-        )}
+        <ExplanationToggle correctOption={q.correctOption} html={q.explanationHtml} text={q.explanation} />
       </div>
     </li>
   );

@@ -44,21 +44,21 @@ export function SubjectPerformance({ progress }: { progress?: Progress }) {
   if (!p.subjects.length) return null;
 
   return (
-    <Card className="no-hover p-5 sm:p-6">
+    <Card className="no-hover p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold text-navy-900">Subject performance</h2>
+        <h2 className="font-display text-base font-bold text-navy-900 sm:text-lg">Subject performance</h2>
         <span className="text-xs text-navy-500">{p.course?.name ? `${p.course.name} · all tests` : "all tests"}</span>
       </div>
 
       {/* Small cards: two side by side (more on wide screens). */}
-      <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+      <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
         {p.subjects.map((s) => {
           const band = BAND[s.band];
           return (
             <li key={s.id}>
               <Link
                 href={`/dashboard/performance/subjects/${s.id}`}
-                className="group flex h-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-navy-100 px-3 py-3 transition sm:flex-nowrap sm:px-3.5 hover:border-accent-400 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
+                className="group flex h-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-navy-100 px-3 py-2.5 transition sm:flex-nowrap sm:px-3.5 hover:border-accent-400 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60"
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy-50 font-display text-xs font-bold text-navy-700 transition group-hover:bg-accent-400 group-hover:text-white">
                   {s.name.slice(0, 2)}
@@ -84,8 +84,6 @@ export function SubjectPerformance({ progress }: { progress?: Progress }) {
           );
         })}
       </ul>
-
-      <p className="mt-3 text-xs text-navy-400">Proficient 80% and above · Progressing 60–79% · Needs attention below 60%</p>
     </Card>
   );
 }

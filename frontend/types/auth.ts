@@ -6,6 +6,7 @@ export type UserRole = "student" | "content_manager" | "reviewer" | "super_admin
 export type SubjectLevel = "weak" | "average" | "expert";
 
 export interface User {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ code?: string;
   id: string;
   name: string;
   email: string;

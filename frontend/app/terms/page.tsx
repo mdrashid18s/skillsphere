@@ -17,7 +17,7 @@ export default function TermsPage() {
       <LegalPage
       title="Terms of use"
       updated="27 November 2026"
-      intro="By creating an account or using SkillSphere, you agree to these terms."
+      intro="The rules for using SkillSphere."
       sections={[
         {
           title: "Your account",

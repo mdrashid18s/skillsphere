@@ -50,6 +50,8 @@ export class PaymentFailedError extends Error {
 /**
  * Opens Razorpay Checkout for an order. Resolves with the signed result after a successful payment,
  * null if the student closed the window; rejects with PaymentFailedError if the payment failed.
+ * With a callback address (RAZORPAY_CALLBACK_URL on the API) Razorpay instead takes the student through
+ * the API to the return / cancel page, and this never settles (the page is left).
  */
 export async function payWithRazorpay(order: CheckoutOrder): Promise<{ orderId: string; paymentId: string; signature: string } | null> {
   await loadCheckout();
@@ -63,6 +65,7 @@ export async function payWithRazorpay(order: CheckoutOrder): Promise<{ orderId: 
       description: order.description,
       prefill: { name: order.prefill.name, email: order.prefill.email, contact: order.prefill.contact ?? undefined },
       theme: { color: "#1C2541" },
+      ...(order.callbackUrl ? { callback_url: order.callbackUrl, redirect: true } : {}),
       handler: (r: RazorpaySuccess) => resolve({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }),
       modal: { ondismiss: () => resolve(null) },
     });

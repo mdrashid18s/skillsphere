@@ -31,11 +31,17 @@ return [
     // Online payments for test packages. Leave the keys empty to keep the manual flow
     // (student requests a package, the super admin approves it after receiving payment).
     'razorpay' => [
+        'api_url' => env('RAZORPAY_API_URL', 'https://api.razorpay.com/v1'),
         'key_id' => env('RAZORPAY_KEY_ID'),
         'key_secret' => env('RAZORPAY_KEY_SECRET'),
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
         'sync_cron' => env('RAZORPAY_SYNC_CRON', '*/5 * * * *'),
         'pending_expiry_minutes' => (int) env('RAZORPAY_PENDING_EXPIRY_MINUTES', 15),
+        // Where the student goes after paying (App\Support\PaymentUrls). Website pages:
+        'return_url' => env('PAYMENT_RETURN_URL', rtrim((string) env('FRONTEND_URL', explode(',', (string) env('FRONTEND_URLS', 'http://localhost:3000'))[0]), '/').'/thank-you'),
+        'cancel_url' => env('PAYMENT_CANCEL_URL', rtrim((string) env('FRONTEND_URL', explode(',', (string) env('FRONTEND_URLS', 'http://localhost:3000'))[0]), '/').'/cart'),
+        // This API's /payments/razorpay/callback. Empty: Razorpay's window hands the result to the page.
+        'callback_url' => env('RAZORPAY_CALLBACK_URL'),
     ],
 
     'slack' => [

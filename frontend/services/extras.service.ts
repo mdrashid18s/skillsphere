@@ -5,6 +5,7 @@ import type { OptionKey, Difficulty } from "@/types/test";
 import { ApiError } from "@/types/api";
 import { API_BASE_URL, DEMO_MODE } from "@/utils/config";
 import { http, tokenStore } from "./http";
+import { invalidateSubscriptionCache } from "./subscription.service";
 
 const demoOnly = <T>(): Promise<T> => Promise.reject(new ApiError(501, { message: "This needs the real backend (set NEXT_PUBLIC_DEMO_MODE=false).", code: "demo_mode" }));
 
@@ -31,15 +32,30 @@ export const passwordService = {
 
 export const paymentService = {
   /** A coupon that makes the package free returns { free: true } (already active, nothing to pay). */
-  checkout: (planId: string, coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionId: string }> => http.post("/subscription/checkout", { planId: Number(planId), coupon: coupon || undefined }),
+  checkout: async (planId: string, coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionId: string }> => {
+    const res = await http.post<CheckoutOrder | { free: true; subscriptionId: string }>("/subscription/checkout", { planId, coupon: coupon || undefined });
+    if ("free" in res) invalidateSubscriptionCache();
+    return res;
+  },
   /** One payment for every package in the cart. */
-  checkoutCart: (planIds: string[], coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionIds: string[] }> =>
-    http.post("/subscription/checkout", { planIds: planIds.map(Number), coupon: coupon || undefined }),
+  checkoutCart: async (planIds: string[], coupon?: string): Promise<CheckoutOrder | { free: true; subscriptionIds: string[] }> => {
+    const res = await http.post<CheckoutOrder | { free: true; subscriptionIds: string[] }>("/subscription/checkout", { planIds: planIds.map(Number), coupon: coupon || undefined });
+    if ("free" in res) invalidateSubscriptionCache();
+    return res;
+  },
   /** The cart priced, with the coupon on the package it helps most. */
   quoteCart: (planIds: string[], coupon?: string): Promise<CartQuote> => http.post("/subscription/cart", { planIds: planIds.map(Number), coupon: coupon || undefined }),
-  verify: (p: { orderId: string; paymentId: string; signature: string }): Promise<AccessSummary> => http.post("/subscription/checkout/verify", p),
+  verify: async (p: { orderId: string; paymentId: string; signature: string }): Promise<AccessSummary> => {
+    const res = await http.post<AccessSummary>("/subscription/checkout/verify", p);
+    invalidateSubscriptionCache();
+    return res;
+  },
   /** Checkout closed or the payment failed: closes the order's pending requests. */
-  cancel: (orderId: string, reason?: string): Promise<AccessSummary> => http.post("/subscription/checkout/cancel", { orderId, reason: reason?.slice(0, 200) }),
+  cancel: async (orderId: string, reason?: string): Promise<AccessSummary> => {
+    const res = await http.post<AccessSummary>("/subscription/checkout/cancel", { orderId, reason: reason?.slice(0, 200) });
+    invalidateSubscriptionCache();
+    return res;
+  },
   /** The student's receipts (newest first) and one full receipt. */
   receipts: (): Promise<Receipt[]> => (DEMO_MODE ? Promise.resolve([]) : http.get("/subscription/receipts")),
   receipt: (id: string): Promise<Receipt> => http.get(`/subscription/receipts/${encodeURIComponent(id)}`),
@@ -297,6 +313,8 @@ export interface RankBadge {
 }
 
 export interface OverallRankRow {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ userCode?: string;
+  userId?: string;
   rank: number;
   name: string;
   avatarUrl: string | null;

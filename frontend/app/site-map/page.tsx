@@ -114,7 +114,7 @@ export default async function SitemapPage() {
           crumbs={[{ label: "Home", href: "/" }, { label: "Sitemap" }]}
           eyebrow="Directory"
           title="SkillSphere Sitemap"
-          description="Every class, competitive entrance exam, and help page organised cleanly so students and parents can jump straight to any test."
+          description="Every page in one place."
         />
 
         <section className="py-14 sm:py-16">

@@ -17,7 +17,7 @@ export function AnalyticsPreview() {
   return (
     <section className="border-y border-navy-100 bg-surface py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Your report" title="See your progress after every test" description="Your score over time and your strong and weak topics, so you always know what to study next." />
+        <SectionHeading eyebrow="Your report" title="See your progress after every test" description="Know what to study next." />
         <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div data-card className="min-w-0 rounded-3xl border border-navy-100 bg-white p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

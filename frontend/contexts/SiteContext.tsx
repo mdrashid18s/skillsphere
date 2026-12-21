@@ -6,12 +6,12 @@ import { LANDING_PAGES } from "@/utils/sitePages";
 /*
  * Which area of the site we are in:
  *   /...              → public site + student portal
- *   /super-admin/...  → super admin panel
+ *   /dashboard/...  → super admin panel
  * `href(path)` builds links that stay inside the current area.
  */
 interface SiteCtx {
   area: "student" | "admin";
-  /** Prefix a route with the current area, e.g. href("/students") → "/super-admin/students" in the admin panel. */
+  /** Prefix a route with the current area, e.g. href("/students") → "/dashboard/students" in the admin panel. */
   href: (path: string) => string;
   /** Where sign-in lives for this area. */
   signinPath: string;
@@ -39,8 +39,8 @@ export function useLandingLinks() {
   };
 }
 
-/** Wraps /super-admin/...: links stay inside the admin panel. */
+/** Wraps /dashboard/...: links stay inside the admin panel. */
 export function AdminAreaProvider({ children }: { children: ReactNode }) {
-  const value = useMemo<SiteCtx>(() => ({ area: "admin", href: (p) => `/super-admin${p === "/" ? "" : p}`, signinPath: "/signin" }), []);
+  const value = useMemo<SiteCtx>(() => ({ area: "admin", href: (p) => `/dashboard${p === "/" ? "" : p}`, signinPath: "/signin" }), []);
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;
 }

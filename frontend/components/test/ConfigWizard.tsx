@@ -5,7 +5,7 @@ import { useSite } from "@/contexts/SiteContext";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Dna, FlaskConical, Layers, Microscope, PlayCircle, Shuffle, Sigma, Target } from "lucide-react";
+import { Atom, BookOpen, Check, ChevronRight, Dna, FlaskConical, Layers, Microscope, Shuffle, Sigma, Target } from "lucide-react";
 import type { CatalogItem, PracticeLevel, SelectionLabels, TestCategory, TestSelection } from "@/types/catalog";
 import type { TestSummaryConfig } from "@/types/test";
 import { catalogService } from "@/services/catalog.service";
@@ -16,12 +16,9 @@ import { useToast } from "@/contexts/ToastContext";
 import { accessToast } from "@/utils/testAccess";
 import { enterFullscreen, exitFullscreen } from "@/utils/fullscreen";
 import { formatMinutes as formatDuration } from "@/utils/format";
-import { Button } from "@/components/common/Button";
-import { Modal } from "@/components/common/Modal";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { ErrorState, Skeleton } from "@/components/common/Feedback";
-import { OptionCard } from "./OptionCard";
-import { SelectionBreadcrumb } from "./SelectionBreadcrumb";
+import { cn } from "@/utils/cn";
 import { TestBriefing } from "./TestBriefing";
 
 /*
@@ -34,14 +31,17 @@ type StepKey = "mode" | "subject" | "topic";
 type Field = "subjectId" | "topicId";
 
 const FIELD: Record<"subject" | "topic", Field> = { subject: "subjectId", topic: "topicId" };
-const STEP_TITLE: Record<StepKey, { title: string; crumb: string; hint: string }> = {
-  mode: { title: "Select test type", crumb: "Test Type", hint: "A practice test covers a whole subject; a topic test focuses on one topic." },
-  subject: { title: "Select a subject", crumb: "Subject", hint: "Choose what you want to practise." },
-  topic: { title: "Select a topic", crumb: "Topic", hint: "The whole topic: every question of it comes in the test." },
+const STEP_TITLE: Record<StepKey, { title: string; crumb: string }> = {
+  mode: { title: "Select test type", crumb: "Test type" },
+  subject: { title: "Select a subject", crumb: "Subject" },
+  topic: { title: "Select a topic", crumb: "Topic" },
 };
 
 const SUBJECT_ICON = { atom: Atom, flask: FlaskConical, sigma: Sigma, dna: Dna, microscope: Microscope, book: BookOpen } as const;
 const MODE_ICON = { topic: Target, practice: Shuffle } as const;
+const MODE_TONE = { practice: "tone-success", topic: "tone-info" } as const;
+/** Icon tile colours for subjects and topics, in turn. */
+const TONES = ["tone-info", "tone-success", "tone-violet", "tone-warning"] as const;
 const LEVEL_NAME: Record<PracticeLevel, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 const LEVELS: PracticeLevel[] = ["easy", "medium", "hard"];
 
@@ -94,10 +94,10 @@ function configFor(base: TestSummaryConfig, sel: TestSelection, modes: TestModes
 }
 
 function modeOptions(config: TestSummaryConfig | null): Opt[] {
-  const len = config ? `${config.totalQuestions} questions · ${formatDuration(config.durationMinutes)} · ` : "";
+  const len = config ? ` · ${config.totalQuestions} Q · ${formatDuration(config.durationMinutes)}` : "";
   return [
-    { id: "practice", name: "Practice test", meta: "The whole subject, at the level your marks have reached" },
-    { id: "topic", name: "Topic test", meta: `${len}make one topic strong` },
+    { id: "practice", name: "Practice test", meta: "Whole subject, at your level" },
+    { id: "topic", name: "Topic test", meta: `One topic${len}` },
   ];
 }
 
@@ -108,7 +108,7 @@ async function loadOptions(step: StepKey, sel: TestSelection, config: TestSummar
     case "subject":
       return (await catalogService.subjects(sel.category, (sel.category === "class" ? sel.classId : sel.examId) ?? "")).map((s) => ({ ...s, meta: `${s.topicCount} topics`, icon: s.icon }));
     case "topic":
-      return (await catalogService.topics(sel.subjectId ?? "")).map((t) => ({ ...t, meta: `${t.questionCount} ${t.questionCount === 1 ? "question" : "questions"} in bank` }));
+      return (await catalogService.topics(sel.subjectId ?? "")).map((t) => ({ ...t, meta: `${t.questionCount} ${t.questionCount === 1 ? "question" : "questions"}` }));
   }
 }
 
@@ -135,10 +135,10 @@ export function ConfigWizard({ course, initial }: Props) {
   const [options, setOptions] = useState<Opt[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
-  const [touched, setTouched] = useState(false);
+  // The subject `modes` belongs to (it is stale for a moment after the subject changes).
+  const [modesSubject, setModesSubject] = useState<string | null>(null);
   const [config, setConfig] = useState<TestSummaryConfig | null>(null);
   const [starting, setStarting] = useState(false);
-  const [inProgressId, setInProgressId] = useState<string | null>(null);
   const [resolving, setResolving] = useState(!!initial?.subjectId);
 
   const step = steps[stepIdx];
@@ -158,9 +158,14 @@ export function ConfigWizard({ course, initial }: Props) {
   useEffect(() => {
     if (sel.mode !== "practice" || !sel.subjectId) return setModes(null);
     let cancelled = false;
+    const subjectId = sel.subjectId;
     testModeService
-      .forSubject(sel.subjectId)
-      .then((m) => !cancelled && setModes(m))
+      .forSubject(subjectId)
+      .then((m) => {
+        if (cancelled) return;
+        setModes(m);
+        setModesSubject(subjectId);
+      })
       .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -236,18 +241,14 @@ export function ConfigWizard({ course, initial }: Props) {
     later.forEach((s) => clearStep(s, next, nextLabels));
     setSel(next);
     setLabels(nextLabels);
-    setTouched(false);
+    // Picking an option moves on by itself; on the last step it opens the instructions.
+    const nextSteps = stepsFor(next.mode);
+    if (idx < nextSteps.length - 1) setStepIdx(idx + 1);
+    else openBriefing();
   };
 
-  const lastStep = stepIdx === steps.length - 1;
-
-  // "Start test" on the last step: go full screen (needs this click) and show the instructions.
+  // The last pick: go full screen (needs this click) and show the instructions.
   const openBriefing = () => {
-    const lvl = sel.mode === "practice" ? modes?.practice.levels?.[autoLevel(modes)] : undefined;
-    if (sel.mode === "practice" && modes && (!modes.practice.available || lvl?.available === false)) {
-      toast.info("Practice test isn’t available yet", "This subject doesn’t have enough questions yet. Try a topic test for now.");
-      return;
-    }
     if (config?.screenLock !== false) void enterFullscreen();
     setBriefing(true);
   };
@@ -256,22 +257,20 @@ export function ConfigWizard({ course, initial }: Props) {
     exitFullscreen();
   };
 
-  const goNext = () => {
-    if (!value) {
-      setTouched(true);
-      return;
+  // A practice test whose subject has too few questions: close the instructions once that is known.
+  useEffect(() => {
+    if (!briefing || sel.mode !== "practice" || !modes || modesSubject !== sel.subjectId) return;
+    const lvl = modes.practice.levels?.[autoLevel(modes)];
+    if (!modes.practice.available || lvl?.available === false) {
+      closeBriefing();
+      toast.info("Practice test isn’t available yet", "This subject doesn’t have enough questions yet. Try a topic test for now.");
     }
-    if (lastStep) openBriefing();
-    else setStepIdx(stepIdx + 1);
-    setTouched(false);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefing, modes, modesSubject, sel.mode, sel.subjectId]);
 
-  const goBack = () => stepIdx > 0 && setStepIdx(stepIdx - 1);
-
-  const jump = (key: string) => {
-    const i = steps.indexOf(key as StepKey);
-    if (i >= 0) setStepIdx(i);
-  };
+  // A chip goes back to its step; only steps up to the first open one can be reached.
+  const firstOpen = steps.findIndex((s) => !valueOf(s, sel));
+  const reachable = firstOpen === -1 ? steps.length - 1 : firstOpen;
 
   // "Begin test" on the instructions screen: create the attempt (the clock starts now) and open the exam.
   const start = async () => {
@@ -289,10 +288,9 @@ export function ConfigWizard({ course, initial }: Props) {
     } catch (e) {
       setStarting(false);
       setBriefing(false);
-      // Didn't start: leave full screen, except to resume the test already running.
-      if (!(e instanceof ApiError && e.code === "attempt_in_progress")) exitFullscreen();
-      if (e instanceof ApiError && e.code === "attempt_in_progress") setInProgressId(e.errors.attemptId?.[0] ?? null);
-      else if (e instanceof ApiError && e.code === "level_locked") toast.info("This level is locked", e.message);
+      // Didn't start: leave full screen.
+      exitFullscreen();
+      if (e instanceof ApiError && e.code === "level_locked") toast.info("This level is locked", e.message);
       else if (e instanceof ApiError && (e.code === "subscription_required" || e.code === "pyq_requires_upgrade")) {
         toast.error(e.code === "pyq_requires_upgrade" ? "Intermediate or Advance plan required" : "Buy a plan to unlock", e.message);
         const planId = e.errors.planId?.[0];
@@ -302,42 +300,65 @@ export function ConfigWizard({ course, initial }: Props) {
     }
   };
 
-  const crumbs = [
-    { key: "course", label: "Course", value: course.name },
-    ...steps.map((s) => ({ key: s, label: STEP_TITLE[s].crumb, value: s === "mode" ? labels.mode : labels[s] })),
+  // Chips on top: the course (from the profile), then each step: done ✓ with its pick, the open one dashed.
+  const chips = [
+    { key: "course", label: course.name, done: true, index: -1 },
+    ...steps.map((s, i) => {
+      const picked = s === "mode" ? labels.mode : labels[s];
+      const done = !!valueOf(s, sel) && !!picked;
+      return { key: s, label: done ? picked! : STEP_TITLE[s].crumb, done, index: i };
+    }),
   ];
   const useSearch = (options?.length ?? 0) > 6;
-  const progress = ((stepIdx + (value ? 1 : 0)) / steps.length) * 100;
+  const skeletonRows = (
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-[62px] rounded-xl" />
+      ))}
+    </div>
+  );
 
   return (
-    <div>
-      <div className="rounded-2xl border border-navy-100 bg-white p-4 sm:p-5">
-        <SelectionBreadcrumb crumbs={crumbs} activeKey={step} onJump={jump} />
-        <div className="mt-4 h-1 overflow-hidden rounded-full bg-navy-100">
-          <motion.div className="h-full rounded-full bg-gradient-to-r from-navy-900 to-accent-400" animate={{ width: `${progress}%` }} transition={{ type: "spring", stiffness: 120, damping: 22 }} />
-        </div>
+    <div className="rounded-2xl border border-navy-100 bg-white p-3 shadow-card no-hover sm:p-4">
+      <div className="flex flex-wrap items-center gap-1 min-[360px]:gap-1.5">
+        {chips.map((c) => {
+          const active = c.key === step;
+          const canJump = c.index >= 0 && c.index <= reachable && !active;
+          return (
+            <button
+              key={c.key}
+              type="button"
+              disabled={!canJump}
+              onClick={() => setStepIdx(c.index)}
+              title={c.label}
+              className={cn(
+                "inline-flex max-w-[150px] items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold transition min-[360px]:px-2.5 min-[360px]:py-1 min-[360px]:text-[12px] sm:max-w-[180px] sm:text-[12.5px]",
+                active
+                  ? "border-dashed border-royal-400 bg-royal-50 text-royal-700"
+                  : c.done
+                    ? "border-royal-200 bg-royal-50/60 text-royal-700"
+                    : "border-transparent bg-navy-50 text-navy-500",
+                canJump ? "cursor-pointer hover:border-royal-400" : "cursor-default",
+              )}
+            >
+              {c.done && !active && <Check className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">{c.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="mt-6">
-        <AnimatePresence mode="wait">
-          {resolving ? (
-            <motion.div key="resolving" className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-[74px] rounded-2xl" />
-              ))}
-            </motion.div>
-          ) : (
-            <motion.div key={step} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-              <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary-700">
-                    Step {stepIdx + 1} of {steps.length}
-                  </p>
-                  <h2 className="mt-1 text-lg font-bold text-navy-900">{STEP_TITLE[step].title}</h2>
-                  <p className="text-sm text-navy-500">{STEP_TITLE[step].hint}</p>
-                </div>
-                {useSearch && options && (
-                  <div className="sm:w-72">
+      <AnimatePresence mode="wait">
+        {resolving ? (
+          <motion.div key="resolving" className="mt-3">
+            {skeletonRows}
+          </motion.div>
+        ) : (
+          <motion.div key={step} className="mt-3" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.18 }}>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[16px] font-bold text-navy-900 sm:text-[17px]">{STEP_TITLE[step].title}</h2>
+              {useSearch && options && (
+                <div className="w-full sm:w-64">
                     <SearchableSelect
                       label="Search"
                       options={options.map((o) => ({ value: o.id, label: o.name, description: o.meta }))}
@@ -346,53 +367,51 @@ export function ConfigWizard({ course, initial }: Props) {
                         const o = options.find((x) => x.id === v);
                         if (o) choose(o);
                       }}
-                      placeholder={`Search ${step}s…`}
-                    />
-                  </div>
-                )}
+                    placeholder={`Search ${step}s…`}
+                  />
+                </div>
+              )}
+            </div>
+            {loadErr ? (
+              <ErrorState message={loadErr} onRetry={() => setNonce((n) => n + 1)} />
+            ) : !options ? (
+              skeletonRows
+            ) : options.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-navy-200 p-6 text-center text-sm text-navy-500">Nothing here yet</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {options.map((o, i) => {
+                  const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "mode" ? MODE_ICON[o.id as keyof typeof MODE_ICON] : Layers;
+                  const tone = step === "mode" ? MODE_TONE[o.id as keyof typeof MODE_TONE] : TONES[i % TONES.length];
+                  const selected = value === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => choose(o)}
+                      disabled={starting}
+                      aria-pressed={selected}
+                      className={cn(
+                        "flex w-full min-w-0 items-center gap-3 rounded-xl border p-2.5 text-left transition sm:p-3",
+                        selected ? "border-royal-400 bg-royal-50/60" : "border-navy-100 bg-white hover:border-navy-300 hover:bg-navy-50/40",
+                      )}
+                    >
+                      <span className={cn("icon-chip grid h-10 w-10 shrink-0 place-items-center rounded-xl", tone)}>
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-[14px] font-semibold leading-snug text-navy-900">{o.name}</span>
+                        {o.meta && <span className="block truncate text-[12.5px] text-navy-500">{o.meta}</span>}
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-navy-400" />
+                    </button>
+                  );
+                })}
               </div>
-              {loadErr ? (
-                <ErrorState message={loadErr} onRetry={() => setNonce((n) => n + 1)} />
-              ) : !options ? (
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2" aria-busy="true">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <Skeleton key={i} className="h-[74px] rounded-2xl" />
-                  ))}
-                </div>
-              ) : options.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-navy-200 p-8 text-center text-sm text-navy-500">Nothing available here yet. Go back and pick something else.</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-                  {options.map((o, i) => {
-                    const Icon = o.icon ? SUBJECT_ICON[o.icon] : step === "mode" ? MODE_ICON[o.id as keyof typeof MODE_ICON] : Layers;
-                    return <OptionCard key={o.id} index={i} selected={value === o.id} onClick={() => choose(o)} title={o.name} description={o.meta} icon={<Icon className="h-5 w-5" />} />;
-                  })}
-                </div>
-              )}
-              {touched && !value && (
-                <p role="alert" className="mt-4 text-sm font-medium text-danger-600">
-                  Please make a selection to continue.
-                </p>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div className="sticky bottom-0 -mx-4 mt-8 flex items-center justify-between gap-3 border-t border-navy-100 bg-surface/90 px-4 py-4 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-        <Button variant="outline" onClick={goBack} leftIcon={<ArrowLeft className="h-4 w-4" />} disabled={starting || stepIdx === 0}>
-          Back
-        </Button>
-        {lastStep ? (
-          <Button size="lg" onClick={goNext} disabled={resolving || !config} leftIcon={<PlayCircle />}>
-            Start test
-          </Button>
-        ) : (
-          <Button onClick={goNext} rightIcon={<ArrowRight className="h-4 w-4" />} disabled={resolving}>
-            Next
-          </Button>
+            )}
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
 
       {/* Full-screen instructions; the test is created only on "Begin test". */}
       <AnimatePresence>
@@ -408,29 +427,6 @@ export function ConfigWizard({ course, initial }: Props) {
           />
         )}
       </AnimatePresence>
-
-      <Modal
-        open={!!inProgressId}
-        onClose={() => setInProgressId(null)}
-        title="You already have a test in progress"
-        description="Only one test can run at a time. Resume it, or finish it before starting a new one."
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setInProgressId(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                void enterFullscreen();
-                router.push(href(`/test/${inProgressId}`));
-              }}
-            >
-              Resume test
-            </Button>
-          </>
-        }
-      />
     </div>
   );
 }

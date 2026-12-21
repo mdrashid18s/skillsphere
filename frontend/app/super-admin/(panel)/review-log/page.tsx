@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, CircleCheck, History, Pencil, ShieldX, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleCheck, History, Pencil, ShieldX, Trash2 } from "lucide-react";
 import type { ReviewLogAction, ReviewLogChange, ReviewLogEntry, ReviewLogValue } from "@/types/admin";
 import { adminService } from "@/services/admin.service";
 import { useAsync } from "@/hooks/useAsync";
@@ -10,12 +10,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
 import { can } from "@/utils/rbac";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { SearchInput, selectSm } from "@/components/admin/DataTable";
+import { usePageSearch } from "@/contexts/PageSearchContext";
 import { dateTime } from "@/components/admin/TestLogParts";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
 import { Avatar } from "@/components/common/Avatar";
 import { Badge } from "@/components/common/Badge";
+import { Modal } from "@/components/common/Modal";
 import { PaginationBar } from "@/components/common/Pagination";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { QuestionContent } from "@/components/common/QuestionHtml";
@@ -26,22 +27,22 @@ const PER_PAGE = 20;
 
 const ACTIONS: { id: ReviewLogAction; label: string; verb: string; icon: typeof History; tone: "success" | "danger" | "info" | "neutral"; chip: string }[] = [
   { id: "published", label: "Published", verb: "published", icon: CircleCheck, tone: "success", chip: "bg-success-50 text-success-700" },
-  { id: "rejected", label: "Not published", verb: "did not publish", icon: ShieldX, tone: "danger", chip: "bg-danger-50 text-danger-700" },
+  { id: "rejected", label: "Sent back", verb: "sent back", icon: ShieldX, tone: "danger", chip: "bg-danger-50 text-danger-700" },
   { id: "edited", label: "Updated", verb: "updated", icon: Pencil, tone: "info", chip: "bg-info-50 text-info-700" },
   { id: "deleted", label: "Deleted", verb: "deleted", icon: Trash2, tone: "neutral", chip: "bg-navy-100 text-navy-700" },
 ];
 const ACTION = Object.fromEntries(ACTIONS.map((a) => [a.id, a])) as Record<ReviewLogAction, (typeof ACTIONS)[number]>;
 
 /**
- * Admin → Logs → Reviewer Log: everything reviewers did, latest first — which question they published
- * (with their note), did not publish (with the reason), updated (every changed field, before → after)
- * or deleted (the question as it was). ?reviewer=ID / ?question=ID open it filtered.
+ * Admin → Logs → Reviewer Log: compact overview per action; clicking any row opens a modal
+ * with the full question context, reviewer note/reason, and before → after field changes.
  */
 export default function ReviewLogPage() {
   const [reviewerId, setReviewerId] = useState("");
   const [questionId, setQuestionId] = useState("");
   const [action, setAction] = useState<ReviewLogAction | "">("");
-  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<ReviewLogEntry | null>(null);
+  const [q] = usePageSearch("Search question text");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -65,52 +66,52 @@ export default function ReviewLogPage() {
     <RequirePermission perm="review_log">
       <PageHeader
         title="Reviewer log"
-        description="What each reviewer did: which questions they published or did not publish (with the reason), and exactly what they changed in a question — before and after."
+        description="What each reviewer published or changed."
       />
 
       <Card>
-        <div className="flex flex-col gap-3 border-b border-navy-100 p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="w-full lg:w-80">
-              <SearchInput value={q} onChange={setQ} placeholder="Search question text" />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {questionId && (
-                <button type="button" onClick={() => setQuestionId("")} className="rounded-full bg-royal-50 px-3 py-1 text-xs font-semibold text-royal-700 hover:bg-royal-100">
-                  Question #{questionId} ✕
-                </button>
-              )}
-              <select value={reviewerId} onChange={(e) => setReviewerId(e.target.value)} className={selectSm} aria-label="Reviewer">
-                <option value="">All reviewers</option>
-                {meta?.reviewers.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div role="tablist" aria-label="What was done" className="flex flex-wrap gap-1">
-            {[{ id: "" as const, label: "Everything", n: all }, ...ACTIONS.map((a) => ({ id: a.id, label: a.label, n: counts[a.id] ?? 0 }))].map((t) => (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-100 p-2.5 sm:px-4 sm:py-3">
+          {/* One line at every width. Phones: all five fit side by side (count on top, short word below). */}
+          <div role="tablist" aria-label="What was done" className="flex w-full min-w-0 justify-between gap-0.5 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:justify-start sm:gap-1 [&::-webkit-scrollbar]:hidden">
+            {[
+              { id: "" as const, label: "Everything", short: "All", n: all },
+              ...ACTIONS.map((a) => ({ id: a.id, label: a.label, short: a.id === "rejected" ? "Unpublished" : a.label, n: counts[a.id] ?? 0 })),
+            ].map((t) => (
               <button
                 key={t.id || "all"}
                 role="tab"
                 aria-selected={action === t.id}
                 onClick={() => setAction(t.id)}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition",
+                  "flex shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-lg px-1.5 py-1 text-[10.5px] font-semibold leading-tight transition min-[400px]:px-2.5 min-[400px]:text-[11px]",
+                  "sm:h-8 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 sm:text-sm",
                   action === t.id ? "bg-navy-900 text-white" : "text-navy-600 hover:bg-navy-50",
                 )}
               >
-                {t.label}
-                {meta && <span className={cn("rounded-full px-1.5 text-xs tabular-nums", action === t.id ? "bg-white/20" : "bg-navy-100 text-navy-600")}>{t.n.toLocaleString("en-IN")}</span>}
+                <span className="sm:hidden">{t.short}</span>
+                <span className="hidden sm:inline">{t.label}</span>
+                {meta && (
+                  <span
+                    className={cn(
+                      "order-first text-[13px] font-bold tabular-nums sm:order-none sm:rounded-full sm:px-1.5 sm:text-xs sm:font-semibold",
+                      action === t.id ? "sm:bg-white/20" : "text-navy-900 sm:bg-navy-100 sm:text-navy-600",
+                    )}
+                  >
+                    {t.n.toLocaleString("en-IN")}
+                  </span>
+                )}
               </button>
             ))}
           </div>
+          {questionId && (
+            <button type="button" onClick={() => setQuestionId("")} className="rounded-full bg-royal-50 px-3 py-1 text-xs font-semibold text-royal-700 hover:bg-royal-100">
+              Question #{questionId} ✕
+            </button>
+          )}
         </div>
 
         {log.loading && !log.data ? (
-          <CardSkeleton lines={8} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading log…" lines={8} className="border-0 shadow-none" />
         ) : log.error ? (
           <div className="p-4">
             <ErrorState message={log.error.message} onRetry={log.reload} />
@@ -120,93 +121,127 @@ export default function ReviewLogPage() {
         ) : (
           <ul className="divide-y divide-navy-100">
             {log.data.data.map((e) => (
-              <LogRow key={e.id} entry={e} />
+              <LogRow key={e.id} entry={e} onOpen={() => setSelected(e)} />
             ))}
           </ul>
         )}
 
         <PaginationBar page={page} pageSize={PER_PAGE} total={meta?.total ?? 0} onPageChange={setPage} loading={log.loading} className="border-t border-navy-100" />
       </Card>
+
+      <Modal
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected ? `${selected.reviewer?.name ?? "Removed member"} ${ (ACTION[selected.action] ?? ACTION.edited).verb }` : ""}
+        description={selected ? `${dateTime(selected.createdAt)} · ${formatRelative(selected.createdAt)}` : undefined}
+        size="lg"
+      >
+        {selected && <LogDetail entry={selected} />}
+      </Modal>
     </RequirePermission>
   );
 }
 
-function LogRow({ entry: e }: { entry: ReviewLogEntry }) {
+function LogRow({ entry: e, onOpen }: { entry: ReviewLogEntry; onOpen: () => void }) {
+  const a = ACTION[e.action] ?? ACTION.edited;
+  const qn = e.question;
+  const reviewer = e.reviewer?.name ?? "Removed member";
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-surface/70 active:bg-primary-50/60 sm:gap-3 sm:px-5 sm:py-3"
+      >
+        <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg sm:h-8 sm:w-8", a.chip)}>
+          <a.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+        </span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-[13.5px] font-semibold text-navy-900 group-hover:text-royal-700 sm:text-sm">
+            {qn ? qn.text || "(picture question)" : "Deleted question"}
+          </p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-navy-500">
+            <span className="font-medium text-navy-700">{reviewer}</span>
+            <span>·</span>
+            <span>{formatRelative(e.createdAt)}</span>
+            {qn?.subject && (
+              <>
+                <span className="hidden sm:inline">·</span>
+                <span className="hidden truncate sm:inline">{qn.subject}</span>
+              </>
+            )}
+          </p>
+        </div>
+        <Badge tone={a.tone}>{a.label}</Badge>
+        <ChevronRight className="h-4 w-4 shrink-0 text-navy-300 group-hover:text-royal-600" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
+function LogDetail({ entry: e }: { entry: ReviewLogEntry }) {
   const { href } = useSite();
   const { user } = useAuth();
   const a = ACTION[e.action] ?? ACTION.edited;
   const changes = e.changes ?? [];
-  const [open, setOpen] = useState(false);
   const qn = e.question;
   // The reviewer's editor (any status), or the writer's, whichever this member may open.
   const questionHref = !qn || qn.deleted ? null : can(user, "review") ? `${href("/review")}/${qn.id}/edit` : can(user, "questions") ? `${href("/questions")}/${qn.id}/edit` : null;
 
   return (
-    <li className="px-4 py-4 sm:px-5">
-      <div className="flex items-start gap-3">
-        <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", a.chip)}>
-          <a.icon className="h-[18px] w-[18px]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-navy-700">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-navy-900">
-              <Avatar name={e.reviewer?.name ?? "?"} size="sm" />
-              {e.reviewer?.name ?? "Removed member"}
-            </span>
-            <span>{a.verb}</span>
-            <Badge tone={a.tone}>{a.label}</Badge>
-            <span className="text-xs text-navy-400" title={dateTime(e.createdAt)}>
-              {dateTime(e.createdAt)} · {formatRelative(e.createdAt)}
-            </span>
-          </p>
-
-          {qn ? (
-            <div className="mt-2 rounded-xl border border-navy-100 bg-surface/60 px-3 py-2">
-              <p className="flex flex-wrap items-center gap-x-2 text-xs text-navy-500">
-                <span className="font-semibold text-navy-700">#{qn.id}</span>
-                {[qn.course, qn.subject, qn.topic].filter(Boolean).join(" · ")}
-                {qn.deleted && <Badge tone="neutral">Deleted</Badge>}
-              </p>
-              <p className="mt-0.5 line-clamp-2 text-sm text-navy-900">{qn.text || "(picture question)"}</p>
-              {questionHref && (
-                <Link href={questionHref} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-royal-700 hover:text-royal-900">
-                  Open question <ArrowRight className="h-3 w-3" />
-                </Link>
-              )}
-            </div>
-          ) : (
-            <p className="mt-2 text-xs italic text-navy-400">The question no longer exists.</p>
-          )}
-
-          {e.reason && (
-            <div className={cn("mt-2 rounded-xl border px-3 py-2 text-sm", e.action === "rejected" ? "border-danger-500/20 bg-danger-50 text-danger-800" : "border-success-500/20 bg-success-50 text-success-800")}>
-              <p className="text-xs font-semibold uppercase tracking-wide opacity-80">{e.action === "rejected" ? "Reason it was not published" : "Reviewer’s note"}</p>
-              <p className="mt-0.5 whitespace-pre-line">{e.reason}</p>
-            </div>
-          )}
-
-          {(e.action === "edited" || e.action === "deleted") &&
-            (e.changes === null ? (
-              <p className="mt-2 text-xs italic text-navy-400">Details were not recorded for this entry (it is older than the change log).</p>
-            ) : (
-              <div className="mt-2">
-                <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-royal-700 hover:bg-royal-50">
-                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
-                  {e.action === "deleted" ? "Show the question as it was" : `What changed (${changes.length} ${changes.length === 1 ? "field" : "fields"})`}
-                </button>
-                {!open && e.action === "edited" && <span className="ml-1 text-xs text-navy-500">{changes.map((c) => c.label).join(", ")}</span>}
-                {open && <ChangesTable changes={changes} deleted={e.action === "deleted"} />}
-              </div>
-            ))}
+    <div className="space-y-3 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Avatar name={e.reviewer?.name ?? "?"} size="sm" />
+          <span className="text-sm font-semibold text-navy-900">{e.reviewer?.name ?? "Removed member"}</span>
+          <span className="text-sm text-navy-600">{a.verb}</span>
         </div>
+        <Badge tone={a.tone}>{a.label}</Badge>
       </div>
-    </li>
+
+      {qn ? (
+        <div className="rounded-xl border border-navy-100 bg-surface/60 px-3.5 py-3">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-navy-500">
+            {[qn.course, qn.subject, qn.topic].filter(Boolean).join(" · ")}
+            {qn.deleted && <Badge tone="neutral">Deleted</Badge>}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-navy-900">{qn.text || "(picture question)"}</p>
+          {questionHref && (
+            <Link href={questionHref} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-royal-700 hover:text-royal-900">
+              Open question <ArrowRight className="h-3 w-3" />
+            </Link>
+          )}
+        </div>
+      ) : (
+        <p className="text-xs italic text-navy-400">The question no longer exists.</p>
+      )}
+
+      {e.reason && (
+        <div className={cn("rounded-xl border px-3.5 py-2.5 text-sm", e.action === "rejected" ? "border-danger-500/20 bg-danger-50 text-danger-800" : "border-success-500/20 bg-success-50 text-success-800")}>
+          <p className="text-xs font-semibold uppercase tracking-wide opacity-80">{e.action === "rejected" ? "Reason it was sent back" : "Reviewer’s note"}</p>
+          <p className="mt-0.5 whitespace-pre-line">{e.reason}</p>
+        </div>
+      )}
+
+      {(e.action === "edited" || e.action === "deleted") &&
+        (e.changes === null ? (
+          <p className="text-xs italic text-navy-400">Details were not recorded for this entry (it is older than the change log).</p>
+        ) : (
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-navy-500">
+              {e.action === "deleted" ? "Question as it was" : `What changed (${changes.length} ${changes.length === 1 ? "field" : "fields"})`}
+            </p>
+            <ChangesTable changes={changes} deleted={e.action === "deleted"} />
+          </div>
+        ))}
+    </div>
   );
 }
 
 function ChangesTable({ changes, deleted }: { changes: ReviewLogChange[]; deleted: boolean }) {
   return (
-    <div className="stack-table mt-2 overflow-x-auto rounded-xl border border-navy-100">
+    <div className="stack-table overflow-x-auto rounded-xl border border-navy-100">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-navy-100 bg-surface text-left text-xs font-semibold uppercase tracking-wider text-navy-400">

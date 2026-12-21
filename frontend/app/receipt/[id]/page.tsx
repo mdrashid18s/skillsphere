@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
@@ -10,6 +10,7 @@ import { DownloadPdfButton } from "@/components/common/DownloadPdfButton";
 import { pdfFileName } from "@/utils/pagePdf";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { ReceiptDocument } from "@/components/subscription/ReceiptDocument";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 /** /receipt/[id] — one payment receipt. "Download PDF" uses the browser's Save as PDF; ?print=1 opens it straight away. */
 export default function ReceiptPage() {
@@ -21,7 +22,7 @@ export default function ReceiptPage() {
 }
 
 function ReceiptView() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteParams<{ id: string }>();
   const params = useSearchParams();
   const { data, loading, error, reload } = useAsync(() => paymentService.receipt(id), [id]);
   const receiptRef = useRef<HTMLDivElement>(null);
@@ -38,7 +39,7 @@ function ReceiptView() {
   return (
     <main className="min-h-screen bg-surface px-4 py-6 sm:py-10 print:bg-white print:p-0">
       <div className="mx-auto mb-5 flex max-w-[780px] items-center justify-between gap-3 print:hidden">
-        <Link href="/profile#purchases" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
+        <Link href="/subscription#purchases" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
           <ArrowLeft className="h-4 w-4" /> My purchases
         </Link>
         <DownloadPdfButton size="sm" target={receiptRef} fileName={pdfFileName("Receipt", data?.number)} disabled={!data} />

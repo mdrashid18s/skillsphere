@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EncryptIds;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\ViewAsStudent;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -32,6 +34,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // Check admin access right after sign-in, before route-model binding: no access is a 403, never a 404.
         $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsurePermission::class);
+        // Ids travel as AES tokens: decrypted before anything reads them, encrypted in every JSON reply.
+        $middleware->api(prepend: [EncryptIds::class]);
+        $middleware->prependToPriorityList(SubstituteBindings::class, EncryptIds::class);
         // The API has no sign-in page to redirect to: a missing or expired token is a 401 (never a 500).
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })

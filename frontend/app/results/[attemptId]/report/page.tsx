@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { ArrowLeft, PlayCircle, RotateCcw } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
@@ -13,6 +12,7 @@ import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { greetingName } from "@/utils/format";
 import { RetakeButton } from "@/components/results/RetakeButton";
 import { cn } from "@/utils/cn";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 const ACCENT = "#355c9e";
 const pct = (v: number) => `${Math.round(v * 10) / 10}%`;
@@ -20,12 +20,12 @@ const bandText = (v: number) => (v >= 80 ? "text-emerald-700" : v >= 60 ? "text-
 
 function Panel({ title, aside, children, className }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-navy-100 bg-white p-5 shadow-card no-hover sm:p-6", className)}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-navy-100 pb-3">
+    <section className={cn("rounded-2xl border border-navy-100 bg-white p-4 shadow-card no-hover sm:p-5", className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-navy-100 pb-2.5">
         <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-navy-400">{title}</h2>
         {aside && <span className="text-xs text-navy-400">{aside}</span>}
       </div>
-      <div className="pt-4">{children}</div>
+      <div className="pt-3">{children}</div>
     </section>
   );
 }
@@ -51,7 +51,7 @@ function SectionList({ items, empty }: { items: CompareSection[]; empty: string 
 
 /** /results/[id]/report — one test against everyone who sat it: score vs peers, distribution, rank, sections, retake. */
 export default function TestReportPage() {
-  const { attemptId } = useParams<{ attemptId: string }>();
+  const { attemptId } = useRouteParams<{ attemptId: string }>();
   const { href } = useSite();
   const { user } = useAuth();
   const name = greetingName(user?.name ?? "") || "You";
@@ -60,20 +60,20 @@ export default function TestReportPage() {
 
   return (
     <>
-      <PageHeader title="Test report" description={d ? d.title : "How this test went, against everyone who sat it."} />
-      <Link href={href(`/results/${attemptId}`)} className="-mt-2 mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
-        <ArrowLeft className="h-4 w-4" /> Back to result
+      <PageHeader title="Test report" description={d ? d.title : "How this test went."} />
+      <Link href={href(`/results/${attemptId}`)} className="-mt-2 mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
+        <ArrowLeft className="h-4 w-4" /> Back
       </Link>
 
       {loading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <CardSkeleton lines={2} />
           <CardSkeleton lines={5} />
         </div>
       ) : error || !d ? (
         <ErrorState message={error?.message ?? "Couldn’t load this report."} onRetry={reload} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Subject performance */}
           <Panel title="Subject performance">
             <div className="flex items-center justify-between gap-3">
@@ -89,7 +89,7 @@ export default function TestReportPage() {
           </Panel>
 
           {/* Focus next / strongest */}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Focus next" aside={`${Math.min(6, d.focus.length)} of ${d.focus.length} sections, lowest first`}>
               <SectionList items={d.focus} empty="No mistakes in any section: well done." />
             </Panel>
@@ -99,7 +99,7 @@ export default function TestReportPage() {
           </div>
 
           {/* Score vs peers / distribution */}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Your score vs peers" aside={`${d.peers.count} ${d.peers.count === 1 ? "student" : "students"} sat this test`}>
               <ScoreVsPeers d={d} />
             </Panel>

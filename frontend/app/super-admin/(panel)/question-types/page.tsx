@@ -180,7 +180,7 @@ export default function QuestionTypesPage() {
 
   return (
     <RequirePermission perm="question_types">
-      <PageHeader title="Question Types" description="The kinds of question in the bank, and how a multiple-correct answer is marked in tests." />
+      <PageHeader title="Question Types" description="Question kinds and how they're marked." />
       <p className="mb-5 flex items-start gap-2 rounded-xl border border-primary-100 bg-primary-50/60 px-4 py-3 text-sm text-primary-900">
         <ListChecks className="mt-0.5 h-4 w-4 shrink-0" />
         Changes apply to tests submitted from now on. Results that are already out don’t change.
@@ -188,7 +188,7 @@ export default function QuestionTypesPage() {
       {error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : loading || !data ? (
-        <CardSkeleton />
+        <CardSkeleton label="Loading question types…" />
       ) : (
         <div className="space-y-5">
           {data.map((t) => (

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   robots: NOINDEX_ROBOTS,
 };
 
-/** /super-admin/… — links stay inside the admin panel. The session is shared with the rest of the site. */
+/** /dashboard/… — links stay inside the admin panel. The session is shared with the rest of the site. */
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   return <AdminAreaProvider>{children}</AdminAreaProvider>;
 }

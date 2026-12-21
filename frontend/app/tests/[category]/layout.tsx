@@ -48,6 +48,11 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   });
 }
 
+/** Static build (deploy/make-build.ps1): both lists are built ahead; the Node server renders them when asked. */
+export function generateStaticParams() {
+  return process.env.STATIC_EXPORT ? [{ category: "class" }, { category: "entrance" }] : [];
+}
+
 export default function TestsCategoryLayout({ children }: { children: React.ReactNode }) {
   return children;
 }

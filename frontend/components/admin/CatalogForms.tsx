@@ -5,6 +5,7 @@ import { Atom, BookOpen, Dna, FlaskConical, Microscope, Sigma } from "lucide-rea
 import type { AdminBoard, AdminClass, AdminExam, AdminSubject, CatalogPayloads, SubjectIcon } from "@/types/admin";
 import { Button } from "@/components/common/Button";
 import { Field } from "@/components/common/Input";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { cn } from "@/utils/cn";
 
 export type FormErrors = Record<string, string | undefined>;
@@ -156,34 +157,43 @@ export function SubjectForm({
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
+          <div>
             <span className="mb-1.5 block text-sm font-medium text-navy-700">Belongs to</span>
-            <select value={v.category} onChange={(e) => setV({ ...v, category: e.target.value as "class" | "entrance" })} className={select}>
-              <option value="class">A class</option>
-              <option value="entrance">An entrance exam</option>
-            </select>
-          </label>
-          <label className="block">
+            <SelectMenu
+              value={v.category ?? "class"}
+              onChange={(val) => setV({ ...v, category: val as "class" | "entrance" })}
+              ariaLabel="Belongs to"
+              className="w-full"
+              buttonClassName="h-11 rounded-xl border-navy-200 font-normal"
+              options={[
+                { value: "class", label: "A class" },
+                { value: "entrance", label: "An entrance exam" },
+              ]}
+            />
+          </div>
+          <div>
             <span className="mb-1.5 block text-sm font-medium text-navy-700">{v.category === "class" ? "Class" : "Exam"}</span>
             {v.category === "class" ? (
-              <select value={v.classId ?? ""} onChange={(e) => setV({ ...v, classId: e.target.value })} className={select}>
-                {classes.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                value={v.classId ?? ""}
+                onChange={(val) => setV({ ...v, classId: val })}
+                ariaLabel="Class"
+                className="w-full"
+                buttonClassName="h-11 rounded-xl border-navy-200 font-normal"
+                options={classes.map((x) => ({ value: x.id, label: x.name }))}
+              />
             ) : (
-              <select value={v.examId ?? ""} onChange={(e) => setV({ ...v, examId: e.target.value })} className={select}>
-                {exams.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                value={v.examId ?? ""}
+                onChange={(val) => setV({ ...v, examId: val })}
+                ariaLabel="Exam"
+                className="w-full"
+                buttonClassName="h-11 rounded-xl border-navy-200 font-normal"
+                options={exams.map((x) => ({ value: x.id, label: x.name }))}
+              />
             )}
             {(c.errors.classId || c.errors.examId) && <span className="mt-1.5 block text-[13px] text-danger-600">{c.errors.classId ?? c.errors.examId}</span>}
-          </label>
+          </div>
         </div>
       )}
       <Field label="Subject name" placeholder="e.g. Physics" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} error={c.errors.name} data-autofocus />

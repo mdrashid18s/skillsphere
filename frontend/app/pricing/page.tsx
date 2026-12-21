@@ -24,7 +24,7 @@ export default function PricingPage() {
       label="Pricing"
       eyebrow="Pricing"
       title="Simple, fair pricing"
-      description="Your first tests are free. After that, choose the package for your class or exam."
+      description="Start free, then pick a package."
       seoName={TITLE}
     >
       <Pricing />

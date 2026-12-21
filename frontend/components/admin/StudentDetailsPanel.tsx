@@ -48,7 +48,7 @@ export function StudentDetailsPanel({ studentId, onClose }: { studentId: string 
 export function StudentDetails({ studentId, parentOnly = false }: { studentId: string; parentOnly?: boolean }) {
   const { data, loading, error, reload, setData } = useAsync(() => parentService.forStudent(studentId), [studentId]);
 
-  if (loading && !data) return <CardSkeleton lines={6} className="border-0 shadow-none" />;
+  if (loading && !data) return <CardSkeleton label="Loading details…" lines={6} className="border-0 shadow-none" />;
   if (error || !data) return <ErrorState message={error?.message ?? "Couldn't load this student."} onRetry={reload} />;
 
   const s = data.student;

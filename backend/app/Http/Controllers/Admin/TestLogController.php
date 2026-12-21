@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\Subscription;
 use App\Models\TestAttempt;
 use App\Models\TestAttemptEvent;
+use App\Models\TestResult;
 use App\Models\User;
 use App\Services\Testing\TestLogService;
 use App\Services\Testing\TestRules;
@@ -32,7 +33,7 @@ class TestLogController extends Controller
     {
         $f = $request->validate([
             'q' => ['nullable', 'string', 'max:80'],
-            'status' => ['nullable', 'in:in_progress,submitted,auto_submitted,left_window,time_up'],
+            'status' => ['nullable', 'in:in_progress,completed,submitted,auto_submitted,left_window,time_up'],
             'flagged' => ['nullable', 'boolean'],
             'unreviewed' => ['nullable', 'boolean'],
             'days' => ['nullable', 'integer', 'min:1', 'max:90'],
@@ -136,7 +137,7 @@ class TestLogController extends Controller
             'userId' => ['nullable', 'integer'],
             'plan' => ['nullable', 'regex:/^(free|\d+)$/'],
             'q' => ['nullable', 'string', 'max:80'],
-            'status' => ['nullable', 'in:in_progress,submitted,auto_submitted,left_window,time_up'],
+            'status' => ['nullable', 'in:in_progress,completed,submitted,auto_submitted,left_window,time_up'],
             'flagged' => ['nullable', 'boolean'],
             'unreviewed' => ['nullable', 'boolean'],
             'days' => ['nullable', 'integer', 'min:1', 'max:90'],
@@ -155,6 +156,17 @@ class TestLogController extends Controller
             'leftWindow' => (clone $query)->where('submit_reason', TestAttempt::REASON_LEFT_WINDOW)->count(),
             'unreviewedFlagged' => (clone $query)->unreviewedFlagged()->count(),
         ];
+
+        // One student's page: their average and best marks (%) over every matching test, not just this page.
+        if (! empty($f['userId'])) {
+            $percents = TestResult::query()
+                ->whereIn('test_attempt_id', (clone $query)->select('test_attempts.id'))
+                ->where('max_score', '>', 0)
+                ->get(['score', 'max_score'])
+                ->map(fn (TestResult $r): float => max(0, (float) $r->score) / (float) $r->max_score * 100);
+            $stats['avgPercent'] = $percents->isEmpty() ? null : round((float) $percents->avg(), 1);
+            $stats['bestPercent'] = $percents->isEmpty() ? null : round((float) $percents->max(), 1);
+        }
 
         $page = $query->with(['user:id,name,email,mobile', 'test.subject:id,name', 'result'])
             ->orderByDesc('id')->paginate($f['perPage'] ?? 30);
@@ -205,6 +217,8 @@ class TestLogController extends Controller
             ->when($f['plan'] ?? null, fn (Builder $q, string $v) => $v === 'free' ? $q->whereNull('subscription_id') : $q->where('subscription_id', (int) $v))
             ->when($f['status'] ?? null, function (Builder $q, string $v) {
                 match ($v) {
+                    // Finished either way (by the student or automatically): the ones with a result.
+                    'completed' => $q->whereIn('status', [TestAttempt::SUBMITTED, TestAttempt::AUTO_SUBMITTED]),
                     'left_window', 'time_up' => $q->where('submit_reason', $v),
                     default => $q->where('status', $v),
                 };
@@ -235,7 +249,7 @@ class TestLogController extends Controller
             $attempt->forceFill(['flagged_reviewed_at' => now()])->save();
         }
 
-        $attempt->load(['user:id,name,email,mobile', 'test.subject:id,name', 'result']);
+        $attempt->load(['user:id,name,email,mobile', 'test.subject:id,name', 'test.schoolClass:id,name', 'test.entranceExam:id,short_name', 'result']);
         $events = TestAttemptEvent::query()->where('test_attempt_id', $attempt->id)
             ->orderBy('occurred_at')->orderBy('id')->limit(TestLogService::MAX_EVENTS_PER_ATTEMPT)->get();
 
@@ -298,7 +312,17 @@ class TestLogController extends Controller
 
         return [
             'id' => $a->public_id,
-            'student' => $a->user ? ['id' => (string) $a->user->id, 'name' => $a->user->name, 'email' => $a->user->email, 'mobile' => $a->user->mobile] : null,
+            'student' => $a->user ? [
+                'id' => (string) $a->user->id,
+                'name' => $a->user->name,
+                'email' => $a->user->email,
+                'mobile' => $a->user->mobile,
+                // The class or entrance exam this test was taken for (Class 10, JEE Main), only on one test's page.
+                ...($a->test->relationLoaded('schoolClass') ? ['courses' => collect([
+                    $a->test->schoolClass?->name,
+                    $a->test->relationLoaded('entranceExam') ? $a->test->entranceExam?->short_name : null,
+                ])->filter()->values()->all()] : []),
+            ] : null,
             'test' => ['title' => $a->test->title, 'subject' => $a->test->subject?->name, 'mode' => $a->test->mode ?? 'topic', 'questions' => (int) $a->test->total_questions, 'durationMinutes' => (int) $a->test->duration_minutes],
             'status' => $a->status,
             'submitReason' => $a->submit_reason,

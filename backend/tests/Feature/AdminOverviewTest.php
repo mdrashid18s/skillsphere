@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Board;
 use App\Models\ContactMessage;
 use App\Models\SchoolClass;
+use App\Models\StaffRole;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Support\IdCipher;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SampleQuestionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,5 +70,26 @@ class AdminOverviewTest extends TestCase
     public function test_a_content_manager_cannot_open_the_overview(): void
     {
         $this->actingAs(User::factory()->contentManager()->create())->getJson('/api/v1/admin/overview')->assertForbidden();
+    }
+
+    public function test_overview_revenue_and_parent_report_pdf_respect_granular_permissions(): void
+    {
+        $student = User::factory()->create();
+        $superAdmin = User::factory()->superAdmin()->create();
+        StaffRole::query()->create(['key' => 'student_viewer', 'name' => 'Student Viewer', 'access' => ['students' => ['view']]]);
+        StaffRole::query()->create(['key' => 'dashboard_viewer', 'name' => 'Dashboard Viewer', 'access' => ['dashboard' => ['view']]]);
+
+        $studentViewer = User::factory()->create(['role' => 'student_viewer']);
+        $dashboardViewer = User::factory()->create(['role' => 'dashboard_viewer']);
+
+        // Viewing students must not unlock platform overview or PDF writes.
+        $this->actingAs($studentViewer)->getJson('/api/v1/admin/overview')->assertForbidden();
+        $this->actingAs($studentViewer)->postJson('/api/v1/admin/students/'.IdCipher::encode($student->id).'/parent-report/pdf')->assertForbidden();
+
+        // Dashboard-only role cannot access Super Admin executive overview, financial analytics or non-student result lookups.
+        $this->actingAs($dashboardViewer)->getJson('/api/v1/admin/overview')->assertForbidden();
+        $this->actingAs($dashboardViewer)->getJson('/api/v1/admin/analytics')->assertOk();
+        $this->actingAs($dashboardViewer)->getJson('/api/v1/admin/revenue/analytics')->assertForbidden();
+        $this->actingAs($superAdmin)->getJson('/api/v1/admin/results/students/'.IdCipher::encode($dashboardViewer->id))->assertNotFound();
     }
 }

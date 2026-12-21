@@ -102,7 +102,8 @@ class QuestionReviewTest extends TestCase
 
         // The writer fixes the rejected one and sends it again: it waits again, but the decision stays counted.
         $this->actingAs($this->writer)->putJson("/api/v1/admin/questions/{$rejected->id}", $this->payload(['text' => 'Which of these numbers is the largest?']))->assertOk();
-        $other = User::factory()->reviewer()->create();
+        // It came back to its own reviewer; the super admin may decide any waiting question.
+        $other = User::factory()->superAdmin()->create();
         $this->actingAs($other)->postJson("/api/v1/admin/review/questions/{$rejected->id}/reject", ['reason' => 'Still two options are the same.'])->assertOk();
 
         $data = $this->actingAs($this->reviewer)->getJson('/api/v1/admin/review/dashboard')->assertOk()->json('data');
@@ -111,13 +112,80 @@ class QuestionReviewTest extends TestCase
         $this->assertSame(3, $data['totals']['sentToday']);
         $this->assertSame(['published' => 1, 'rejected' => 2], $data['decisions']['today']);
         $this->assertSame(['published' => 1, 'rejected' => 1], $data['mine']['all']);
-        $this->assertCount(14, $data['daily']);
-        $this->assertSame(['published' => 1, 'rejected' => 2], array_intersect_key(end($data['daily']), ['published' => 0, 'rejected' => 0]));
+        // The chart starts with the last 30 days, up to today.
+        $this->assertCount(30, $data['daily']);
+        $this->assertSame(today()->toDateString(), end($data['daily'])['date']);
+        $this->assertSame(['sent' => 3, 'published' => 1, 'rejected' => 2], array_intersect_key(end($data['daily']), ['sent' => 0, 'published' => 0, 'rejected' => 0]));
+        $this->assertSame(today()->year, $data['firstYear']);
         $this->assertSame(1, $data['waitingBySubject'][0]['count']);
         $this->assertSame('Still two options are the same.', $data['problems'][0]['reason']);
         $this->assertSame('Asha Writer', $data['problems'][0]['author']);
 
         $this->actingAs($this->writer)->getJson('/api/v1/admin/review/dashboard')->assertForbidden();
+    }
+
+    public function test_waiting_questions_are_shared_out_one_reviewer_each(): void
+    {
+        // One reviewer: every question goes to them.
+        $first = $this->write();
+        $this->assertSame($this->reviewer->id, $first->assigned_to);
+
+        // Two reviewers: the newer questions go to whoever has fewer waiting, the lower id when even.
+        $second = User::factory()->reviewer()->create(['name' => 'Neha Reviewer']);
+        $questions = collect(['Which number is the largest of all?', 'Which number is the smallest of all?', 'Which number is even here?'])
+            ->map(fn (string $text) => $this->write(['text' => $text]));
+        $this->assertSame([$second->id, $this->reviewer->id, $second->id], $questions->pluck('assigned_to')->all());
+
+        // Each reviewer sees and decides only their own share; the dashboard counts only it too.
+        $this->actingAs($this->reviewer)->getJson('/api/v1/admin/review/questions?state=pending')->assertOk()
+            ->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.review.assignedTo', 'Ravi Reviewer');
+        $this->getJson('/api/v1/admin/review/summary')->assertJsonPath('data.pending', 2);
+        $this->getJson('/api/v1/admin/review/dashboard')->assertJsonPath('data.totals.pending', 2)->assertJsonPath('data.totals.inReview', 4);
+        $this->postJson("/api/v1/admin/review/questions/{$questions[0]->id}/publish")->assertForbidden()->assertJsonPath('code', 'assigned_elsewhere');
+        $this->getJson("/api/v1/admin/review/questions/{$questions[0]->id}")->assertForbidden();
+        $this->actingAs($second)->postJson("/api/v1/admin/review/questions/{$questions[0]->id}/publish")->assertOk();
+
+        // The super admin sees every waiting question and who has it.
+        $admin = User::factory()->superAdmin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/review/questions?state=pending')->assertJsonPath('meta.total', 3);
+
+        // A reviewer who is suspended: their waiting questions go to the other one.
+        $second->forceFill(['status' => 'suspended'])->save();
+        $this->actingAs($this->reviewer)->getJson('/api/v1/admin/review/questions?state=pending')->assertJsonPath('meta.total', 3);
+        $this->assertSame($this->reviewer->id, $questions[2]->fresh()->assigned_to);
+
+        // Waiting questions with no reviewer yet (from before sharing out) are shared out on opening the desk.
+        $second->forceFill(['status' => 'active'])->save();
+        Question::query()->where('status', Question::STATUS_REVIEW)->update(['assigned_to' => null]);
+        $this->getJson('/api/v1/admin/review/questions?state=pending')->assertJsonPath('meta.total', 2);
+        $this->actingAs($second)->getJson('/api/v1/admin/review/questions?state=pending')->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_the_reviewer_dashboard_chart_shows_any_range(): void
+    {
+        $this->write();
+        $this->write(['text' => 'Which of these numbers is the largest one?']);
+        $today = today()->toDateString();
+
+        $this->actingAs($this->reviewer);
+        $week = $this->getJson('/api/v1/admin/review/daily?from='.today()->subDays(6)->toDateString().'&to='.$today)->assertOk()->json('data.daily');
+        $this->assertCount(7, $week);
+        $this->assertSame(['date' => $today, 'sent' => 2, 'published' => 0, 'rejected' => 0], end($week));
+
+        // A past month: every day of it, nothing counted.
+        $leap = $this->getJson('/api/v1/admin/review/daily?from=2024-02-01&to=2024-02-29')->assertOk()->json('data.daily');
+        $this->assertCount(29, $leap);
+        $this->assertSame(['date' => '2024-02-29', 'sent' => 0, 'published' => 0, 'rejected' => 0], end($leap));
+
+        // All time: month by month, any length.
+        $months = $this->getJson('/api/v1/admin/review/daily?from=2024-01-01&to='.$today.'&by=month')->assertOk()->json('data.daily');
+        $this->assertSame('2024-01-01', $months[0]['date']);
+        $this->assertSame(['date' => today()->format('Y-m-01'), 'sent' => 2, 'published' => 0, 'rejected' => 0], end($months));
+
+        $this->getJson('/api/v1/admin/review/daily?from='.$today.'&to='.today()->addDay()->toDateString())->assertUnprocessable();
+        $this->getJson('/api/v1/admin/review/daily?from=2024-03-01&to=2024-02-01')->assertUnprocessable();
+        $this->getJson('/api/v1/admin/review/daily?from=2024-01-01&to=2024-06-30')->assertUnprocessable()->assertJsonValidationErrors('from');
+        $this->actingAs($this->writer)->getJson('/api/v1/admin/review/daily?from=2024-02-01&to=2024-02-29')->assertForbidden();
     }
 
     public function test_a_reviewer_updates_their_own_name_and_mobile(): void

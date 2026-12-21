@@ -2,7 +2,8 @@
 
 import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Menu, Pin, PinOff, X, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/common/Avatar";
@@ -10,6 +11,7 @@ import { DemoNotice } from "@/components/common/DemoNotice";
 import { cn } from "@/utils/cn";
 import { usePrefs } from "@/contexts/PreferencesContext";
 import { FontSizeControl, LanguageMenu } from "./PreferenceControls";
+import { TopBarSearch } from "./GlobalSearch";
 import { LogoMark } from "./Logo";
 
 /*
@@ -406,18 +408,21 @@ export function TopBar({ section, page, onMenu, right }: { section?: string; pag
   useEffect(() => setDate(today(locale)), [locale]); // client only (avoids a server/client date mismatch)
   return (
     <header className="sticky top-0 z-30 border-b border-navy-100 bg-white/85 backdrop-blur-xl backdrop-saturate-150">
-      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <button onClick={onMenu} className="-ml-1 grid h-9 w-9 place-items-center rounded-lg text-navy-600 hover:bg-navy-50 hover:text-navy-900 lg:hidden" aria-label={t("nav.openMenu")}>
+      {/* Same side padding as the page (main: px-2.5 / sm:px-5 / lg:px-6), so the menu icon and the avatar
+          line up with the cards below. The menu button and the avatar button pull back their own inner space. */}
+      <div className="flex h-14 items-center justify-between gap-1.5 px-2 sm:h-[60px] sm:gap-3 sm:px-5 lg:px-6">
+        <div className="flex shrink-0 items-center gap-1.5 sm:min-w-0 sm:gap-3">
+          <button onClick={onMenu} className="-ml-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-navy-600 hover:bg-navy-50 hover:text-navy-900 sm:-ml-2.5 sm:h-9 sm:w-9 lg:hidden" aria-label={t("nav.openMenu")}>
             <Menu className="h-5 w-5" />
           </button>
-          <div className="min-w-0 leading-tight">
+          <div className={cn("min-w-0 leading-tight", !section && "hidden lg:block")}>
             {section && <p className="truncate text-[14px] font-semibold text-navy-900">{section}</p>}
-            {date && <p className={cn("hidden truncate sm:block", section ? "text-[12px] text-navy-500" : "text-[13px] font-medium text-navy-600")}>{date}</p>}
+            {date && <p className={cn("hidden truncate lg:block", section ? "text-[12px] text-navy-500" : "text-[13px] font-medium text-navy-600")}>{date}</p>}
             <span className="sr-only">{page}</span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2.5 max-md:[&>:last-child]:-mr-1">
+          <TopBarSearch />
           <DemoNotice compact className="hidden sm:inline-flex" />
           <FontSizeControl />
           <LanguageMenu />
@@ -441,12 +446,14 @@ export interface MenuEntry {
 export function AccountMenu({
   name,
   email,
+  idBadge,
   role,
   entries,
   dark = false,
 }: {
   name: string;
   email?: string;
+  idBadge?: string;
   role: string;
   entries: MenuEntry[];
   dark?: boolean;
@@ -469,19 +476,20 @@ export function AccountMenu({
       <button
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
+          "flex items-center gap-2.5 rounded-xl p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60 md:pr-2.5",
           dark ? "text-white hover:bg-white/10" : "text-navy-900 hover:bg-navy-50",
           open && (dark ? "bg-white/10" : "bg-navy-50"),
         )}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="Profile menu"
       >
         <Avatar name={name} size="sm" />
         <span className="hidden text-left leading-tight md:block">
-          <span className={cn("block max-w-[150px] truncate text-[13.5px] font-semibold", dark ? "text-white" : "text-navy-900")}>{name}</span>
+          {/* The student ID stays in the opened menu, not on the button. */}
+          <span className={cn("block max-w-[160px] truncate text-[13.5px] font-semibold", dark ? "text-white" : "text-navy-900")}>{name}</span>
           <span className={cn("block text-[11.5px]", dark ? "text-navy-200" : "text-navy-500")}>{role}</span>
         </span>
-        <ChevronDown className={cn("h-4 w-4 transition-transform", dark ? "text-white/70" : "text-navy-400", open && "rotate-180")} />
       </button>
       <AnimatePresence>
         {open && (
@@ -489,7 +497,14 @@ export function AccountMenu({
             <div className="flex items-center gap-3 border-b border-navy-100 px-3.5 py-3">
               <Avatar name={name} size="sm" />
               <div className="min-w-0">
-                <p className="truncate text-[13.5px] font-semibold text-navy-900">{name}</p>
+                <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-navy-900">
+                  <span className="truncate">{name}</span>
+                  {idBadge && (
+                    <span translate="no" className="shrink-0 font-mono text-[10.5px] font-medium text-navy-400">
+                      ({idBadge})
+                    </span>
+                  )}
+                </p>
                 {email && <p className="truncate text-[12px] text-navy-500">{email}</p>}
               </div>
             </div>

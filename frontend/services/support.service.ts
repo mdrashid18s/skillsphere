@@ -28,7 +28,7 @@ export interface SupportTicket {
   lastActivityAt: string;
   closedAt: string | null;
   /** Admin only. */
-  student?: { id: string; name: string | null; email: string | null; mobile: string | null };
+  student?: { id: string; code?: string; name: string | null; email: string | null; mobile: string | null };
   /** Detail view only: the whole conversation, oldest first. */
   messages?: TicketMessage[];
 }

@@ -71,6 +71,8 @@ export interface QuestionReviewInfo {
   submittedAt: string | null;
   reviewedAt: string | null;
   reviewedBy: string | null;
+  /** The reviewer a waiting question was given to (each goes to one reviewer only). */
+  assignedTo?: string | null;
   author: string | null;
 }
 
@@ -117,14 +119,26 @@ export interface ReviewDecisions {
 }
 
 /** GET /admin/review/dashboard */
+/** One day of the review chart: questions received for review, published and sent back. */
+export interface ReviewDay {
+  date: string;
+  sent: number;
+  published: number;
+  rejected: number;
+}
+
 export interface ReviewDashboard {
-  totals: { pending: number; sentToday: number; sentThisWeek: number; published: number; rejected: number; drafts: number; oldestWaitingAt: string | null };
+  /** pending / oldestWaitingAt: the signed-in reviewer's own share (the super admin: all); inReview: the whole bank. */
+  totals: { pending: number; inReview?: number; sentToday: number; sentThisWeek: number; published: number; rejected: number; drafts: number; oldestWaitingAt: string | null };
   /** All reviewers' decisions. */
   decisions: { today: ReviewDecisions; week: ReviewDecisions };
   /** The signed-in reviewer's own decisions. */
   mine: { today: ReviewDecisions; week: ReviewDecisions; all: ReviewDecisions };
   /** The last 14 days, oldest first: sent for review, published, not published. */
-  daily: { date: string; sent: number; published: number; rejected: number }[];
+  /** The last 30 days up to today (see adminService.reviewDaily for any other range). */
+  daily: ReviewDay[];
+  /** The first year with review activity: the chart's date filter starts here. */
+  firstYear: number;
   waitingBySubject: { subjectId: string; subject: string; course: string | null; count: number; oldest: string | null }[];
   /** The latest questions sent back, with the reason. */
   problems: { id: string; text: string; course: string | null; subject: string | null; topic: string | null; reason: string | null; author: string | null; reviewedBy: string | null; reviewedAt: string | null }[];
@@ -300,6 +314,7 @@ export interface QuestionPayload {
 }
 
 export interface AdminStudent {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ code?: string;
   id: string;
   name: string;
   email: string;
@@ -331,6 +346,7 @@ export interface AdminCourse {
   name: string;
   students: {
     id: string;
+    code?: string;
     name: string;
     email: string;
     mobile: string | null;
@@ -378,6 +394,7 @@ export interface CatalogNode {
 
 export interface AdminResultRow {
   attemptId: string;
+  userId?: string;
   student: string;
   email?: string;
   title: string;
@@ -406,6 +423,7 @@ export interface AdminCourseRank {
 }
 
 export interface AdminResultStudent {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ userCode?: string;
   userId: string;
   name: string;
   email: string;

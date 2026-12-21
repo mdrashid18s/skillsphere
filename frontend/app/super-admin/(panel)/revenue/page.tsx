@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/hooks/useNavRouter";
 import {
   AlertTriangle,
   ArrowRight,
@@ -14,13 +14,13 @@ import {
   IndianRupee,
   RefreshCw,
   RotateCcw,
-  Search,
   ShoppingBag,
   SlidersHorizontal,
   TrendingUp,
   X,
   XCircle,
 } from "lucide-react";
+import { usePageSearch } from "@/contexts/PageSearchContext";
 import { useAsync } from "@/hooks/useAsync";
 import {
   formatPaise,
@@ -33,11 +33,12 @@ import {
 import { useToast } from "@/contexts/ToastContext";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { selectSm } from "@/components/admin/DataTable";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { PaginationBar } from "@/components/common/Pagination";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
-import { Badge } from "@/components/common/Badge";
+import { Badge, StudentIdBadge } from "@/components/common/Badge";
 import { BarList } from "@/components/charts/BarList";
 import { StatStrip, StatStripItem } from "@/components/dashboard/StatStrip";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -62,7 +63,7 @@ export default function RevenuePage() {
   const [lastSyncResult, setLastSyncResult] = useState<RazorpaySyncResult | null>(null);
 
   // Payment table filters
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = usePageSearch("Search student, phone, payment ID…");
   const [debounced, setDebounced] = useState("");
   const [status, setStatus] = useState("all");
   const [planId, setPlanId] = useState("");
@@ -161,7 +162,7 @@ export default function RevenuePage() {
     <RequirePermission perm="revenue">
       <PageHeader
         title="Revenue"
-        description="Real-time verified Razorpay collections, interactive revenue analytics and student payment ledger."
+        description="Razorpay collections and payments."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -196,11 +197,11 @@ export default function RevenuePage() {
 
       {/* 6 SaaS Revenue Summary Cards */}
       {summary.loading && !s ? (
-        <CardSkeleton lines={2} className="mb-6" />
+        <CardSkeleton label="Loading revenue…" lines={2} className="mb-6" />
       ) : summary.error || !s ? (
         <ErrorState message={summary.error?.message ?? "Couldn't load revenue summary."} onRetry={summary.reload} />
       ) : (
-        <StatStrip className="mb-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <StatStrip className="mb-6 grid-cols-2 lg:grid-cols-3">
           <StatStripItem
             tone="success"
             icon={<IndianRupee />}
@@ -256,20 +257,24 @@ export default function RevenuePage() {
           action={
             // Phones: the report picker on its own line, CSV and Excel side by side below it.
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <SelectMenu
+                size="sm"
+                align="right"
                 value={exportReport}
-                onChange={(e) => setExportReport(e.target.value as ExportReportType)}
-                className="h-9 w-full rounded-xl border border-navy-200 bg-white px-2.5 text-xs font-semibold text-navy-700 sm:w-auto"
-                aria-label="Report type"
-              >
-                <option value="transactions">Filtered Transactions</option>
-                <option value="monthly">Monthly Revenue</option>
-                <option value="daily">Daily Revenue</option>
-                <option value="student">Student-Wise Summary</option>
-                <option value="plan">Plan-Wise Revenue</option>
-                <option value="pending">Pending Payments</option>
-                <option value="failed">Failed Payments</option>
-              </select>
+                onChange={(v) => setExportReport(v as ExportReportType)}
+                ariaLabel="Report type"
+                className="w-full sm:w-48"
+                buttonClassName="h-9 text-xs font-semibold text-navy-700"
+                options={[
+                  { value: "transactions", label: "Filtered Transactions" },
+                  { value: "monthly", label: "Monthly Revenue" },
+                  { value: "daily", label: "Daily Revenue" },
+                  { value: "student", label: "Student-Wise Summary" },
+                  { value: "plan", label: "Plan-Wise Revenue" },
+                  { value: "pending", label: "Pending Payments" },
+                  { value: "failed", label: "Failed Payments" },
+                ]}
+              />
               <Button size="sm" variant="outline" className="flex-1 sm:flex-none" disabled={exporting} onClick={() => void handleExport("csv")} leftIcon={<Download className="h-3.5 w-3.5" />}>
                 CSV
               </Button>
@@ -280,28 +285,21 @@ export default function RevenuePage() {
           }
         />
 
-        {/* Phones: two lines — search, then status + a "Filters" button that opens plan / month / sort.
-            Tablets: search, then the four filters in one row. Desktop: everything in one row. */}
-        <div className="space-y-2.5 border-y border-navy-100 bg-surface/70 px-3 py-3 sm:px-6 sm:py-3.5">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5 lg:grid-cols-12">
-            <div className="relative col-span-2 min-w-0 sm:col-span-4">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search student, phone, payment ID…"
-                aria-label="Search by student, ID, email, phone or payment/order ID"
-                className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-10 pr-3 text-sm focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
-              />
-            </div>
-
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={cn(selectSm, "w-full min-w-0 lg:col-span-2")} aria-label="Payment status">
-              <option value="all">All statuses</option>
-              <option value="success">Success</option>
-              <option value="pending">Pending</option>
-              <option value="failed">Failed</option>
-            </select>
+        <div className="space-y-2.5 border-y border-navy-100 bg-surface/70 px-3 py-3 sm:px-5 sm:py-3.5">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
+            <SelectMenu
+              size="sm"
+              value={status}
+              onChange={setStatus}
+              ariaLabel="Payment status"
+              className="w-full sm:w-36"
+              options={[
+                { value: "all", label: "All statuses" },
+                { value: "success", label: "Success" },
+                { value: "pending", label: "Pending" },
+                { value: "failed", label: "Failed" },
+              ]}
+            />
 
             <button
               type="button"
@@ -309,7 +307,7 @@ export default function RevenuePage() {
               aria-expanded={showFilters}
               aria-controls="revenue-filters"
               className={cn(
-                "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition sm:hidden",
+                "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-[13px] font-semibold transition sm:hidden sm:h-10 sm:text-sm",
                 showFilters || activeFilters ? "border-royal-300 bg-royal-50 text-royal-700" : "border-navy-200 bg-white text-navy-700",
               )}
             >
@@ -320,39 +318,45 @@ export default function RevenuePage() {
 
             <div id="revenue-filters" className={cn(showFilters ? "col-span-2 grid grid-cols-2 gap-2" : "hidden", "sm:contents")}>
 
-            <select value={planId} onChange={(e) => setPlanId(e.target.value)} className={cn(selectSm, "w-full min-w-0 lg:col-span-2")} aria-label="Filter by plan">
-              <option value="">All plans</option>
-              {(s?.plans ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <SelectMenu
+              size="sm"
+              value={planId}
+              onChange={setPlanId}
+              ariaLabel="Filter by plan"
+              className="w-full sm:w-44"
+              options={[
+                { value: "", label: "All plans" },
+                ...(s?.plans ?? []).map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
 
             <input
               type="month"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
               aria-label="Filter by month"
-              className={cn(selectSm, "w-full min-w-0 lg:col-span-2")}
+              className={cn(selectSm, "h-9 w-full min-w-0 sm:h-10 sm:w-auto")}
             />
 
-            <select
+            <SelectMenu
+              size="sm"
+              align="right"
               value={`${sortBy}:${sortDir}`}
-              onChange={(e) => {
-                const [col, dir] = e.target.value.split(":") as ["date" | "amount" | "status", "asc" | "desc"];
+              onChange={(v) => {
+                const [col, dir] = v.split(":") as ["date" | "amount" | "status", "asc" | "desc"];
                 setSortBy(col);
                 setSortDir(dir);
               }}
-              className={cn(selectSm, "col-span-2 w-full min-w-0 sm:col-span-1 lg:col-span-2")}
-              aria-label="Sort payments"
-            >
-              <option value="date:desc">Newest first</option>
-              <option value="date:asc">Oldest first</option>
-              <option value="amount:desc">Highest amount</option>
-              <option value="amount:asc">Lowest amount</option>
-              <option value="status:asc">Status (A-Z)</option>
-            </select>
+              ariaLabel="Sort payments"
+              className="col-span-2 w-full sm:col-span-1 sm:w-40"
+              options={[
+                { value: "date:desc", label: "Newest first" },
+                { value: "date:asc", label: "Oldest first" },
+                { value: "amount:desc", label: "Highest amount" },
+                { value: "amount:asc", label: "Lowest amount" },
+                { value: "status:asc", label: "Status (A-Z)" },
+              ]}
+            />
             </div>
           </div>
 
@@ -384,7 +388,7 @@ export default function RevenuePage() {
         </div>
 
         {payments.loading && !payments.data ? (
-          <CardSkeleton lines={7} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading payments…" lines={7} className="border-0 shadow-none" />
         ) : payments.error ? (
           <div className="p-4">
             <ErrorState message={payments.error.message} onRetry={payments.reload} />
@@ -414,7 +418,7 @@ export default function RevenuePage() {
                 <tbody className="divide-y divide-navy-100">
                   {payments.data.data.map((row: PaymentRow) => {
                     const st = PAYMENT_STATUS_META[row.paymentStatus] ?? PAYMENT_STATUS_META.pending;
-                    const open = `/super-admin/revenue/payments/${row.id}`;
+                    const open = `/dashboard/revenue/payments/${row.id}`;
                     return (
                       <tr
                         key={row.id}
@@ -422,9 +426,12 @@ export default function RevenuePage() {
                         className="group cursor-pointer transition hover:bg-surface/70"
                       >
                         <td className="px-4 py-2.5">
-                          <Link href={open} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy-900 group-hover:text-royal-700">
-                            {row.student.name}
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link href={open} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy-900 group-hover:text-royal-700">
+                              {row.student.name}
+                            </Link>
+                            <StudentIdBadge id={row.student.code} />
+                          </div>
                           {row.student.phone && <p className="text-xs tabular-nums text-navy-400">{row.student.phone}</p>}
                         </td>
                         <td className="px-4 py-2.5 text-navy-700">{row.purchasedPlan}</td>
@@ -458,7 +465,7 @@ export default function RevenuePage() {
 
       {/* Top Plans & Track Split */}
       {s && (
-        <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
           <Card>
             <CardHeader title="Top Packages" subtitle="Verified revenue by subscription plan (all-time)" />
             <CardBody>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { cn } from "@/utils/cn";
 
 /** Build compact page numbers with `"..."` gaps, e.g. `[1, "...", 4, 5, 6, "...", 20]`. */
@@ -125,21 +126,19 @@ export function PaginationBar({
         </span>
 
         {onPageSizeChange && total > minOption && (
-          <label className="inline-flex items-center gap-1.5 text-xs text-navy-500">
+          <div className="inline-flex items-center gap-1.5 text-xs text-navy-500">
             <span>Rows</span>
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              aria-label="Rows per page"
-              className="h-8 rounded-lg border border-navy-200 bg-white px-2 text-xs font-medium text-navy-700 focus:border-primary-400 focus:outline-none"
-            >
-              {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
+            <SelectMenu
+              size="xs"
+              align="right"
+              value={String(pageSize)}
+              onChange={(v) => onPageSizeChange(Number(v))}
+              ariaLabel="Rows per page"
+              className="w-16"
+              buttonClassName="h-8 font-medium text-navy-700"
+              options={pageSizeOptions.map((opt) => ({ value: String(opt), label: String(opt) }))}
+            />
+          </div>
         )}
       </div>
 

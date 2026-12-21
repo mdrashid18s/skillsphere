@@ -25,7 +25,6 @@ import {
   type StudentTestStatus,
   type TestWiseLeaderboard,
 } from "@/services/managedTest.service";
-import { ApiError } from "@/types/api";
 import { Button, ButtonLink } from "@/components/common/Button";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Badge, DifficultyBadge } from "@/components/common/Badge";
@@ -89,7 +88,6 @@ function TestAccessCard({
 
         <div>
           <h4 className="break-words font-display text-[14px] font-bold leading-snug text-navy-900 sm:text-[15px]">{item.title}</h4>
-          {!compact && item.description && <p className="mt-1 line-clamp-2 text-xs text-navy-500">{item.description}</p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-navy-600">
@@ -141,13 +139,8 @@ function TestAccessCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-navy-100/80 pt-3">
-        {item.studentStatus === "in_progress" && item.activeAttemptId && (
-          <ButtonLink href={href(`/test/${item.activeAttemptId}`)} size="sm" variant="accent" className="flex-1" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
-            Resume Test
-          </ButtonLink>
-        )}
-
-        {item.studentStatus === "available" && (
+        {/* No "Resume Test": a test left part-way is ended (as left the screen) when a new one starts. */}
+        {(item.studentStatus === "available" || item.studentStatus === "in_progress") && (
           <Button size="sm" variant="accent" className="flex-1" onClick={() => onStartPrompt(item)} leftIcon={item.completedCount > 0 ? <RotateCcw className="h-3.5 w-3.5" /> : <PlayCircle className="h-3.5 w-3.5" />}>
             {item.completedCount > 0 ? "Retake Test" : "Start Test"}
           </Button>
@@ -220,14 +213,6 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
       const attempt = await managedTestService.startForStudent(selectedTest.id);
       router.push(href(`/test/${attempt.id}`));
     } catch (err) {
-      if (err instanceof ApiError && err.code === "attempt_in_progress") {
-        const activeId = err.errors.attemptId?.[0];
-        if (activeId) {
-          toast.info("You already have a test running — resuming it now.");
-          router.push(href(`/test/${activeId}`));
-          return;
-        }
-      }
       exitFullscreen();
       setStarting(false);
       toast.error(err instanceof Error ? err.message : "Could not start this test.");
@@ -262,10 +247,12 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
   return (
     <div className="space-y-6">
       {/* Free Tests Section */}
-      <Card>
+      {/* Phones: no outer box — each test is its own card (as in the admin lists). */}
+      <Card className="max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
         <CardHeader
+          className="max-sm:px-0 max-sm:pt-0"
           title="Free Tests"
-          subtitle={`All registered students get the exact same curated Free Tests (${data.summary.freeAvailable} available · ${data.summary.freeCompleted} attempted)`}
+          subtitle="Same for everyone"
           action={
             compact ? (
               <Link href={href("/test/start")} className="inline-flex items-center gap-1 text-[13px] font-medium text-royal-700 hover:text-royal-900">
@@ -278,15 +265,11 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
             )
           }
         />
-        <CardBody>
+        <CardBody className="max-sm:px-0 max-sm:pb-0">
           {freeTests.length === 0 ? (
-            <EmptyState
-              icon={<FileText className="h-5 w-5" />}
-              title="No Free Tests published yet"
-              description="Once an Admin publishes Free Tests, they will automatically appear here for all students."
-            />
+            <EmptyState icon={<FileText className="h-5 w-5" />} title="No free tests yet" description="Check back soon" />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {freeTests.map((t) => (
                 <TestAccessCard key={t.id} item={t} compact={compact} onStartPrompt={openBriefing} onViewRanks={openRanks} />
               ))}
@@ -297,7 +280,7 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-royal-200 bg-royal-50/70 px-4 py-3 text-sm">
               <div className="flex items-center gap-2.5 text-navy-800">
                 <AlertCircle className="h-4 w-4 shrink-0 text-royal-700" />
-                <span>You have completed your Free Tests! Upgrade to a Paid Plan to unlock more full-syllabus tests & leaderboards.</span>
+                <span>Free tests done</span>
               </div>
               <ButtonLink href={href("/subscription")} size="sm" variant="accent">
                 Explore Plans →
@@ -309,22 +292,23 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
 
       {/* Paid Plan Tests Section */}
       {(paidTests.length > 0 || !compact) && (
-        <Card>
+        <Card className="max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
           <CardHeader
+            className="max-sm:px-0 max-sm:pt-0"
             title="Paid Plan Tests"
-            subtitle="Subscriber-exclusive centralized tests unlocked automatically with an active, unexpired subscription."
+            subtitle="With your plan"
             action={
               <Link href={href("/subscription")} className="inline-flex items-center gap-1 text-[13px] font-semibold text-royal-700 hover:text-royal-900">
                 <Crown className="h-3.5 w-3.5" /> Manage Plans
               </Link>
             }
           />
-          <CardBody>
+          <CardBody className="max-sm:px-0 max-sm:pb-0">
             {paidTests.length === 0 ? (
               <EmptyState
                 icon={<Crown className="h-5 w-5" />}
-                title="No Paid Plan tests published for your course yet"
-                description="Check back soon or browse subscription packages for full practice sets and PYQs."
+                title="No plan tests yet"
+                description="Check back soon"
                 action={
                   <ButtonLink href={href("/subscription")} variant="outline" size="sm">
                     View Subscription Plans
@@ -332,7 +316,7 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
                 }
               />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                 {paidTests.map((t) => (
                   <TestAccessCard key={t.id} item={t} compact={compact} onStartPrompt={openBriefing} onViewRanks={openRanks} />
                 ))}
@@ -385,7 +369,7 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
         open={Boolean(rankTest)}
         onClose={() => setRankTest(null)}
         title={rankTest ? `Rankings · ${rankTest.title}` : "Test Rankings"}
-        description="Free and paid students competing on this exact same published test (best valid submission per student)."
+        description="Same-test rankings"
         size="lg"
       >
         {rankLoading ? (
@@ -394,7 +378,7 @@ export function CuratedTestsSection({ compact = false }: { compact?: boolean }) 
           <EmptyState
             icon={<Trophy className="h-5 w-5" />}
             title="No ranked submissions yet"
-            description="Submit this test to appear on its leaderboard."
+            description="Submit to appear"
           />
         ) : (
           <div className="space-y-3">

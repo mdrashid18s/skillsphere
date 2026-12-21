@@ -49,7 +49,7 @@ export const ParentReportView = forwardRef<HTMLDivElement, { report: ParentRepor
           <section className="grid grid-cols-4 gap-4">
             <Stat
               icon={Award}
-              label="Overall percentage"
+              label="Overall %"
               value={data.week.overall != null ? `${Number(data.week.overall).toFixed(1)}%` : "—"}
               note={data.week.overallChange ? `${data.week.overallChange > 0 ? "+" : ""}${data.week.overallChange} points this week` : "Average of all tests"}
             />

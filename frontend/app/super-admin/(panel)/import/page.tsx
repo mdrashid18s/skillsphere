@@ -16,6 +16,7 @@ import { ColumnList, ErrorTable, ReviewCard, SuccessCard } from "@/components/ad
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { Modal } from "@/components/common/Modal";
 import { ProgressBar } from "@/components/common/ProgressBar";
 import { cn } from "@/utils/cn";
@@ -219,46 +220,35 @@ export default function BulkImportPage() {
   const overall = stage === "checking" ? upload * 0.35 + (step >= 1 ? 15 : 0) + (step >= 2 ? 15 : 0) : stage === "importing" ? 70 + upload * 0.15 + (step >= 4 ? 10 : 0) : stage === "review" ? 70 : 0;
 
   return (
-    <RequirePermission perm="import">
+    <RequirePermission perm="import.add">
       {can(user, "questions") && (
         <Link href={href("/questions/all")} className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-navy-500 hover:text-navy-800">
-          <ArrowLeft className="h-4 w-4" /> Manage questions
+          <ArrowLeft className="h-4 w-4" /> Back
         </Link>
       )}
-      <PageHeader title="Bulk import" description="Import hundreds of questions at once from a CSV or Word file. Every question is checked first — if even one has a mistake, nothing is imported." />
+      <PageHeader title="Bulk import" description="Bulk-import questions from CSV or Word." />
 
       {stage === "done" ? (
         <SuccessCard count={imported} status={status} fileName={file?.name ?? ""} onAnother={reset} bankHref={href("/questions")} allHref={href("/questions/all")} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* 1. Method + template */}
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-navy-100 bg-white px-5 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
-            <label htmlFor="template-course" className="text-sm font-medium text-navy-700">
-              Template for
-            </label>
-            <select
-              id="template-course"
+            <span className="text-sm font-medium text-navy-700">Template for</span>
+            <SelectMenu
+              size="sm"
               value={course}
-              onChange={(e) => setCourse(e.target.value)}
-              disabled={busy}
-              className="h-9 min-w-[200px] rounded-lg border border-navy-200 bg-white px-3 text-sm text-navy-800 focus:border-royal-400 focus:outline-none focus:ring-2 focus:ring-royal-500/20"
-            >
-              <option value="">All courses</option>
-              {!!catalog?.classes.length && (
-                <optgroup label="Classes">
-                  {[...catalog.classes].sort((a, b) => a.level - b.level).map((c) => (
-                    <option key={c.id} value={`class:${c.id}`}>{c.name}</option>
-                  ))}
-                </optgroup>
-              )}
-              {!!catalog?.exams.length && (
-                <optgroup label="Entrance exams">
-                  {catalog.exams.map((x) => (
-                    <option key={x.id} value={`exam:${x.id}`}>{x.shortName || x.name}</option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
+              onChange={(val) => {
+                if (!busy) setCourse(val);
+              }}
+              ariaLabel="Template course"
+              className={cn("min-w-[200px]", busy && "pointer-events-none opacity-60")}
+              options={[
+                { value: "", label: "All courses" },
+                ...[...(catalog?.classes ?? [])].sort((a, b) => a.level - b.level).map((c) => ({ value: `class:${c.id}`, label: c.name, hint: "Class" })),
+                ...(catalog?.exams ?? []).map((x) => ({ value: `exam:${x.id}`, label: x.shortName || x.name, hint: "Entrance" })),
+              ]}
+            />
             <span className="text-[13px] text-navy-500">The template lists the exact course, subject and topic names to copy — with sample questions and a guide.</span>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -268,8 +258,8 @@ export default function BulkImportPage() {
               const active = method === m;
               return (
                 <div key={m} className={cn("rounded-2xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] transition", active ? "border-royal-400 ring-2 ring-royal-500/20" : "border-navy-100 hover:border-navy-200", busy && "opacity-60")}>
-                  <button type="button" disabled={busy} onClick={() => setMethod(m)} aria-pressed={active} className="flex w-full items-start gap-4 rounded-2xl p-5 pb-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/50">
-                    <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset", d.tone)}>
+                  <button type="button" disabled={busy} onClick={() => setMethod(m)} aria-pressed={active} className="flex w-full items-start gap-3.5 rounded-2xl p-4 pb-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/50">
+                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", d.tone)}>
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -278,7 +268,7 @@ export default function BulkImportPage() {
                     </span>
                     <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full border transition", active ? "border-royal-600 bg-royal-600 text-white" : "border-navy-300")}>{active && <Check className="h-3 w-3" />}</span>
                   </button>
-                  <div className="px-5 pb-5 pl-[84px]">
+                  <div className="px-4 pb-4 pl-[70px]">
                     <Button size="sm" variant="outline" loading={templateBusy === m} leftIcon={<Download />} onClick={() => void downloadTemplate(m)}>
                       Download template (.{m})
                     </Button>
@@ -288,10 +278,10 @@ export default function BulkImportPage() {
             })}
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
             {/* 2. Upload + progress */}
             <Card>
-              <CardBody className="pt-6">
+              <CardBody className="pt-4 sm:pt-5">
                 <label
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -305,7 +295,7 @@ export default function BulkImportPage() {
                     if (f && !busy) void check(f);
                   }}
                   className={cn(
-                    "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition",
+                    "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center transition",
                     busy ? "cursor-default border-navy-200 bg-navy-50/40" : "cursor-pointer",
                     !busy && (drag ? "border-royal-400 bg-royal-50" : "border-navy-200 hover:border-royal-300 hover:bg-navy-50/50"),
                   )}

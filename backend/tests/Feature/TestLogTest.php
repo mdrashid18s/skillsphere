@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\Subscription;
 use App\Models\TestAttempt;
 use App\Models\TestAttemptEvent;
+use App\Models\TestResult;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\SampleQuestionSeeder;
@@ -73,8 +74,11 @@ class TestLogTest extends TestCase
             ->assertJsonPath('data.0.counts.tabSwitches', 1)
             ->assertJsonPath('data.0.counts.awaySeconds', 7)
             ->assertJsonPath('data.0.counts.answerClicks', 1);
+        // The class shown is the one the test was taken for, not whatever the profile says.
+        $this->student->profile()->updateOrCreate([], ['current_class' => 9, 'target_exam' => 'NEET']);
         $this->getJson("/api/v1/admin/test-logs/{$id}")->assertOk()
             ->assertJsonPath('data.attempt.status', 'submitted')
+            ->assertJsonPath('data.attempt.student.courses', [SchoolClass::query()->where('level', 12)->value('name')])
             ->assertJsonPath('data.events.0.type', 'started')
             ->assertJsonPath('data.events.2.questionNo', 1)
             ->assertJsonCount(8, 'data.events');
@@ -107,6 +111,29 @@ class TestLogTest extends TestCase
             ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $onPlan);
         $this->getJson("/api/v1/admin/test-logs?userId={$this->student->id}&plan=free")->assertOk()
             ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $free);
+    }
+
+    public function test_a_students_logs_carry_their_average_and_best_marks(): void
+    {
+        $first = $this->startAttempt();
+        $this->postJson("/api/v1/attempts/{$first}/submit")->assertOk();
+        $second = $this->startAttempt();
+        $this->postJson("/api/v1/attempts/{$second}/submit")->assertOk();
+        // 10 of 40 (25%) and a negative score (counted as 0%).
+        TestResult::query()->whereHas('attempt', fn ($q) => $q->where('public_id', $first))->update(['score' => 10, 'max_score' => 40]);
+        TestResult::query()->whereHas('attempt', fn ($q) => $q->where('public_id', $second))->update(['score' => -2, 'max_score' => 40]);
+        $this->startAttempt(); // still running: no result, not counted
+
+        $admin = User::factory()->superAdmin()->create();
+        $this->actingAs($admin)->getJson("/api/v1/admin/test-logs?userId={$this->student->id}")->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.stats.avgPercent', 12.5)
+            ->assertJsonPath('meta.stats.bestPercent', 25);
+        // Test results: only the finished tests.
+        $this->getJson("/api/v1/admin/test-logs?userId={$this->student->id}&status=completed")->assertOk()
+            ->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $second);
+        // The list of every student's logs has no single average.
+        $this->getJson('/api/v1/admin/test-logs')->assertOk()->assertJsonMissingPath('meta.stats.avgPercent');
     }
 
     public function test_students_cannot_send_server_events_or_log_others_tests(): void
@@ -170,5 +197,28 @@ class TestLogTest extends TestCase
         $this->getJson('/api/v1/admin/test-logs?flagged=1&days=7')->assertOk()
             ->assertJsonPath('meta.total', 2)
             ->assertJsonPath('meta.stats.unreviewedFlagged', 0);
+    }
+
+    public function test_admin_can_fetch_submitted_attempt_result_and_questions(): void
+    {
+        $id = $this->startAttempt();
+
+        $this->getJson("/api/v1/admin/results/attempts/{$id}")->assertForbidden();
+
+        $admin = User::factory()->superAdmin()->create();
+        $this->actingAs($admin)->getJson("/api/v1/admin/results/attempts/{$id}")->assertStatus(409);
+
+        $this->actingAs($this->student)->postJson("/api/v1/attempts/{$id}/submit")->assertOk();
+
+        $this->actingAs($admin)->getJson("/api/v1/admin/results/attempts/{$id}")->assertOk()
+            ->assertJsonPath('data.student.userId', (string) $this->student->id)
+            ->assertJsonPath('data.result.attemptId', $id)
+            ->assertJsonStructure([
+                'data' => [
+                    'student' => ['userId', 'name', 'email', 'mobile'],
+                    'result' => ['attemptId', 'title', 'score', 'maxScore', 'correct', 'incorrect', 'unattempted'],
+                    'questions' => [['id', 'number', 'text', 'options', 'selected', 'correctOption', 'explanation']],
+                ],
+            ]);
     }
 }

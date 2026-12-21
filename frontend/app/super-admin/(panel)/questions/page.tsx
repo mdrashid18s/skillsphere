@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CircleCheck, CirclePause, FileQuestion, Flag, Gauge, GraduationCap, ListChecks, Plus, ShieldCheck, Target, Upload } from "lucide-react";
+import { ArrowRight, CirclePause, FileQuestion, Flag, GraduationCap, ListChecks, Plus, ShieldCheck, Target, Upload } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
-import { http } from "@/services/http";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { QuestionBankBreakdown, num } from "@/components/admin/QuestionBankStats";
 import { QuestionBankActions } from "@/components/admin/QuestionBankActions";
@@ -25,26 +24,22 @@ export default function QuestionBankOverviewPage() {
   const { href } = useSite();
   const { user } = useAuth();
   const { data, loading, error, reload } = useAsync(() => adminService.analytics(), []);
-  // Progress: topics that already have enough active questions for a full test (same numbers as Content health).
-  const health = useAsync(() => http.get<{ target: number; summary: { topics: number; ready: number; questionsNeeded: number } }>("/admin/content-health"), []);
   const review = useAsync(() => adminService.reviewSummary(), []);
-  const hs = health.data?.summary;
-  const progress = hs?.topics ? Math.round((hs.ready / hs.topics) * 100) : 0;
   const b = data?.questionBreakdown;
   const all = href("/questions/all");
 
   const actions = [
     { to: all, title: "All questions", body: "Search, filter, edit or retire any question", icon: ListChecks, show: true, primary: true },
-    { to: href("/questions/new"), title: "Add a question", body: "Full-page editor: formatting, formulas, tables and images", icon: Plus, show: true },
+    { to: href("/questions/new"), title: "Add a question", body: "Full-page editor: formatting, formulas, tables and images", icon: Plus, show: can(user, "questions.add") },
     { to: href("/import"), title: "Bulk import", body: "Import many questions at once from a CSV or Word file", icon: Upload, show: can(user, "import.add") },
-    { to: href("/reports"), title: "Reported questions", body: "Questions students flagged as wrong or unclear", icon: Flag, show: true },
+    { to: href("/reports"), title: "Reported questions", body: "Questions students flagged as wrong or unclear", icon: Flag, show: can(user, "reports") },
   ].filter((a) => a.show);
 
   return (
     <RequirePermission perm="questions">
       <PageHeader
         title="Summary"
-        description="An overview of the question bank: how many questions there are, by difficulty and subject, and what is waiting."
+        description="Question bank overview."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <QuestionBankActions />
@@ -53,20 +48,20 @@ export default function QuestionBankOverviewPage() {
       />
 
       {loading && !data ? (
-        <CardSkeleton lines={1} />
+        <CardSkeleton label="Loading question bank…" lines={12} />
       ) : error || !data ? (
         <ErrorState message={error?.message ?? "Couldn’t load the question bank."} onRetry={reload} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {review.data && (review.data.pending > 0 || review.data.rejected > 0) && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-navy-100 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2.5 rounded-xl border border-navy-100 bg-white p-3 shadow-card sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:p-4">
               <p className="flex items-start gap-2.5 text-sm text-navy-700">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-royal-600" />
                 <span>
                   Questions go live only after a reviewer publishes them. <b>{review.data.pending}</b> waiting for review
                   {review.data.rejected > 0 && (
                     <>
-                      , <b className="text-danger-700">{review.data.rejected}</b> not published — fix and send them again
+                      , <b className="text-danger-700">{review.data.rejected}</b> sent back — fix and send them again
                     </>
                   )}
                   .
@@ -75,7 +70,7 @@ export default function QuestionBankOverviewPage() {
               <div className="flex shrink-0 gap-2">
                 {review.data.rejected > 0 && (
                   <Link href={`${all}?status=rejected`} className="inline-flex h-9 items-center rounded-lg bg-danger-50 px-3 text-sm font-semibold text-danger-700 ring-1 ring-inset ring-danger-500/20 hover:bg-danger-100">
-                    See not published
+                    See sent back
                   </Link>
                 )}
                 {can(user, "review") && review.data.pending > 0 && (
@@ -86,26 +81,12 @@ export default function QuestionBankOverviewPage() {
               </div>
             </div>
           )}
-          <StatStrip className="grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <StatTile index={0} tone="violet" label="Total questions" value={data.totals.questions} format={formatCompact} exact={num} icon={<FileQuestion />} href={all} />
-            <StatTile index={1} tone="success" label="Active questions" value={b?.active ?? 0} format={formatCompact} exact={num} icon={<CircleCheck />} hint="Questions students can be served now" />
-            <StatTile index={2} tone="slate" label="Inactive questions" value={b?.inactive ?? 0} format={formatCompact} exact={num} icon={<CirclePause />} hint="Drafts, in review, not published and retired — not served" />
-            <StatTile index={3} tone="indigo" label="Class questions" value={b?.classCount ?? 0} format={formatCompact} exact={num} icon={<GraduationCap />} hint="Questions for school classes" />
-            <StatTile index={4} tone="info" label="Entrance questions" value={b?.entranceCount ?? 0} format={formatCompact} exact={num} icon={<Target />} hint="Questions for entrance exams" />
-            <StatTile
-              index={5}
-              tone="gold"
-              label="Bank progress"
-              value={progress}
-              format={(v) => `${Math.round(v)}%`}
-              icon={<Gauge />}
-              hint={
-                hs
-                  ? `${num(hs.ready)} of ${num(hs.topics)} topics have ${health.data?.target ?? ""}+ active questions (a full test). ${num(hs.questionsNeeded)} more questions needed.`
-                  : "Topics with enough active questions for a full test"
-              }
-              href={can(user, "content_health") ? href("/content") : undefined}
-            />
+          {/* Total = the active questions (the ones students get); inactive ones are counted on their own. */}
+          <StatStrip className="grid-cols-2 lg:grid-cols-4">
+            <StatTile index={0} tone="violet" label="Total questions" value={b?.active ?? data.totals.questions} format={formatCompact} exact={num} icon={<FileQuestion />} hint="Active questions — the ones students can get in a test" href={all} />
+            <StatTile index={1} tone="slate" label="Inactive questions" value={b?.inactive ?? 0} format={formatCompact} exact={num} icon={<CirclePause />} hint="Drafts, in review, sent back and retired — not served" />
+            <StatTile index={2} tone="indigo" label="Class questions" value={b?.classCount ?? 0} format={formatCompact} exact={num} icon={<GraduationCap />} hint="Questions for school classes" />
+            <StatTile index={3} tone="info" label="Entrance questions" value={b?.entranceCount ?? 0} format={formatCompact} exact={num} icon={<Target />} hint="Questions for entrance exams" />
           </StatStrip>
 
           <QuestionBankBreakdown data={data} />

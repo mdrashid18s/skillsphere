@@ -8,7 +8,7 @@ import { inr } from "@/services/subscription.service";
 import type { Subscription } from "@/types/subscription";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { ButtonLink } from "@/components/common/Button";
-import { Skeleton } from "@/components/common/Feedback";
+import { ErrorState, Skeleton } from "@/components/common/Feedback";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { cn } from "@/utils/cn";
 
@@ -19,31 +19,33 @@ const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
  * still running (tests left), what was paid, and its receipt to view or download.
  */
 export function PurchasesCard({ active }: { active: Subscription[] }) {
-  const { data, loading } = useAsync(() => paymentService.receipts(), []);
+  const { data, loading, error, reload } = useAsync(() => paymentService.receipts(), []);
   const activeById = new Map(active.map((s) => [s.id, s]));
   const pager = usePagination(data ?? [], 5);
 
   return (
-    <Card id="purchases" className="no-hover scroll-mt-24">
-      <CardHeader title="My courses & receipts" subtitle="Your packages and their payment receipts." action={<ReceiptIcon className="h-5 w-5 text-info-600" />} />
-      <CardBody className="pt-3">
+    <Card id="purchases" className="no-hover scroll-mt-24 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
+      <CardHeader className="max-sm:px-0" title="My courses & receipts" subtitle="Packages and receipts" action={<ReceiptIcon className="h-5 w-5 text-info-600" />} />
+      <CardBody className="pt-3 max-sm:px-0 max-sm:pb-0">
         {loading ? (
           <div className="space-y-2">
             <Skeleton className="h-16 rounded-xl" />
             <Skeleton className="h-16 rounded-xl" />
           </div>
+        ) : error ? (
+          <ErrorState message={error.message} onRetry={reload} />
         ) : !data?.length ? (
           <div className="rounded-xl border border-dashed border-navy-200 px-4 py-8 text-center">
             <p className="text-[14px] font-medium text-navy-700">No purchases yet</p>
-            <p className="mt-1 text-[13px] text-navy-500">When you buy a package, it shows here with its receipt.</p>
+            <p className="mt-1 text-[13px] text-navy-500">Buy a package</p>
             <ButtonLink href="/subscription" size="sm" variant="outline" className="mt-4" leftIcon={<ShoppingCart />}>
               Browse packages
             </ButtonLink>
           </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-1.5 sm:space-y-3">
             {pager.items.map((r) => (
-              <li key={r.id} className="rounded-xl border border-navy-100">
+              <li key={r.id} className="rounded-xl border border-navy-100 max-sm:rounded-2xl max-sm:bg-white max-sm:shadow-sm">
                 {r.items.map((i, idx) => {
                   const live = activeById.get(i.subscriptionId);
                   const isClass = (i.course ?? "").toLowerCase().startsWith("class");

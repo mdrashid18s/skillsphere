@@ -124,10 +124,10 @@ export function TestBriefing({ labels, heading, description, details, note, extr
       </header>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
           {/* Test at a glance */}
-          <section className="space-y-4">
-            <div className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card sm:p-6">
+          <section className="space-y-3">
+            <div className="rounded-2xl border border-navy-100 bg-white p-4 shadow-card sm:p-5">
               <h1 id="briefing-title" className="font-display text-[22px] font-bold leading-snug tracking-[-0.015em] text-navy-900">
                 {title || "Your test"}
               </h1>
@@ -164,11 +164,11 @@ export function TestBriefing({ labels, heading, description, details, note, extr
 
           {/* Instructions */}
           <section className="flex flex-col rounded-2xl border border-navy-100 bg-white shadow-card">
-            <div className="border-b border-navy-100 px-5 py-4 sm:px-6">
+            <div className="border-b border-navy-100 px-4 py-3 sm:px-5">
               <h2 className="font-display text-[16px] font-semibold text-navy-900">Please read carefully</h2>
               <p className="text-[13px] text-navy-500">These rules apply for the whole test.</p>
             </div>
-            <ol className="space-y-3.5 px-5 py-5 sm:px-6">
+            <ol className="space-y-2.5 px-4 py-4 sm:px-5">
               {rules.map((r, i) => (
                 <li key={i} className="flex gap-3 text-[14px] leading-relaxed text-navy-700">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-royal-50 text-[12px] font-semibold text-royal-700 ring-1 ring-inset ring-royal-100">{i + 1}</span>
@@ -203,7 +203,7 @@ export function TestBriefing({ labels, heading, description, details, note, extr
             )}
 
             {/* Declaration + begin */}
-            <div className="mt-auto border-t border-navy-100 bg-surface/70 px-5 py-4 sm:px-6">
+            <div className="mt-auto border-t border-navy-100 bg-surface/70 px-4 py-3.5 sm:px-5">
               <label className="flex cursor-pointer items-start gap-3 text-[13.5px] leading-relaxed text-navy-700">
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-navy-300" />
                 I have read the instructions and I am ready to start. I will not take outside help during the test.

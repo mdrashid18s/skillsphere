@@ -1,36 +1,39 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+
+import { useRouter } from "@/hooks/useNavRouter";
 import { ArrowLeft, ChevronRight, GraduationCap, Target, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { DataTable, SearchInput } from "@/components/admin/DataTable";
+import { DataTable } from "@/components/admin/DataTable";
+import { usePageSearch } from "@/contexts/PageSearchContext";
+import { formatRelative, formatStudentId } from "@/utils/format";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
 import { Avatar } from "@/components/common/Avatar";
-import { Badge } from "@/components/common/Badge";
+import { Badge, StudentIdBadge } from "@/components/common/Badge";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
 import { useSite } from "@/contexts/SiteContext";
-import { formatRelative } from "@/utils/format";
 import { scoreColor } from "@/utils/scoreColor";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 /** Admin → Dashboard → a course: the students studying it; a student opens their detail page. */
 export default function AdminCoursePage() {
-  const { category, courseId } = useParams<{ category: string; courseId: string }>();
+  const { category, courseId } = useRouteParams<{ category: string; courseId: string }>();
   const { href } = useSite();
   const router = useRouter();
   const { data, loading, error, reload } = useAsync(() => adminService.courses(), []);
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search name, ID, email or mobile");
 
   const course = data?.find((c) => c.category === category && c.id === courseId) ?? null;
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     // Students who took the most tests first.
     return (course?.students ?? [])
-      .filter((s) => !t || s.name.toLowerCase().includes(t) || s.email.toLowerCase().includes(t) || (s.mobile ?? "").includes(t))
+      .filter((s) => !t || s.name.toLowerCase().includes(t) || s.email.toLowerCase().includes(t) || (s.mobile ?? "").includes(t) || formatStudentId(s.code).toLowerCase().includes(t))
       .sort((a, b) => b.testsTaken - a.testsTaken);
   }, [course, q]);
   const n = course?.students.length ?? 0;
@@ -40,10 +43,10 @@ export default function AdminCoursePage() {
   return (
     <RequirePermission perm="courses">
       <Link href={href("/courses")} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
-        <ArrowLeft className="h-4 w-4" /> All courses
+        <ArrowLeft className="h-4 w-4" /> Back
       </Link>
       {loading && !data ? (
-        <CardSkeleton lines={6} />
+        <CardSkeleton label="Loading course…" lines={6} />
       ) : error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : !course ? (
@@ -52,7 +55,7 @@ export default function AdminCoursePage() {
         <>
           <PageHeader
             title={course.name}
-            description={`${n} ${n === 1 ? "student" : "students"} ${course.category === "none" ? "who haven't chosen a class or exam yet" : `in ${course.category === "class" ? "this class" : "this exam"}`}, ${tookTests} took tests. Click a student to open their page.`}
+            description={`${n} ${n === 1 ? "student" : "students"} ${course.category === "none" ? "who haven't chosen a class or exam yet" : `in ${course.category === "class" ? "this class" : "this exam"}`}, ${tookTests} took tests.`}
             action={
               <span className="inline-flex items-center gap-2 rounded-xl border border-navy-100 bg-white px-3 py-2 text-sm font-semibold text-navy-700 shadow-card">
                 {course.category === "entrance" ? <Target className="h-4 w-4 text-royal-600" /> : <GraduationCap className="h-4 w-4 text-royal-600" />}
@@ -61,9 +64,6 @@ export default function AdminCoursePage() {
             }
           />
           <Card>
-            <div className="border-b border-navy-100 p-4">
-              <SearchInput value={q} onChange={setQ} placeholder="Search name, email or mobile" />
-            </div>
             <DataTable
               dense
               rows={rows}
@@ -78,7 +78,10 @@ export default function AdminCoursePage() {
                     <Link href={studentPath(r.id)} onClick={(e) => e.stopPropagation()} className="group flex items-center gap-2.5" title="Open the student's page">
                       <Avatar name={r.name} size="sm" />
                       <span className="min-w-0 max-w-[260px] leading-tight">
-                        <span className="block truncate font-medium capitalize text-navy-900 group-hover:text-royal-700 group-hover:underline">{r.name}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate font-medium capitalize text-navy-900 group-hover:text-royal-700 group-hover:underline">{r.name}</span>
+                          <StudentIdBadge id={r.code} />
+                        </span>
                         <span className="mt-0.5 block truncate text-xs text-navy-500">{r.email}</span>
                       </span>
                     </Link>

@@ -169,9 +169,33 @@ class CatalogManagementTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.integrity.screenLock', false)->assertJsonPath('data.integrity.maxWarnings', 1);
     }
 
+    public function test_items_can_be_switched_inactive_and_back_in_one_click(): void
+    {
+        $class = SchoolClass::query()->where('level', 9)->firstOrFail();
+        $subject = $class->subjects()->firstOrFail();
+        $topic = $subject->topics()->firstOrFail();
+
+        // A topic switched off disappears from the students' topic list, and nothing else changes.
+        $subjects = $this->putJson("/api/v1/admin/catalog/topics/{$topic->id}/status", ['isActive' => false])->assertOk()->json('data.subjects');
+        $this->assertFalse(collect(collect($subjects)->firstWhere('id', (string) $subject->id)['topics'])->firstWhere('id', (string) $topic->id)['isActive']);
+        $this->assertSame($topic->name, $topic->fresh()->name);
+        $this->getJson("/api/v1/catalog/subjects/{$subject->id}/topics")->assertJsonMissing(['name' => $topic->name]);
+
+        $this->putJson("/api/v1/admin/catalog/topics/{$topic->id}/status", ['isActive' => true])->assertOk();
+        $this->getJson("/api/v1/catalog/subjects/{$subject->id}/topics")->assertJsonFragment(['name' => $topic->name]);
+
+        // A class switched off leaves the students' class list.
+        $this->putJson("/api/v1/admin/catalog/classes/{$class->id}/status", ['isActive' => false])->assertOk()->assertJsonPath('data.classes.'.SchoolClass::query()->orderBy('level')->pluck('id')->search($class->id).'.isActive', false);
+        $this->getJson('/api/v1/catalog/classes')->assertJsonMissing(['name' => $class->name]);
+
+        $this->putJson("/api/v1/admin/catalog/classes/{$class->id}/status", [])->assertStatus(422)->assertJsonStructure(['errors' => ['isActive']]);
+        $this->putJson('/api/v1/admin/catalog/classes/999999/status', ['isActive' => true])->assertNotFound();
+    }
+
     public function test_students_cannot_manage_the_catalog(): void
     {
         $this->actingAs(User::factory()->create())->postJson('/api/v1/admin/catalog/boards', ['name' => 'X'])->assertForbidden();
+        $this->putJson('/api/v1/admin/catalog/boards/1/status', ['isActive' => false])->assertForbidden();
         $this->getJson('/api/v1/admin/test-rules')->assertForbidden();
     }
 }

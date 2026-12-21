@@ -59,6 +59,7 @@ export interface ManagedTestQuestionItem {
 }
 
 export interface ManagedTestParticipation {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ studentCode?: string;
   attemptId: string;
   studentId: string;
   studentName: string;
@@ -77,6 +78,8 @@ export interface ManagedTestParticipation {
 }
 
 export interface TestWiseLeaderboardRow {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ userCode?: string;
+  userId?: number | string;
   rank: number;
   attemptId: string;
   name: string;
@@ -139,8 +142,8 @@ export interface ManagedTestMeta {
 export interface ManagedTestPayload {
   title: string;
   description?: string | null;
-  class_id?: number | null;
-  entrance_exam_id?: number | null;
+  class_id?: number | string | null;
+  entrance_exam_id?: number | string | null;
   subject_ids?: number[];
   topic_ids?: number[];
   level: ManagedTestLevel;
@@ -152,7 +155,7 @@ export interface ManagedTestPayload {
   negative_marks: number;
   available_from?: string | null;
   available_until?: string | null;
-  question_ids?: number[];
+  question_ids?: (number | string)[];
   plan_ids?: number[];
 }
 

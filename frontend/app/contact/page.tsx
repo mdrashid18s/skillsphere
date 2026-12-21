@@ -8,6 +8,7 @@ import { PageHero } from "@/components/landing/TestsPageParts";
 import { EmailField, MobileField, NameField, inputClass } from "@/components/common/Input";
 import { cleanEmail, cleanMobile, cleanName, emailError, mobileError, nameError } from "@/utils/validation";
 import { Button, ButtonLink } from "@/components/common/Button";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { Captcha, type CaptchaHandle } from "@/components/common/Captcha";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/contexts/AuthContext";
@@ -115,7 +116,7 @@ export default function ContactPage() {
           crumbs={[{ label: "Home", href: "/" }, { label: "Contact us" }]}
           eyebrow="We’re here to help"
           title="Contact us"
-          description="Questions about tests, payments or your account? Send us a message and the SkillSphere team will reply by email."
+          description="Questions? We reply by email."
         />
 
         <section className="container grid grid-cols-1 gap-8 py-12 lg:grid-cols-[minmax(0,360px)_1fr] lg:py-16">
@@ -216,13 +217,14 @@ export default function ContactPage() {
                     <label htmlFor="contact-topic" className="mb-1.5 block text-sm font-medium text-navy-700">
                       Topic *
                     </label>
-                    <select id="contact-topic" value={form.topic} onChange={(e) => set("topic", e.target.value as ContactTopic)} className={cn(inputClass, "border-navy-200 focus:border-primary-400 focus:ring-primary-100")}>
-                      {CONTACT_TOPICS.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectMenu
+                      value={form.topic}
+                      onChange={(val) => set("topic", val as ContactTopic)}
+                      ariaLabel="Topic"
+                      className="w-full"
+                      buttonClassName="h-11 rounded-xl border-navy-200 px-3.5 font-normal text-[15px]"
+                      options={CONTACT_TOPICS.map((t) => ({ value: t.value, label: t.label }))}
+                    />
                     {errors.topic && <p className="mt-1.5 text-[13px] text-danger-600">{errors.topic}</p>}
                   </div>
                 </div>

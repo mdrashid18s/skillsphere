@@ -1,5 +1,8 @@
 import { ImageResponse } from "next/og";
 
+// Built once (also for the static build, deploy/make-build.ps1).
+export const dynamic = "force-static";
+
 export const alt = "SkillSphere — Adaptive Online Mock Tests for Classes 1–12, NEET, JEE & BITSAT";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

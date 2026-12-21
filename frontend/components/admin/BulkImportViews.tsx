@@ -204,7 +204,7 @@ export function SuccessCard({ count, status, fileName, onAnother, bankHref, allH
           </p>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row">
             <ButtonLink href={bankHref} leftIcon={<ArrowLeft />}>
-              Back to Question Bank
+              Back
             </ButtonLink>
             <ButtonLink href={allHref} variant="outline" leftIcon={<ListChecks />}>
               View questions

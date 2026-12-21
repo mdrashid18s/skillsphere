@@ -9,6 +9,7 @@ use App\Services\Subscriptions\PaymentService;
 use App\Services\Subscriptions\ReceiptService;
 use App\Services\Subscriptions\SubscriptionService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /** Student side: free-test allowance, plans, package requests and online payment. */
@@ -130,6 +131,16 @@ class SubscriptionController extends Controller
         );
 
         return response()->json(['ok' => $ok], $ok ? 200 : 400);
+    }
+
+    /**
+     * POST /payments/razorpay/callback — Razorpay's redirect after Checkout (only when RAZORPAY_CALLBACK_URL
+     * is set): checks the signed result and sends the student back to the website (PAYMENT_RETURN_URL or
+     * PAYMENT_CANCEL_URL). No sign-in: the signature proves the payment.
+     */
+    public function callback(Request $request): RedirectResponse
+    {
+        return redirect()->away($this->payments->callback($request->all()), 303);
     }
 
     /** @return array<string, mixed> */

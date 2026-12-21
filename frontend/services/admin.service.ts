@@ -18,6 +18,7 @@ import type {
   QuestionPayload,
   QuestionTypeItem,
   ReviewDashboard,
+  ReviewDay,
   ReviewLogPage,
   ReviewSummary,
   StaffMember,
@@ -126,6 +127,9 @@ export const adminService = {
     http.page<AdminQuestion>("/admin/review/questions", { query: { state: q.state, page: q.page ?? 1, per_page: 20, search: q.search || undefined, subject_id: q.subjectId || undefined } }),
   reviewSummary: (): Promise<ReviewSummary> => http.get("/admin/review/summary"),
   reviewDashboard: (): Promise<ReviewDashboard> => http.get("/admin/review/dashboard"),
+  /** For the review chart: each day from `from` to `to` (Y-m-d, at most 92 days, up to today), or each month with by "month" (any range; date = the month's 1st). */
+  reviewDaily: (from: string, to: string, by: "day" | "month" = "day"): Promise<{ daily: ReviewDay[] }> =>
+    http.get("/admin/review/daily", { query: { from, to, by: by === "month" ? by : undefined } }),
   /** Reviewer: open / correct / delete a question — refused (409 question_in_use) once it has been used in a test. */
   reviewQuestion: (id: string): Promise<AdminQuestion> => http.get(`/admin/review/questions/${id}`),
   reviewUpdateQuestion: (id: string, payload: QuestionPayload): Promise<AdminQuestion> => http.put(`/admin/review/questions/${id}`, payload),
@@ -178,6 +182,9 @@ export const adminService = {
   catalog: (): Promise<AdminCatalog> => (DEMO_MODE ? demoAdmin.catalog() : http.get("/admin/catalog")),
   saveCatalogItem: <T extends CatalogType>(type: T, payload: CatalogPayloads[T], id?: string): Promise<AdminCatalog> =>
     DEMO_MODE ? demoAdmin.saveCatalogItem(type, payload, id) : id ? http.put(`/admin/catalog/${type}/${id}`, payload) : http.post(`/admin/catalog/${type}`, payload),
+  /** Active / Inactive in one click; inactive items are hidden from students. Returns the fresh catalog. */
+  setCatalogStatus: (type: CatalogType, id: string, isActive: boolean): Promise<AdminCatalog> =>
+    DEMO_MODE ? demoAdmin.setCatalogStatus(type, id, isActive) : http.put(`/admin/catalog/${type}/${id}/status`, { isActive }),
   deleteCatalogItem: (type: CatalogType, id: string): Promise<AdminCatalog> =>
     DEMO_MODE ? demoAdmin.deleteCatalogItem(type, id) : http.delete(`/admin/catalog/${type}/${id}`),
   catalogTree: (): Promise<CatalogNode[]> => (DEMO_MODE ? demoAdmin.catalogTree() : http.get("/admin/catalog/tree")),

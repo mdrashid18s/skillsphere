@@ -10,7 +10,7 @@ import { selectionToQuery } from "@/utils/selection";
 import type { TestSelection } from "@/types/catalog";
 
 /** Dark header that sits under the transparent navbar (like the home hero), with breadcrumbs. */
-export function PageHero({ crumbs, eyebrow, title, description, children }: { crumbs: { label: string; href?: string }[]; eyebrow?: string; title: ReactNode; description?: ReactNode; children?: ReactNode }) {
+export function PageHero({ crumbs, title, description, children }: { crumbs: { label: string; href?: string }[]; /** Not shown any more. */ eyebrow?: string; title: ReactNode; description?: ReactNode; children?: ReactNode }) {
   return (
     <section className="relative isolate -mt-16 overflow-hidden bg-navy-900 pb-14 pt-28 text-white sm:pb-16 sm:pt-32">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(50%_80%_at_100%_0%,rgba(28,37,65,0.16),transparent),radial-gradient(40%_70%_at_0%_100%,rgba(120,140,180,0.14),transparent)]" aria-hidden />
@@ -30,13 +30,8 @@ export function PageHero({ crumbs, eyebrow, title, description, children }: { cr
             </span>
           ))}
         </nav>
-        {eyebrow && (
-          <p className="mt-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-royal-300">
-            <span className="h-px w-8 bg-accent-400" aria-hidden />
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="mt-3 max-w-3xl text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[46px]">{title}</h1>
+        {/* No small label over the title: it only repeated the breadcrumb and the title. */}
+        <h1 className="mt-5 max-w-3xl text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[46px]">{title}</h1>
         {description && <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-navy-200">{description}</p>}
         {children}
       </div>

@@ -13,12 +13,13 @@ import { useMyBadge } from "@/services/badgeStore";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDate } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { withBase } from "@/utils/paths";
 
 /** A badge picture (from config/badges.php); a coloured circle when a level has no picture. */
 export function BadgeImage({ badge, className, locked = false }: { badge: Pick<BadgeLevel, "image" | "label" | "color">; className?: string; locked?: boolean }) {
   return badge.image ? (
     // eslint-disable-next-line @next/next/no-img-element -- small static picture from /public
-    <img src={badge.image} alt={badge.label} draggable={false} className={cn("select-none object-contain", locked && "opacity-35 grayscale", className)} />
+    <img src={withBase(badge.image)} alt={badge.label} draggable={false} className={cn("select-none object-contain", locked && "opacity-35 grayscale", className)} />
   ) : (
     <span className={cn("grid place-items-center rounded-full text-[10px] font-bold text-white", locked && "opacity-35 grayscale", className)} style={{ background: badge.color ?? "#64748B" }}>
       {badge.label.slice(0, 1)}
@@ -103,50 +104,52 @@ export function NextBadgeChip({ data, className }: { data: BadgeSummary; classNa
  */
 export function BadgeCard({ data, link = true }: { data: BadgeSummary; link?: boolean }) {
   const color = data.badge.color ?? "#1C2541";
-  const Box = ({ children }: { children: React.ReactNode }) =>
-    link ? (
-      <Link href="/badges" className="no-hover group flex flex-col gap-5 rounded-2xl border border-navy-100 bg-white p-5 shadow-card transition hover:border-navy-200 sm:flex-row sm:items-center sm:p-6">
-        {children}
-      </Link>
-    ) : (
-      <div className="no-hover group flex flex-col gap-5 rounded-2xl border border-navy-100 bg-surface/50 p-5 sm:flex-row sm:items-center sm:p-6">{children}</div>
-    );
-  return (
-    <Box>
-      <BadgeImage badge={data.badge} className="h-24 w-24 shrink-0 self-center drop-shadow-[0_8px_12px_rgba(0,0,0,0.15)] transition group-hover:scale-105" />
+  const content = (
+    <div className="flex items-start gap-3 sm:items-center sm:gap-4">
+      <BadgeImage badge={data.badge} className="h-14 w-14 shrink-0 drop-shadow-[0_6px_10px_rgba(0,0,0,0.12)] transition group-hover:scale-105 sm:h-16 sm:w-16" />
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="font-display text-xl font-extrabold" style={{ color }}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <p className="font-display text-lg font-extrabold leading-tight sm:text-xl" style={{ color }}>
             {data.badge.label}
-            <span className="ml-2 text-sm font-semibold text-navy-500">{`${data.totalPoints.toLocaleString("en-IN")} total points`}</span>
+            <span className="ml-2 text-xs font-semibold text-navy-500 sm:text-sm">{`${data.totalPoints.toLocaleString("en-IN")} pts`}</span>
           </p>
-          {data.next && <p className="text-sm font-semibold tabular-nums text-navy-700">{`${data.totalPoints.toLocaleString("en-IN")} / ${data.next.min.toLocaleString("en-IN")} points`}</p>}
+          {data.next && <p className="text-xs font-semibold tabular-nums text-navy-700 sm:text-sm">{`${data.totalPoints.toLocaleString("en-IN")} / ${data.next.min.toLocaleString("en-IN")} pts`}</p>}
         </div>
-        <NextBadgeChip data={data} className="mt-2" />
-        <p className="mt-2 text-sm text-navy-600">
-          {data.next ? (
-            <>
-              <b className="text-navy-900">Next achievement:</b> {`${data.remaining} ${data.remaining === 1 ? "point" : "points"} remaining to unlock `}
-              <b className="text-navy-900">{data.next.label}</b>
-            </>
-          ) : (
-            <b className="text-navy-900">Highest achievement reached!</b>
-          )}
-        </p>
-        <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-navy-100">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <NextBadgeChip data={data} />
+          <span className="text-xs text-navy-600">
+            {data.next ? (
+              <>
+                <b className="text-navy-900">{`${data.remaining}`}</b> {`${data.remaining === 1 ? "pt" : "pts"} to ${data.next.label}`}
+              </>
+            ) : (
+              <b className="text-navy-900">Highest badge reached!</b>
+            )}
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-navy-100">
           <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${data.progress}%`, background: color }} />
         </div>
-        <p className="mt-2 flex items-center justify-between text-xs text-navy-500">
-          <span>{data.testsCounted ? `Points from ${data.testsCounted} ${data.testsCounted === 1 ? "test" : "tests"} · 71%+ in a test earns points` : "Score 71% or more in a test to earn your first points."}</span>
+        <p className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-navy-500">
+          <span>{data.testsCounted ? `Points from ${data.testsCounted} ${data.testsCounted === 1 ? "test" : "tests"} · 71%+ earns points` : "Score 71%+ in a test to earn points."}</span>
           {link && (
-            <span className="inline-flex items-center gap-0.5 font-semibold text-navy-700">
+            <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-navy-700">
               All badges <ChevronRight className="h-3.5 w-3.5" />
             </span>
           )}
         </p>
       </div>
-    </Box>
+    </div>
   );
+
+  if (link) {
+    return (
+      <Link href="/badges" className="no-hover group block rounded-xl border border-navy-100 bg-white p-3.5 shadow-card transition hover:border-navy-200 sm:rounded-2xl sm:p-4">
+        {content}
+      </Link>
+    );
+  }
+  return content;
 }
 
 const POINTS_SEEN = (userId: string) => `ss_points_seen_${userId}`;
@@ -321,38 +324,37 @@ export function BadgeCollection({ data }: { data: BadgeSummary }) {
   });
 
   return (
-    <section id="badges" className="no-hover scroll-mt-24 rounded-2xl border border-navy-100 bg-white p-5 shadow-card sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-bold text-navy-900">Current badge</h2>
-        <p className="text-sm text-navy-500">
-          Highest achievement: <b className="text-navy-900">{data.badge.label}</b>
-        </p>
-      </div>
-
-      <div className="mt-4">
+    <div id="badges" className="scroll-mt-24 space-y-3">
+      <section className="no-hover rounded-xl border border-navy-100 bg-white p-3.5 shadow-card sm:rounded-2xl sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-navy-100 pb-2">
+          <h2 className="font-display text-base font-bold text-navy-900 sm:text-lg">Current badge</h2>
+          <p className="text-xs text-navy-500 sm:text-sm">
+            Highest: <b className="text-navy-900">{data.badge.label}</b>
+          </p>
+        </div>
         <BadgeCard data={data} link={false} />
-      </div>
+      </section>
 
       {/* Badge collection: Bronze, Silver, Gold, Diamond, Master, Grand Master */}
-      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {tiers.map((t) => (
-          <li key={t.tier} className={cn("flex flex-col items-center rounded-2xl border p-3 text-center", t.unlocked ? "border-navy-100 bg-white" : "border-dashed border-navy-200 bg-surface")}>
+          <li key={t.tier} className={cn("flex flex-col items-center rounded-xl border p-2.5 text-center shadow-card", t.unlocked ? "border-navy-100 bg-white" : "border-dashed border-navy-200 bg-white/70")}>
             <span className="relative">
-              <BadgeImage badge={t.show} locked={!t.unlocked} className="h-20 w-20" />
+              <BadgeImage badge={t.show} locked={!t.unlocked} className="h-12 w-12 sm:h-14 sm:w-14" />
               {!t.unlocked && (
                 <span className="absolute inset-0 grid place-items-center">
-                  <Lock className="h-5 w-5 text-navy-500" />
+                  <Lock className="h-4 w-4 text-navy-500" />
                 </span>
               )}
             </span>
-            <p className="mt-2 text-sm font-bold" style={{ color: t.unlocked ? (t.show.color ?? undefined) : undefined }}>
+            <p className="mt-1.5 text-xs font-bold leading-tight sm:text-[13px]" style={{ color: t.unlocked ? (t.show.color ?? undefined) : undefined }}>
               {t.show.tierName}
             </p>
-            <p className="text-[11px] text-navy-500">{t.total > 1 ? `${t.unlocked} of ${t.total} levels` : t.unlocked ? "Unlocked" : `${t.levels[0].min.toLocaleString("en-IN")} pts`}</p>
+            <p className="text-[10.5px] text-navy-500">{t.total > 1 ? `${t.unlocked}/${t.total}` : t.unlocked ? "Unlocked" : `${t.levels[0].min.toLocaleString("en-IN")} pts`}</p>
             {t.total > 1 && (
-              <span className="mt-1.5 flex gap-1">
+              <span className="mt-1 flex gap-0.5">
                 {t.levels.map((l) => (
-                  <span key={l.level} title={`${l.label} · ${l.min}+ pts`} className="h-1.5 w-3 rounded-full" style={{ background: l.unlocked ? (l.color ?? "#1C2541") : "#E2E8F0" }} />
+                  <span key={l.level} title={`${l.label} · ${l.min}+ pts`} className="h-1 w-2.5 rounded-full" style={{ background: l.unlocked ? (l.color ?? "#1C2541") : "#E2E8F0" }} />
                 ))}
               </span>
             )}
@@ -361,47 +363,50 @@ export function BadgeCollection({ data }: { data: BadgeSummary }) {
       </ul>
 
       {/* How points are earned */}
-      <div className="mt-6 rounded-xl bg-surface px-4 py-3">
-        <p className="text-xs font-bold uppercase tracking-wider text-navy-500">Points for each test</p>
-        <div className="mt-2 flex flex-wrap gap-2">
+      <div className="rounded-xl border border-navy-100 bg-white px-3.5 py-2.5 shadow-card sm:px-4">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-navy-500">Points for each test</p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
           {[...data.rules]
             .sort((a, b) => a.min - b.min)
             .map((r) => (
-              <span key={r.min} className="rounded-lg bg-white px-2.5 py-1 text-xs text-navy-700 ring-1 ring-inset ring-navy-100">{`${r.min}–${r.max}% → ${r.points} ${r.points === 1 ? "pt" : "pts"}`}</span>
+              <span key={r.min} className="rounded-lg bg-surface px-2 py-0.5 text-[11.5px] font-medium text-navy-700 ring-1 ring-inset ring-navy-100">{`${r.min}–${r.max}% → ${r.points} ${r.points === 1 ? "pt" : "pts"}`}</span>
             ))}
         </div>
       </div>
 
-      {/* Points history */}
-      <div className="mt-6">
-        <h3 className="font-display text-[15px] font-bold text-navy-900">Points history</h3>
+      {/* Points history: each entry as its own compact card */}
+      <div>
+        <h3 className="mb-2 px-0.5 font-display text-sm font-bold text-navy-900">Points history</h3>
         {data.history.length ? (
-          <ul className="mt-2 divide-y divide-navy-100">
+          <ul className="grid gap-2 md:grid-cols-2">
             {data.history.map((h, i) => (
-              <li key={`${h.attemptId}-${i}`} className="flex items-center gap-3 py-2.5 text-sm">
-                <span className="min-w-0 flex-1">
+              <li key={`${h.attemptId}-${i}`} className="flex items-center justify-between gap-2.5 rounded-xl border border-navy-100 bg-white px-3 py-2 text-sm shadow-card sm:px-3.5 sm:py-2.5">
+                <div className="min-w-0 flex-1">
                   {h.attemptId ? (
-                    <Link href={`/results/${h.attemptId}`} className="block break-words font-medium text-navy-900 hover:underline sm:truncate">
+                    <Link href={`/results/${h.attemptId}`} className="line-clamp-2 text-[13px] font-semibold leading-snug text-navy-900 hover:underline">
                       {h.testTitle ?? "Test"}
                     </Link>
                   ) : (
-                    <span className="block break-words font-medium text-navy-900 sm:truncate">{h.testTitle ?? "Test"}</span>
+                    <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-navy-900">{h.testTitle ?? "Test"}</span>
                   )}
-                  <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-navy-500">
-                    {h.date ? formatDate(h.date) : ""}
-                    {/* Phones: the score and points sit on this line so the title gets the full width. */}
-                    <span className="tabular-nums text-navy-600 sm:hidden">{`· ${h.percentage}%`}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-navy-500">
+                    {h.date && <span>{formatDate(h.date)}</span>}
+                    {h.date && <span aria-hidden>·</span>}
+                    <span className="tabular-nums text-navy-600">{`${h.percentage}%`}</span>
                   </span>
+                </div>
+                <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums", h.points ? "bg-success-50 text-success-700" : "bg-navy-50 text-navy-500")}>
+                  {`+${h.points} pts`}
                 </span>
-                <span className="hidden w-14 text-right tabular-nums text-navy-600 sm:block">{`${h.percentage}%`}</span>
-                <span className={cn("shrink-0 text-right font-bold tabular-nums sm:w-16", h.points ? "text-success-700" : "text-navy-400")}>{`+${h.points} pts`}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-navy-500">Score 71% or more in a test to earn your first points.</p>
+          <p className="rounded-xl border border-navy-100 bg-white px-3.5 py-3 text-sm text-navy-500 shadow-card">
+            Score 71% or more in a test to earn your first points.
+          </p>
         )}
       </div>
-    </section>
+    </div>
   );
 }

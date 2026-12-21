@@ -60,7 +60,7 @@ export function CategorySelect({ onSelect }: { onSelect: (c: TestCategory) => vo
           transition={{ delay: i * 0.08 }}
           whileHover={{ y: -4 }}
           whileTap={{ scale: 0.99 }}
-          className="group relative min-w-0 overflow-hidden rounded-3xl border border-navy-100 bg-white p-4 text-left shadow-card sm:p-7 transition-shadow hover:shadow-lift focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200 sm:p-8"
+          className="group relative min-w-0 overflow-hidden rounded-3xl border border-navy-100 bg-white p-4 text-left shadow-card transition-shadow hover:shadow-lift focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-200 sm:p-5"
         >
           <div className={`absolute -right-16 -top-16 h-48 w-48 rounded-full ${c.glow} opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-60`} aria-hidden />
           <div className="relative flex items-start justify-between gap-4">

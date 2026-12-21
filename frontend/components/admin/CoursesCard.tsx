@@ -7,7 +7,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import type { AdminCourse } from "@/types/admin";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
-import { ErrorState } from "@/components/common/Feedback";
+import { ErrorState, Loader } from "@/components/common/Feedback";
 import { useSite } from "@/contexts/SiteContext";
 import { cn } from "@/utils/cn";
 
@@ -34,10 +34,11 @@ export function CoursesCard() {
   return (
     <Card className="flex h-full flex-col">
       <CardHeader
+        className="flex-nowrap items-center gap-2"
         title="Courses"
         subtitle={data ? `${inTrack} ${inTrack === 1 ? "student" : "students"} in ${track === "class" ? "school classes" : "entrance exams"}` : "Students in each course"}
         action={
-          <div className="inline-flex rounded-xl border border-navy-100 bg-surface p-1" role="tablist" aria-label="Course type">
+          <div className="inline-flex shrink-0 rounded-xl border border-navy-100 bg-surface p-0.5 sm:p-1" role="tablist" aria-label="Course type">
             {TRACKS.map((t) => (
               <button
                 key={t.id}
@@ -46,8 +47,8 @@ export function CoursesCard() {
                 aria-selected={track === t.id}
                 onClick={() => setTrack(t.id)}
                 className={cn(
-                  "rounded-lg px-3 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60",
-                  track === t.id ? "bg-white text-navy-900 shadow-card" : "text-navy-500 hover:text-navy-900",
+                  "rounded-lg px-2.5 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60 sm:px-3",
+                  track === t.id ? "bg-navy-900 text-white shadow-card" : "text-navy-500 hover:text-navy-900",
                 )}
               >
                 {t.label}
@@ -58,11 +59,7 @@ export function CoursesCard() {
       />
       <CardBody className="flex flex-1 flex-col">
         {loading && !data ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {Array.from({ length: 12 }, (_, i) => (
-              <div key={i} className="h-11 animate-pulse rounded-xl bg-navy-50" />
-            ))}
-          </div>
+          <Loader label="Loading courses…" className="min-h-[7rem]" />
         ) : error ? (
           <ErrorState message={error.message} onRetry={reload} />
         ) : (

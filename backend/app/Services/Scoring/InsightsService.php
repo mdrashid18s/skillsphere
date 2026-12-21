@@ -149,24 +149,14 @@ class InsightsService
      */
     private function classSkillAverage(User $user, TestResult $r): ?int
     {
-        $test = $r->attempt?->test;
-        if (! $test) {
+        $others = $this->othersInCourse($user, $r);
+        if ($others === null) {
             return null;
         }
-        [$column, $courseId] = $test->class_id ? ['tests.class_id', $test->class_id] : ['tests.entrance_exam_id', $test->entrance_exam_id];
-
-        $latestIds = DB::table('test_results')->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
-            ->join('tests', 'tests.id', '=', 'test_attempts.test_id')
-            ->join('users', 'users.id', '=', 'test_results.user_id')
-            ->where($column, $courseId)
-            ->where('test_results.user_id', '!=', $user->id)
-            ->where('users.role', User::ROLE_STUDENT)
-            ->where('test_results.created_at', '<=', $r->created_at)
-            ->groupBy('test_results.user_id')
-            ->selectRaw('MAX(test_results.id) AS id')
-            ->pluck('id');
-
-        $avg = $latestIds->isEmpty() ? null : TestResult::query()->whereIn('id', $latestIds)->avg('overall_skill_score');
+        $at = (string) $r->getRawOriginal('created_at');
+        // Each other student's latest result up to then.
+        $latest = $others->filter(fn ($x) => $x->created_at <= $at)->groupBy('user_id')->map(fn ($rows) => $rows->sortByDesc('id')->first());
+        $avg = $latest->isEmpty() ? null : $latest->avg('overall_skill_score');
 
         return $avg === null ? null : (int) round((float) $avg);
     }
@@ -183,22 +173,41 @@ class InsightsService
      */
     private function classPercentAverage(User $user, TestResult $r): ?float
     {
+        $others = $this->othersInCourse($user, $r);
+        if ($others === null) {
+            return null;
+        }
+        $at = (string) $r->getRawOriginal('created_at');
+        $rows = $others->filter(fn ($x) => $x->created_at <= $at);
+
+        return $rows->isEmpty() ? null : round((float) $rows->avg(fn ($x) => $x->max_score ? max(0, (float) $x->score) / $x->max_score * 100 : 0), 1);
+    }
+
+    /** @var array<string, Collection<int, object>> Other students' results per course, read once per request. */
+    private array $courseResults = [];
+
+    /**
+     * Every result of the other students of this result's class or exam (one query per course, instead of
+     * one per point of the student's history). Null when the test is gone.
+     *
+     * @return Collection<int, object{id: int, user_id: int, created_at: string, score: float, max_score: float, overall_skill_score: ?int}>|null
+     */
+    private function othersInCourse(User $user, TestResult $r): ?Collection
+    {
         $test = $r->attempt?->test;
         if (! $test) {
             return null;
         }
         [$column, $courseId] = $test->class_id ? ['tests.class_id', $test->class_id] : ['tests.entrance_exam_id', $test->entrance_exam_id];
 
-        $rows = DB::table('test_results')->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
+        return $this->courseResults["{$user->id}|{$column}|{$courseId}"] ??= DB::table('test_results')
+            ->join('test_attempts', 'test_attempts.id', '=', 'test_results.test_attempt_id')
             ->join('tests', 'tests.id', '=', 'test_attempts.test_id')
             ->join('users', 'users.id', '=', 'test_results.user_id')
             ->where($column, $courseId)
             ->where('test_results.user_id', '!=', $user->id)
             ->where('users.role', User::ROLE_STUDENT)
-            ->where('test_results.created_at', '<=', $r->created_at)
-            ->get(['test_results.score', 'test_results.max_score']);
-
-        return $rows->isEmpty() ? null : round((float) $rows->avg(fn ($x) => $x->max_score ? max(0, (float) $x->score) / $x->max_score * 100 : 0), 1);
+            ->get(['test_results.id', 'test_results.user_id', 'test_results.created_at', 'test_results.score', 'test_results.max_score', 'test_results.overall_skill_score']);
     }
 
     /** @return Collection<int, TestResult> oldest first */

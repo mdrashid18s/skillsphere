@@ -1,6 +1,5 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import { FileQuestion } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
@@ -9,10 +8,11 @@ import { RequirePermission } from "@/components/admin/AdminShell";
 import { QuestionEditor } from "@/components/admin/QuestionEditor";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 /** Question bank → Edit question: the full-page editor with the saved question. */
 export default function EditQuestionPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteParams<{ id: string }>();
   const { href } = useSite();
   const data = useAsync(async () => {
     const [catalog, question] = await Promise.all([adminService.catalog(), adminService.question(id)]);
@@ -33,7 +33,7 @@ export default function EditQuestionPage() {
       ) : data.error ? (
         <ErrorState message={data.error.message} onRetry={data.reload} />
       ) : (
-        <CardSkeleton lines={10} />
+        <CardSkeleton label="Loading question…" lines={10} />
       )}
     </RequirePermission>
   );

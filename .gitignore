@@ -24,3 +24,8 @@ backend/storage/app/public/questions/
 Thumbs.db
 .vscode/
 .idea/
+
+# Shared-hosting build (deploy/make-build.ps1): its output and this computer's settings
+/build/
+deploy/hosting.env
+deploy/server.env

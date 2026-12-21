@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, ChevronLeft, ChevronRight, Eye, Grid3X3, Send, X } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
@@ -19,6 +18,7 @@ import { QuestionView } from "@/components/test/QuestionView";
 import type { AnswerState, OptionKey } from "@/types/test";
 import { toggleKey } from "@/utils/answerKeys";
 import { cn } from "@/utils/cn";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 /**
  * Admin → Manage Tests → Preview: the test screen exactly as students will see it (same questions, order,
@@ -37,9 +37,9 @@ export default function ManagedTestPreviewPage() {
 }
 
 function Preview() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteParams<{ id: string }>();
   const data = useAsync(() => managedTestService.preview(id), [id]);
-  const back = `/super-admin/tests/${id}`;
+  const back = `/dashboard/tests/${id}`;
 
   const [answers, setAnswers] = useState<AnswerState[]>([]);
   const [current, setCurrent] = useState(0);

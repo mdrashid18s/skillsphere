@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <LegalPage
       title="Privacy policy"
       updated="27 November 2026"
-      intro="What we collect when you use SkillSphere, why we need it, and the choices you have."
+      intro="What we collect and why."
       sections={[
         {
           title: "What we collect",

@@ -14,6 +14,7 @@ import { DEMO_MODE } from "@/utils/config";
 import { resetDb } from "@/services/demo/db";
 import { tokenStore } from "@/services/http";
 import { ChangePasswordCard } from "@/components/common/ChangePasswordCard";
+import { withBase } from "@/utils/paths";
 
 interface Prefs {
   emailResults: boolean;
@@ -25,15 +26,15 @@ const DEFAULTS: Prefs = { emailResults: true, weeklyDigest: false, streakReminde
 
 function Toggle({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: string; description: string }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-6 py-4">
-      <span>
-        <span className="block text-sm font-semibold text-navy-900">{label}</span>
-        <span className="mt-0.5 block text-sm text-navy-500">{description}</span>
+    <label className="flex cursor-pointer items-center justify-between gap-3 py-2 sm:py-2.5">
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold text-navy-900 sm:text-sm">{label}</span>
+        <span className="block text-xs text-navy-500">{description}</span>
       </span>
-      <span className="relative mt-1 inline-flex shrink-0">
+      <span className="relative inline-flex shrink-0">
         <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-        <span className="h-6 w-11 rounded-full bg-navy-200 transition peer-checked:bg-primary-700 peer-focus-visible:ring-4 peer-focus-visible:ring-primary-100" />
-        <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
+        <span className="h-5 w-9 rounded-full bg-navy-200 transition peer-checked:bg-primary-700 peer-focus-visible:ring-4 peer-focus-visible:ring-primary-100" />
+        <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
       </span>
     </label>
   );
@@ -72,24 +73,24 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Password, email notifications and app preferences." />
-      <div className="grid max-w-3xl gap-6">
+      <PageHeader title="Settings" description="Password and emails" />
+      <div className="grid max-w-3xl gap-3">
         {!DEMO_MODE && (
           <div id="password" className="scroll-mt-24">
-            <ChangePasswordCard />
+            <ChangePasswordCard compact />
           </div>
         )}
-        <Card>
-          <CardHeader title="Email notifications" subtitle="Saved on your account and sent to the email you signed up with." action={<Bell className="h-5 w-5 text-navy-400" />} />
+        <Card className="rounded-xl sm:rounded-2xl">
+          <CardHeader title="Email notifications" subtitle="Sent by email" action={<Bell className="h-4 w-4 text-navy-400" />} />
           <CardBody className="divide-y divide-navy-100 pt-1">
-            <Toggle checked={prefs.emailResults} onChange={(v) => void update({ emailResults: v })} label="Email me my results" description="Score, percentage and what to practise next, after each test you submit." />
-            <Toggle checked={prefs.streakReminders} onChange={(v) => void update({ streakReminders: v })} label="Streak reminders" description="Remind me before my active practice streak expires so I don't break a run." />
-            <Toggle checked={prefs.weeklyDigest} onChange={(v) => void update({ weeklyDigest: v })} label="Weekly progress digest" description="Every Monday morning: your tests, scores and topics to practise from the last 7 days." />
+            <Toggle checked={prefs.emailResults} onChange={(v) => void update({ emailResults: v })} label="Email me my results" description="After each test" />
+            <Toggle checked={prefs.streakReminders} onChange={(v) => void update({ streakReminders: v })} label="Streak reminders" description="Before streak ends" />
+            <Toggle checked={prefs.weeklyDigest} onChange={(v) => void update({ weeklyDigest: v })} label="Weekly progress digest" description="Every Monday morning" />
           </CardBody>
         </Card>
         {DEMO_MODE && (
           <Card>
-            <CardHeader title="Demo data" subtitle="Demo mode keeps all accounts and tests in this browser only." />
+            <CardHeader title="Demo data" subtitle="Browser-only demo" />
             <CardBody>
               <Button variant="outline" leftIcon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmReset(true)}>
                 Reset demo data
@@ -114,7 +115,7 @@ export default function SettingsPage() {
               onClick={() => {
                 resetDb();
                 tokenStore.clear();
-                window.location.href = href("/signin");
+                window.location.href = withBase(href("/signin"));
               }}
             >
               Reset data

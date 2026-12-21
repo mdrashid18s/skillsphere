@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, BookmarkCheck, Check, Plus, RotateCcw, Save, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react";
 import type { StaffMember, StaffMeta, StaffRoleItem } from "@/types/admin";
@@ -33,7 +33,7 @@ const copy = (a: AccessMap): AccessMap => Object.fromEntries(Object.entries(a).m
  * 3) the sections they may open and, in each, what they may do — View, Add, Update, Delete.
  * Choosing a role fills in its usual access; anything can then be changed. The server checks the same rules.
  */
-export function MemberAccessForm({ meta, member }: { meta: StaffMeta; member?: StaffMember }) {
+export function MemberAccessForm({ meta, member, summary }: { meta: StaffMeta; member?: StaffMember; summary?: ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const { href } = useSite();
@@ -223,16 +223,17 @@ export function MemberAccessForm({ meta, member }: { meta: StaffMeta; member?: S
       }}
     >
       <PageHeader
-        title={editing ? `Access for ${member.name}` : "Add a team member"}
-        description={editing ? `${member.email} · +91 ${member.mobile}` : "Choose a role, fill in their details, then choose what they can open and do."}
+        title={editing ? member.name : "Add a team member"}
+        description={editing ? "Their details, sign-in, and what they can open and do." : "Choose a role, fill in their details, then choose what they can open and do."}
         action={
           <ButtonLink href={href("/team")} variant="outline" leftIcon={<ArrowLeft />}>
-            Back to Team
+            Back
           </ButtonLink>
         }
       />
 
       <div className="space-y-6">
+        {summary}
         {/* 1. Role */}
         <Card>
           <CardHeader title="1. Role" subtitle="Choose a role — it fills in its usual access below, and you can change any of it. Need another kind of job? Add a new role." />

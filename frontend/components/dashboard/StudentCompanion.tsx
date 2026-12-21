@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, X } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { withBase } from "@/utils/paths";
 
 export interface CompanionCharacter {
   id: string;
@@ -239,7 +240,7 @@ export function StudentCompanion() {
         <div className="relative flex h-[190px] w-[125px] items-end justify-center sm:h-[220px] sm:w-[145px]">
           {/* Character standing full body as a transparent PNG */}
           <img
-            src={companion.image}
+            src={withBase(companion.image)}
             alt={companion.name}
             className={cn(
               "h-full w-full object-contain object-bottom drop-shadow-[0_10px_16px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105",
@@ -348,7 +349,7 @@ export function StudentCompanion() {
                       {/* Full Body Standing Image */}
                       <div className="relative flex h-44 w-full items-end justify-center overflow-hidden rounded-xl bg-navy-950/80 p-1">
                         <img
-                          src={item.image}
+                          src={withBase(item.image)}
                           alt={item.name}
                           className={cn(
                             "h-full w-full object-contain drop-shadow-md transition-transform duration-200 group-hover:scale-105",

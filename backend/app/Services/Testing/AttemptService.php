@@ -57,14 +57,23 @@ class AttemptService
         return $attempt;
     }
 
+    /**
+     * There is no resuming a test: one still running when the student starts another was left
+     * (tab closed, app killed, went back), so it ends now as "left the screen".
+     */
+    private function endAbandoned(User $user): void
+    {
+        if ($existing = $this->active($user)) {
+            $this->submit($existing, true, true);
+        }
+    }
+
     public function startCurated(User $user, Test $test): TestAttempt
     {
         return DB::transaction(function () use ($user, $test) {
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
-            if ($existing = $this->active($user)) {
-                throw new ApiException(409, 'You already have a test in progress.', 'attempt_in_progress', ['attemptId' => [$existing->public_id]]);
-            }
+            $this->endAbandoned($user);
 
             $package = app(CentralizedTestService::class)->authorizeStudentStart($user, $test);
             $questions = $test->curatedQuestions()
@@ -146,9 +155,7 @@ class AttemptService
             // Serialise concurrent "start" requests for the same student.
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
-            if ($existing = $this->active($user)) {
-                throw new ApiException(409, 'You already have a test in progress.', 'attempt_in_progress', ['attemptId' => [$existing->public_id]]);
-            }
+            $this->endAbandoned($user);
 
             // The practice level comes from the student's marks: the highest one they have opened
             // (medium / hard open after > 75% at the level below in this subject).
@@ -249,7 +256,8 @@ class AttemptService
             'marked_for_review' => $label === null && $marked,
             'visited' => true,
             'time_spent' => max($answer->time_spent, min($timeSpent, $attempt->test->duration_minutes * 60)),
-            'answered_at' => $late ? $answeredAt : now(),
+            // A time-only save of a question still unanswered (moving past it) keeps its answer time.
+            'answered_at' => $label === null && ! $changed ? $answer->answered_at : ($late ? $answeredAt : now()),
         ]);
 
         if ($late) {
@@ -427,21 +435,38 @@ class AttemptService
     /** The student left the test window (tab/app switch or full screen exit). Returns the new count. */
     public function recordFocusLoss(TestAttempt $attempt): int
     {
-        if ($attempt->isInProgress() && ! $attempt->pastAnswerDeadline()) {
-            TestAttempt::query()->whereKey($attempt->id)->where('focus_losses', '<', 65000)->increment('focus_losses');
-            $this->markSeen($attempt);
-
-            // The server enforces the screen lock too: past the course's warnings, the test ends here
-            // even if the browser didn't submit it.
-            $attempt->refresh()->loadMissing('test');
-            $lock = $this->rules->integrity($attempt->test->class_id, $attempt->test->entrance_exam_id);
-            $this->log->record($attempt, 'warning', ['count' => (int) $attempt->focus_losses, 'max' => (int) $lock['max_warnings']]);
-            if ($lock['screen_lock'] && $attempt->focus_losses > $lock['max_warnings']) {
-                $this->submit($attempt, true, true, countLeave: false);
+        return DB::transaction(function () use ($attempt) {
+            /** @var TestAttempt $locked */
+            $locked = TestAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isInProgress() || $locked->pastAnswerDeadline()) {
+                return (int) $locked->focus_losses;
             }
-        }
 
-        return (int) $attempt->fresh()->focus_losses;
+            $locked->loadMissing('test');
+            $lock = $this->rules->integrity($locked->test->class_id, $locked->test->entrance_exam_id);
+            $max = (int) $lock['max_warnings'];
+
+            if ($lock['screen_lock'] && $max > 0 && $locked->focus_losses >= $max) {
+                $this->submit($locked, true, true, countLeave: false);
+
+                return (int) $locked->focus_losses;
+            }
+
+            $next = min(65000, (int) $locked->focus_losses + 1);
+            $locked->forceFill([
+                'focus_losses' => $next,
+                'last_seen_at' => now(),
+            ])->save();
+
+            // Reaching the course's max warnings (e.g. 3/3) ends the test right away on the server,
+            // even if the browser didn't finish submitting.
+            $this->log->record($locked, 'warning', ['count' => $next, 'max' => $max]);
+            if ($lock['screen_lock'] && $next >= $max) {
+                $this->submit($locked, true, true, countLeave: false);
+            }
+
+            return $next;
+        });
     }
 
     /** Auto-submit if the deadline (plus grace) has passed. Returns true if it did. */

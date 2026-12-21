@@ -28,7 +28,13 @@ class ViewAsStudent
         'attempts',
         'leaderboard/overall',
         'subscription',
+        // Test logs → "View result": the result of one of the student's tests.
+        'results/{attempt}',
+        'results/{attempt}/review',
     ];
+
+    /** Result routes that Test logs and Results members may also read as the student. */
+    private const RESULT_ROUTES = ['results/{attempt}', 'results/{attempt}/review'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -39,7 +45,9 @@ class ViewAsStudent
         }
 
         $admin = $request->user();
-        if (! $admin?->hasAccess('students')) {
+        // A test's result is also opened from Test logs and Results, by members who can see those.
+        $sections = in_array($uri, self::RESULT_ROUTES, true) ? ['students', 'test_logs', 'results'] : ['students'];
+        if (! $admin || ! collect($sections)->contains(fn (string $s) => $admin->hasAccess($s))) {
             throw new ApiException(403, 'You do not have permission to perform this action.', 'forbidden');
         }
         if (! $request->isMethod('GET')) {

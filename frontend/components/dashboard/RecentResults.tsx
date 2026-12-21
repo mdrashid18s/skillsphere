@@ -61,15 +61,26 @@ function ScoreProgressCircle({ pct, inProgress }: { pct: number; inProgress: boo
   );
 }
 
-export function RecentResults({ items }: { items: AttemptListItem[] }) {
+/** `cards`: each test its own card with a small gap (My Tests); otherwise rows with dividers inside a card. */
+export function RecentResults({ items, cards = false }: { items: AttemptListItem[]; cards?: boolean }) {
   const { href } = useSite();
   return (
-    <ul className="divide-y divide-navy-100">
+    <ul className={cards ? "space-y-2" : "divide-y divide-navy-100"}>
       {items.map((r) => {
         const pct = r.maxScore > 0 ? (Math.max(0, r.score) / r.maxScore) * 100 : 0;
         return (
-          <li key={r.id}>
-            <Link href={href(r.status === "in_progress" ? `/test/${r.id}` : `/results/${r.id}`)} className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-3 sm:gap-4 transition hover:bg-navy-50/70">
+          <li key={r.id} className={cards ? "rounded-2xl border border-navy-100 bg-white shadow-card transition hover:border-navy-200" : undefined}>
+            {/* A test still running is shown but not opened from here: there is no resuming. */}
+            <Link
+              href={r.status === "in_progress" ? "#" : href(`/results/${r.id}`)}
+              onClick={r.status === "in_progress" ? (e) => e.preventDefault() : undefined}
+              aria-disabled={r.status === "in_progress" || undefined}
+              className={
+                cards
+                  ? "group flex items-center gap-3 rounded-2xl p-3 transition hover:bg-navy-50/50 sm:gap-4 sm:px-4"
+                  : "group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-navy-50/70 sm:gap-4"
+              }
+            >
               <ScoreProgressCircle pct={pct} inProgress={r.status === "in_progress"} />
               <div className="min-w-0 flex-1">
                 <p className="break-words text-sm font-semibold leading-snug text-navy-900 sm:line-clamp-1">{r.title}</p>

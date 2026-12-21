@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+
 import { AnimatePresence, motion } from "framer-motion";
 import { LayoutDashboard, LogIn, LogOut, Menu, PlayCircle, Settings, ShieldCheck, UserRound, X } from "lucide-react";
 import { Logo } from "@/components/common/Logo";
@@ -10,7 +11,7 @@ import { Button, ButtonLink } from "@/components/common/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuthModal } from "@/contexts/AuthModalContext";
 import { useLandingLinks } from "@/contexts/SiteContext";
-import { greetingName } from "@/utils/format";
+import { formatStudentId, greetingName } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { LanguageMenu } from "@/components/common/PreferenceControls";
 import { AccountMenu, type MenuEntry } from "@/components/common/PortalChrome";
@@ -30,20 +31,26 @@ export function Navbar() {
     { href: links.about, label: "About", title: "Why Students Trust SkillSphere Online Test Portal" },
     { href: links.contact, label: "Contact Us", title: "Contact SkillSphere Support Team" },
   ];
-  const appHome = user && user.role !== "student" ? "/super-admin" : links.dashboard;
+  const appHome = user && user.role !== "student" ? "/dashboard" : links.dashboard;
   const authed = status === "authenticated" && !!user;
   // While the saved session is being checked, keep the space but show nothing (no Sign In flash).
   const checking = status === "loading";
 
   const accountEntries: MenuEntry[] = user
-    ? [
-        { label: "Dashboard", icon: LayoutDashboard, href: appHome },
-        { label: "Start a Test", icon: PlayCircle, href: "/test/start" },
-        { label: "My Profile", icon: UserRound, href: "/profile" },
-        { label: "Settings", icon: Settings, href: "/dashboard/settings" },
-        ...(user.role !== "student" ? [{ label: "Admin Panel", icon: ShieldCheck, href: "/super-admin" }] : []),
-        { label: "Sign Out", icon: LogOut, danger: true, onSelect: () => void signout() },
-      ]
+    ? user.role === "student"
+      ? [
+          { label: "Dashboard", icon: LayoutDashboard, href: appHome },
+          { label: "Start a Test", icon: PlayCircle, href: "/test/start" },
+          { label: "My Profile", icon: UserRound, href: "/profile" },
+          { label: "Settings", icon: Settings, href: "/dashboard/settings" },
+          { label: "Sign Out", icon: LogOut, danger: true, onSelect: () => void signout() },
+        ]
+      : [
+          { label: "Dashboard", icon: ShieldCheck, href: "/dashboard" },
+          { label: "My Profile", icon: UserRound, href: "/dashboard/profile" },
+          { label: "Account", icon: Settings, href: "/dashboard/account" },
+          { label: "Sign Out", icon: LogOut, danger: true, onSelect: () => void signout() },
+        ]
     : [];
 
   // The selected link is the current page; class and exam pages count as "Explore Courses".
@@ -106,7 +113,8 @@ export function Navbar() {
           ) : authed && user ? (
             <AccountMenu
               name={user.name}
-              email={user.email}
+              idBadge={user.role === "student" ? formatStudentId(user.code) : undefined}
+              email={user.role === "student" ? undefined : user.email}
               role={user.role === "student" ? "Student" : (user.roleName ?? "Super Admin")}
               entries={accountEntries}
               dark={onDark}
@@ -141,7 +149,8 @@ export function Navbar() {
           ) : authed && user ? (
             <AccountMenu
               name={user.name}
-              email={user.email}
+              idBadge={user.role === "student" ? formatStudentId(user.code) : undefined}
+              email={user.role === "student" ? undefined : user.email}
               role={user.role === "student" ? "Student" : (user.roleName ?? "Super Admin")}
               entries={accountEntries}
               dark={onDark}
@@ -186,8 +195,15 @@ export function Navbar() {
                   <div className="space-y-1">
                     <div className="mb-2 flex items-center gap-3 rounded-xl bg-navy-50 p-3">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-navy-900">{user.name}</p>
-                        <p className="truncate text-xs text-navy-500">{user.email}</p>
+                        <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
+                          <span className="truncate">{user.name}</span>
+                          {user.role === "student" && (
+                            <span translate="no" className="shrink-0 font-mono text-[10.5px] font-medium text-navy-400">
+                              ({formatStudentId(user.code)})
+                            </span>
+                          )}
+                        </p>
+                        {user.role !== "student" && <p className="truncate text-xs text-navy-500">{user.email}</p>}
                       </div>
                     </div>
                     {accountEntries.map((e) =>

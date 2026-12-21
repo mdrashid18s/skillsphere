@@ -15,9 +15,13 @@ interface Props {
   size?: "sm" | "md" | "lg";
   /** Prevent closing by backdrop/Escape (e.g. while submitting). */
   locked?: boolean;
+  /** A small control beside the title (e.g. "Reset" in a filter sheet). */
+  action?: ReactNode;
+  /** Phones: a grab bar on top, so it reads as a bottom sheet. */
+  handle?: boolean;
 }
 
-export function Modal({ open, onClose, title, description, children, footer, size = "md", locked }: Props) {
+export function Modal({ open, onClose, title, description, children, footer, size = "md", locked, action, handle }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
 
@@ -72,21 +76,23 @@ export function Modal({ open, onClose, title, description, children, footer, siz
               size === "lg" && "sm:max-w-3xl",
             )}
           >
-            <div className="flex shrink-0 items-start justify-between gap-3 px-4 pt-5 sm:gap-4 sm:px-6 sm:pt-6">
+            {handle && <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-navy-200 sm:hidden" />}
+            <div className={cn("flex shrink-0 items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-4", handle && "max-sm:pt-2.5")}>
               <div className="min-w-0">
                 <h2 id="modal-title" className="break-words font-display text-lg font-semibold text-navy-900">
                   {title}
                 </h2>
-                {description && <div className="mt-1 break-words text-sm text-navy-500">{description}</div>}
+                {description && <div className="mt-0.5 break-words text-sm text-navy-500">{description}</div>}
               </div>
+              {action && <div className="ml-auto shrink-0 self-center">{action}</div>}
               {!locked && (
                 <button onClick={onClose} className="-mr-1 shrink-0 rounded-lg p-1.5 text-navy-400 hover:bg-navy-50 hover:text-navy-700" aria-label="Close dialog">
                   <X className="h-5 w-5" />
                 </button>
               )}
             </div>
-            {children && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>}
-            {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-navy-100 px-4 py-3 sm:flex-row sm:justify-end sm:px-6 sm:py-4">{footer}</div>}
+            {children && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-3.5">{children}</div>}
+            {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-navy-100 px-4 py-2.5 sm:flex-row sm:justify-end sm:px-5 sm:py-3">{footer}</div>}
           </motion.div>
         </div>
       )}

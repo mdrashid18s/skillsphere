@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\Question;
 use App\Models\QuestionType;
+use App\Models\Subject;
 use App\Models\Topic;
 use App\Services\Scoring\AnswerMarker;
 use App\Support\HtmlSanitizer;
@@ -128,6 +129,13 @@ class QuestionRequest extends FormRequest
         return [function (Validator $v) {
             if ($v->errors()->isNotEmpty()) {
                 return;
+            }
+            $subject = Subject::query()->find($this->integer('subjectId'));
+            $ownerMatches = $subject && ($this->input('category') === 'class'
+                ? (int) $subject->class_id === $this->integer('classId')
+                : (int) $subject->entrance_exam_id === $this->integer('examId'));
+            if (! $ownerMatches) {
+                $v->errors()->add('subjectId', 'This subject does not belong to the selected class or exam.');
             }
             if (Topic::query()->whereKey($this->integer('topicId'))->value('subject_id') !== $this->integer('subjectId')) {
                 $v->errors()->add('topicId', 'This topic does not belong to the selected subject.');

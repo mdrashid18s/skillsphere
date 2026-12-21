@@ -3,6 +3,7 @@ import type { AttemptListItem, SaveAnswerPayload, SaveAnswerResponse, TestAttemp
 import type { TestResult } from "@/types/result";
 import { DEMO_MODE } from "@/utils/config";
 import { http } from "./http";
+import { invalidateSubscriptionCache } from "./subscription.service";
 import { demoTests } from "./demo/api";
 
 export const testService = {
@@ -14,21 +15,23 @@ export const testService = {
   },
 
   /** POST /attempts – server generates the adaptive paper and fixes started_at / expires_at. */
-  start: (sel: TestSelection): Promise<TestAttempt> =>
-    DEMO_MODE
-      ? demoTests.start(sel)
-      : http.post("/attempts", {
-          category: sel.category,
-          class_id: sel.classId,
-          board_id: sel.boardId,
-          exam_id: sel.examId,
-          subject_id: sel.subjectId,
-          // Topic test: the whole topic. Practice test: whole subject. PYQ: previous year questions (+ optional year).
-          topic_id: sel.mode === "practice" || sel.mode === "pyq" ? undefined : sel.topicId,
-          mode: sel.mode === "practice" || sel.mode === "pyq" ? sel.mode : "topic",
-          level: sel.mode === "practice" ? (sel.level ?? "easy") : undefined,
-          year: sel.mode === "pyq" && sel.year && sel.year !== "all" ? Number(sel.year) : undefined,
-        }),
+  start: async (sel: TestSelection): Promise<TestAttempt> => {
+    if (DEMO_MODE) return demoTests.start(sel);
+    const attempt = await http.post<TestAttempt>("/attempts", {
+      category: sel.category,
+      class_id: sel.classId,
+      board_id: sel.boardId,
+      exam_id: sel.examId,
+      subject_id: sel.subjectId,
+      // Topic test: the whole topic. Practice test: whole subject. PYQ: previous year questions (+ optional year).
+      topic_id: sel.mode === "practice" || sel.mode === "pyq" ? undefined : sel.topicId,
+      mode: sel.mode === "practice" || sel.mode === "pyq" ? sel.mode : "topic",
+      level: sel.mode === "practice" ? (sel.level ?? "easy") : undefined,
+      year: sel.mode === "pyq" && sel.year && sel.year !== "all" ? Number(sel.year) : undefined,
+    });
+    invalidateSubscriptionCache();
+    return attempt;
+  },
 
   /** GET /attempts/active – the student's in-progress attempt, if any. */
   active: (): Promise<TestAttempt | null> => (DEMO_MODE ? demoTests.active() : http.get("/attempts/active")),
@@ -48,8 +51,12 @@ export const testService = {
         }, { timeout: 8000 }),
 
   /** POST /attempts/{id}/submit — reason "left_window": the student left the test screen. */
-  submit: (id: string, reason?: "left_window"): Promise<TestResult> =>
-    DEMO_MODE ? demoTests.submit(id) : http.post(`/attempts/${id}/submit`, reason ? { reason } : undefined, { keepalive: !!reason }),
+  submit: async (id: string, reason?: "left_window"): Promise<TestResult> => {
+    if (DEMO_MODE) return demoTests.submit(id);
+    const res = await http.post<TestResult>(`/attempts/${id}/submit`, reason ? { reason } : undefined, { keepalive: !!reason });
+    invalidateSubscriptionCache();
+    return res;
+  },
 
   /** GET /attempts – the student's history. */
   /** `viewAs`: an admin reading one student's tests (every course, read-only). */

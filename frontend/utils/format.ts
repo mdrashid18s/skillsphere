@@ -16,6 +16,15 @@ export function formatDuration(totalSeconds: number): string {
   return sec === 0 ? `${m}m` : `${m}m ${sec}s`;
 }
 
+/** Time taken, spelt out: 52 → "52 sec", 144 → "2 min 24 sec", 3720 → "1 hr 2 min". */
+export function formatSpan(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  if (s < 60) return `${s} sec`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} sec` : `${s / 60} min`;
+  const m = Math.floor((s % 3600) / 60);
+  return `${Math.floor(s / 3600)} hr${m ? ` ${m} min` : ""}`;
+}
+
 /** A test's time limit: "45 min", "2 hr", "1 hr 30 min". */
 export function formatMinutes(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
@@ -100,4 +109,16 @@ export function greeting(date = new Date()): string {
 
 export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
+}
+
+/**
+ * The student number shown beside a name ("SS-0005"). Pass the `code` / `userCode` / `studentCode` the API
+ * sends — ids themselves arrive encrypted (an id token gives "", never a made-up number).
+ */
+export function formatStudentId(code: string | number | null | undefined): string {
+  if (code === null || code === undefined || code === "") return "";
+  const raw = String(code).trim();
+  if (/^ss-\d+$/i.test(raw)) return raw.toUpperCase();
+  if (/^\d+$/.test(raw)) return `SS-${raw.padStart(4, "0")}`;
+  return "";
 }

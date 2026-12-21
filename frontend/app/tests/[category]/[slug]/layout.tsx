@@ -52,6 +52,19 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   return pageMetadata({ title: "Practice Tests", path, noindex: true });
 }
 
+/**
+ * Static build (deploy/make-build.ps1): every class and exam page is built ahead from the catalog on
+ * the build machine (BUILD_API_URL). A class or exam added later needs a new build to get its page.
+ * The Node server renders them when asked.
+ */
+export async function generateStaticParams({ params }: { params: { category: string } }) {
+  if (!process.env.STATIC_EXPORT) return [];
+  const c = await fetchCatalog();
+  const slugs = params.category === "entrance" ? (c?.exams ?? []).map((e) => e.slug) : params.category === "class" ? (c?.classes ?? []).map((x) => x.slug) : [];
+  if (!slugs.length) throw new Error(`Static build: no ${params.category} pages - is the API at BUILD_API_URL running?`);
+  return slugs.map((slug) => ({ slug }));
+}
+
 export default function TestsDetailLayout({ children }: { children: React.ReactNode }) {
   return children;
 }

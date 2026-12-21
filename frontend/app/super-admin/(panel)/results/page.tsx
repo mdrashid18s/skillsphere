@@ -2,18 +2,21 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/hooks/useNavRouter";
 import { ChevronRight, ClipboardCheck } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { catalogService } from "@/services/catalog.service";
 import type { AdminResultStudent } from "@/types/admin";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { SearchInput, selectSm } from "@/components/admin/DataTable";
+import { SelectMenu } from "@/components/common/SelectMenu";
+import { usePageSearch } from "@/contexts/PageSearchContext";
+import { formatStudentId } from "@/utils/format";
 import { RankArt } from "@/components/performance/PerformanceSummary";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { Avatar } from "@/components/common/Avatar";
+import { StudentIdBadge } from "@/components/common/Badge";
 import { PlanCount } from "@/components/admin/PlanCount";
 import { Card } from "@/components/common/Card";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -44,7 +47,7 @@ export default function AdminResultsPage() {
   const { data: catalogClasses } = useAsync(() => catalogService.classes().catch(() => []), []);
   const { data: catalogExams } = useAsync(() => catalogService.exams().catch(() => []), []);
 
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search student name, ID, plan, email or phone");
   const [track, setTrack] = useState<"all" | "class" | "entrance">("all");
   const [scope, setScope] = useState("all");
 
@@ -75,7 +78,7 @@ export default function AdminResultsPage() {
       .filter(({ student: r, shownRank }) => {
         if (track !== "all" && !shownRank) return false;
         if (!term) return true;
-        return `${r.name} ${r.email} ${r.mobile ?? ""} ${r.plans.join(" ")} ${r.courses.join(" ")} ${shownRank ? `#${shownRank.position} ${shownRank.courseName ?? ""}` : ""}`
+        return `${r.name} ${formatStudentId(r.userCode)} ${r.email} ${r.mobile ?? ""} ${r.plans.join(" ")} ${r.courses.join(" ")} ${shownRank ? `#${shownRank.position} ${shownRank.courseName ?? ""}` : ""}`
           .toLowerCase()
           .includes(term);
       })
@@ -93,61 +96,59 @@ export default function AdminResultsPage() {
 
   return (
     <RequirePermission perm="results">
-      <PageHeader title="Test results" description="Select a student to see every test they submitted and detailed scores." />
+      <PageHeader title="Test results" description="Pick a student to see their results." />
       <Card>
-        <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <SearchInput value={q} onChange={setQ} placeholder="Search student name, plan, email or phone" />
-          {/* Phones: the filters sit two per row under the search box. */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>select:only-child]:col-span-2 [&_select]:w-full [&_select]:min-w-0 sm:[&_select]:w-auto">
-            <select
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-navy-100 p-3 sm:p-4">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>div:only-child]:col-span-2">
+            <SelectMenu
+              size="sm"
               value={track}
-              onChange={(e) => {
-                setTrack(e.target.value as "all" | "class" | "entrance");
+              onChange={(v) => {
+                setTrack(v as "all" | "class" | "entrance");
                 setScope("all");
               }}
-              className={selectSm}
-              aria-label="Filter by course type"
-            >
-              <option value="all">Class &amp; Entrance</option>
-              <option value="class">Class</option>
-              <option value="entrance">Entrance</option>
-            </select>
+              ariaLabel="Filter by course type"
+              className="w-full sm:w-40"
+              options={[
+                { value: "all", label: "Class & Entrance" },
+                { value: "class", label: "Class" },
+                { value: "entrance", label: "Entrance" },
+              ]}
+            />
 
             {track === "class" && (
-              <select
+              <SelectMenu
+                size="sm"
+                align="right"
                 value={scope}
-                onChange={(e) => setScope(e.target.value)}
-                className={selectSm}
-                aria-label="Filter by specific class"
-              >
-                <option value="all">All classes</option>
-                {classOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={setScope}
+                ariaLabel="Filter by specific class"
+                className="w-full sm:w-36"
+                options={[
+                  { value: "all", label: "All classes" },
+                  ...classOptions.map((c) => ({ value: c, label: c })),
+                ]}
+              />
             )}
 
             {track === "entrance" && (
-              <select
+              <SelectMenu
+                size="sm"
+                align="right"
                 value={scope}
-                onChange={(e) => setScope(e.target.value)}
-                className={selectSm}
-                aria-label="Filter by specific entrance exam"
-              >
-                <option value="all">All entrance exams</option>
-                {examOptions.map((ex) => (
-                  <option key={ex} value={ex}>
-                    {ex}
-                  </option>
-                ))}
-              </select>
+                onChange={setScope}
+                ariaLabel="Filter by specific entrance exam"
+                className="w-full sm:w-44"
+                options={[
+                  { value: "all", label: "All entrance exams" },
+                  ...examOptions.map((ex) => ({ value: ex, label: ex })),
+                ]}
+              />
             )}
           </div>
         </div>
         {loading ? (
-          <CardSkeleton lines={6} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading results…" lines={6} className="border-0 shadow-none" />
         ) : error ? (
           <div className="p-4">
             <ErrorState message={error.message} onRetry={reload} />
@@ -156,12 +157,31 @@ export default function AdminResultsPage() {
           <EmptyState icon={<ClipboardCheck className="h-5 w-5" />} title="No results match" description="Try another class, entrance exam or search term." className="m-4" />
         ) : (
           <>
-          <div className="stack-table overflow-x-auto">
+          {/* Phones and tablets (< lg): compact single-line rows (name + ID); full details open on tap. */}
+          <ul className="divide-y divide-navy-100 border-y border-navy-100 lg:hidden">
+            {pager.items.map(({ student: r }) => {
+              const detailHref = `/dashboard/results/students/${r.userId}`;
+              return (
+                <li key={r.userId}>
+                  <Link href={detailHref} className="flex items-center justify-between gap-2 px-3 py-2.5 transition active:bg-primary-50/70">
+                    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 leading-tight">
+                      <span className="truncate text-sm font-semibold capitalize text-navy-900">{r.name}</span>
+                      <StudentIdBadge id={r.userCode} />
+                    </p>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-navy-300" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-navy-100 text-left text-xs font-semibold uppercase tracking-wider text-navy-400">
                   <th className="px-4 py-3">Rank</th>
                   <th className="px-4 py-3">Student</th>
+                  <th className="px-4 py-3">ID</th>
                   <th className="px-4 py-3">Plan</th>
                   <th className="px-4 py-3">Email</th>
                   <th className="px-4 py-3">Phone</th>
@@ -170,7 +190,7 @@ export default function AdminResultsPage() {
               </thead>
               <tbody className="divide-y divide-navy-100">
                 {pager.items.map(({ student: r, shownRank }) => {
-                  const detailHref = `/super-admin/results/students/${r.userId}`;
+                  const detailHref = `/dashboard/results/students/${r.userId}`;
                   return (
                     <tr
                       key={r.userId}
@@ -198,8 +218,11 @@ export default function AdminResultsPage() {
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <Avatar name={r.name} size="sm" />
-                          <span className="font-semibold text-navy-900">{r.name}</span>
+                          <span className="font-semibold capitalize text-navy-900">{r.name}</span>
                         </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <StudentIdBadge id={r.userCode} />
                       </td>
                       <td className="px-4 py-3.5">
                         <PlanCount plans={r.plans} />

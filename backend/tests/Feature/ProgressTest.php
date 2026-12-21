@@ -189,6 +189,39 @@ class ProgressTest extends TestCase
         $this->putJson('/api/v1/profile/course', ['category' => 'entrance', 'id' => $jee])->assertUnprocessable();
     }
 
+    public function test_the_classes_and_entrance_sites_each_show_their_own_kind_of_course(): void
+    {
+        $me = $this->withPackages(User::factory()->create());
+        $this->takeTest($me, 10); // a Class 12 test
+        // Switched to NEET on the main site.
+        $me->profile()->updateOrCreate([], ['current_class' => 12, 'target_exam' => 'NEET', 'active_track' => 'exam']);
+        $this->actingAs($me->fresh());
+        $classes = ['Origin' => 'http://class.skillsphere.test:3000'];
+        $entrance = ['Origin' => 'http://entrance.skillsphere.test:3000'];
+
+        // The Classes site shows the class, whatever the switch says; the Entrance site the exam.
+        $this->getJson('/api/v1/progress', $classes)->assertOk()->assertJsonPath('data.course.name', 'Class 12')->assertJsonPath('data.completed', 1);
+        $this->getJson('/api/v1/attempts', $classes)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/progress', $entrance)->assertOk()->assertJsonPath('data.course.name', 'NEET');
+        $this->getJson('/api/v1/attempts', $entrance)->assertOk()->assertJsonCount(0, 'data');
+        // The main site (localhost, or no origin) keeps the switch.
+        $this->getJson('/api/v1/progress')->assertJsonPath('data.course.name', 'NEET');
+        $this->getJson('/api/v1/progress', ['Origin' => 'http://localhost:3000'])->assertJsonPath('data.course.name', 'NEET');
+
+        // The course switch lists, and switches to, only that site's kind.
+        $this->assertSame(['Class 12'], array_column($this->getJson('/api/v1/profile/courses', $classes)->json('data'), 'name'));
+        $this->assertSame(['NEET'], array_column($this->getJson('/api/v1/profile/courses', $entrance)->json('data'), 'name'));
+        $neet = (string) EntranceExam::query()->where('short_name', 'NEET')->value('id');
+        $this->putJson('/api/v1/profile/course', ['category' => 'entrance', 'id' => $neet], $classes)->assertUnprocessable();
+
+        // A test of the other kind can't be started on a section site (checked by the API, not only the page).
+        $this->postJson('/api/v1/attempts', ['category' => 'entrance', 'exam_id' => $neet], $classes)->assertForbidden()->assertJsonPath('code', 'other_section');
+
+        // No exam chosen yet: the Entrance site has no course to show rather than the class.
+        $me->profile()->update(['target_exam' => null, 'active_track' => 'class']);
+        $this->actingAs($me->fresh())->getJson('/api/v1/progress', $entrance)->assertOk()->assertJsonPath('data.course', null);
+    }
+
     public function test_topic_mistakes_list_wrong_and_unanswered_questions_with_the_right_answer(): void
     {
         $me = $this->withPackages(User::factory()->create());

@@ -42,7 +42,7 @@ class ContactMessageReceived extends Notification implements ShouldQueue
             ->line("**Topic:** {$topic}")
             ->line('**Message:**')
             ->line($m->message)
-            ->action('Open messages', rtrim((string) config('app.frontend_url'), '/').'/super-admin/messages')
+            ->action('Open messages', rtrim((string) config('app.frontend_url'), '/').'/dashboard/messages')
             ->line('Reply to this email to answer them directly.');
     }
 }

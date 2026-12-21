@@ -83,6 +83,57 @@ class CartCheckoutTest extends TestCase
         $this->assertEqualsCanonicalizing([$class->name, $exam->name], collect($active)->pluck('planName')->all());
     }
 
+    public function test_the_pages_after_paying_come_from_the_env_on_the_site_the_payment_was_started_on(): void
+    {
+        Http::fake(['api.razorpay.com/*' => Http::response(['id' => 'order_URL1'], 200)]);
+        config([
+            'cors.allowed_origins' => ['http://localhost:3000', 'http://class.skillsphere.test:3000'],
+            'services.razorpay.return_url' => 'http://localhost:3000/thank-you',
+            'services.razorpay.cancel_url' => 'http://localhost:3000/cart',
+            'services.razorpay.callback_url' => 'http://localhost:8010/api/v1/payments/razorpay/callback',
+        ]);
+
+        $this->actingAs($this->student)->postJson('/api/v1/subscription/checkout', ['planIds' => [$this->classPlan(12)->id]], ['Origin' => 'http://class.skillsphere.test:3000'])
+            ->assertCreated()
+            ->assertJsonPath('data.returnUrl', 'http://class.skillsphere.test:3000/thank-you')
+            ->assertJsonPath('data.cancelUrl', 'http://class.skillsphere.test:3000/cart')
+            ->assertJsonPath('data.callbackUrl', 'http://localhost:8010/api/v1/payments/razorpay/callback');
+
+        // Any other address keeps the pages exactly as set; no callback set = Checkout hands the result to the page.
+        config(['services.razorpay.callback_url' => null]);
+        $this->postJson('/api/v1/subscription/checkout', ['planIds' => [$this->examPlan()->id]], ['Origin' => 'https://evil.example'])
+            ->assertCreated()->assertJsonPath('data.returnUrl', 'http://localhost:3000/thank-you')->assertJsonPath('data.callbackUrl', null);
+    }
+
+    public function test_razorpays_redirect_refuses_a_made_up_result_and_sends_a_failure_back_with_the_reason(): void
+    {
+        config(['services.razorpay.return_url' => 'http://localhost:3000/thank-you', 'services.razorpay.cancel_url' => 'http://localhost:3000/cart']);
+        $this->startCheckout('order_CB1');
+        $this->app['auth']->forgetGuards();
+
+        // A made-up signature changes nothing.
+        $this->post('/api/v1/payments/razorpay/callback', ['razorpay_order_id' => 'order_CB1', 'razorpay_payment_id' => 'pay_CB', 'razorpay_signature' => 'forged'])
+            ->assertStatus(303)->assertRedirectContains('http://localhost:3000/cart?payment=failed');
+        $this->assertSame(Subscription::PENDING, Subscription::query()->where('payment_order_id', 'order_CB1')->value('status'));
+
+        // A failed payment: Razorpay posts error[…] with the order in its metadata.
+        $this->post('/api/v1/payments/razorpay/callback', ['error' => ['description' => 'Bank declined', 'metadata' => json_encode(['order_id' => 'order_CB1', 'payment_id' => 'pay_X'])]])
+            ->assertStatus(303)->assertRedirect('http://localhost:3000/cart?payment=failed&reason=Bank+declined&paymentId=pay_X');
+        $this->assertSame(Subscription::CANCELLED, Subscription::query()->where('payment_order_id', 'order_CB1')->value('status'));
+    }
+
+    public function test_razorpays_redirect_after_paying_lands_on_the_return_page_with_the_receipt(): void
+    {
+        config(['services.razorpay.return_url' => 'http://localhost:3000/thank-you', 'services.razorpay.cancel_url' => 'http://localhost:3000/cart']);
+        $this->startCheckout('order_CB2');
+        $this->app['auth']->forgetGuards();
+        $location = $this->post('/api/v1/payments/razorpay/callback', [
+            'razorpay_order_id' => 'order_CB2', 'razorpay_payment_id' => 'pay_CB', 'razorpay_signature' => hash_hmac('sha256', 'order_CB2|pay_CB', 'shh-secret'),
+        ])->assertStatus(303)->headers->get('Location');
+        $this->assertStringStartsWith('http://localhost:3000/thank-you?receipt=', $location);
+        $this->assertSame(Subscription::ACTIVE, Subscription::query()->where('payment_order_id', 'order_CB2')->value('status'));
+    }
+
     /** Payments Razorpay reports for the open order (changed between requests by the tests). */
     private array $razorpayPayments = [];
 

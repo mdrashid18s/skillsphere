@@ -12,6 +12,7 @@ import { BAND } from "@/components/dashboard/SubjectPerformance";
 import { formatOneDecimal } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { NO_TIER_COLOR, tierForRank, type RankTier } from "@/config/rankTiers";
+import { withBase } from "@/utils/paths";
 
 /*
  * Performance page header: overall percentage with its band, the rank tiers (the student's own tier
@@ -31,7 +32,7 @@ export function RankArt({ position, className }: { position: number; className?:
     <span className={cn("block drop-shadow-[0_6px_10px_rgba(0,0,0,0.15)]", className)} aria-hidden>
       {t?.image ? (
         // eslint-disable-next-line @next/next/no-img-element -- small static picture from /public
-        <img src={t.image} alt="" className="h-full w-full select-none object-contain" draggable={false} />
+        <img src={withBase(t.image)} alt="" className="h-full w-full select-none object-contain" draggable={false} />
       ) : (
         <Medal c={t?.color ?? NO_TIER_COLOR} id={`art-${t?.key ?? "none"}`} />
       )}
@@ -85,7 +86,7 @@ export function PerformanceSummary({ p, rank }: { p: Progress; rank: { position:
     <div className="no-hover overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
       <div>
         {/* Overall percentage on the left, the rank (big trophy / medal) on the right. */}
-        <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-danger-50 text-danger-600">
@@ -102,7 +103,7 @@ export function PerformanceSummary({ p, rank }: { p: Progress; rank: { position:
             </div>
             <p
               className={cn(
-                "mt-4 font-display text-[44px] font-extrabold leading-none tabular-nums",
+                "mt-3 font-display text-[36px] font-extrabold leading-none tabular-nums",
                 p.overall ? big : "text-navy-300",
               )}
             >

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Mail } from "lucide-react";
+import { withBase } from "@/utils/paths";
 
 export const metadata: Metadata = { title: "Page not found", robots: { index: false, follow: true } };
 
@@ -85,7 +86,7 @@ export default function NotFound() {
         {/* Illustration */}
         <div className="order-2 mx-auto w-full max-w-[360px] sm:max-w-[460px] lg:order-1 lg:max-w-[600px]">
           <Image
-            src="/illustrations/student-404.png"
+            src={withBase("/illustrations/student-404.png")}
             alt="A confused student with a laptop, looking up at question marks"
             width={805}
             height={830}

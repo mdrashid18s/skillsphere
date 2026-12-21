@@ -2,24 +2,26 @@
 
 import { useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CircleCheck, Download, Loader2, Users } from "lucide-react";
+import { useRouter } from "@/hooks/useNavRouter";
+import { ChevronRight, CircleCheck, Download, Loader2, Users } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
 import { adminSubscriptionService } from "@/services/subscription.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
-import { PageHeader } from "@/components/dashboard/StudentShell";
+import { DataTable } from "@/components/admin/DataTable";
+import { SelectMenu } from "@/components/common/SelectMenu";
+import { usePageSearch } from "@/contexts/PageSearchContext";
+import { formatStudentId } from "@/utils/format";
 import { Card } from "@/components/common/Card";
-import { Badge } from "@/components/common/Badge";
+import { Badge, StudentIdBadge } from "@/components/common/Badge";
 import { Avatar } from "@/components/common/Avatar";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
-import { StudentActions } from "@/components/admin/StudentActions";
+import { PlanCount } from "@/components/admin/PlanCount";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/contexts/ToastContext";
 import { adminReportsService } from "@/services/extras.service";
 
-/** Clicks on a cell's own controls (status, plans, actions) don't open the student's page. */
+/** Clicks on a cell's own controls (status, links) don't open the student's page. */
 const stop = (e: MouseEvent) => e.stopPropagation();
 
 /** All students as a CSV file that opens in Excel. */
@@ -29,6 +31,7 @@ function ExportStudentsButton() {
   return (
     <Button
       variant="outline"
+      size="sm"
       loading={busy}
       leftIcon={<Download className="h-4 w-4" />}
       onClick={async () => {
@@ -42,7 +45,7 @@ function ExportStudentsButton() {
         }
       }}
     >
-      Download Excel (CSV)
+      Export
     </Button>
   );
 }
@@ -51,7 +54,7 @@ export default function AdminStudentsPage() {
   const toast = useToast();
   const { data, loading, error, reload, setData } = useAsync(() => adminService.students(), []);
   const { data: catalog } = useAsync(() => adminService.catalog(), []);
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search students by name, ID or email");
   const [track, setTrack] = useState<"all" | "class" | "entrance">("all");
   const [scope, setScope] = useState("all");
   const [status, setStatus] = useState("all");
@@ -95,7 +98,7 @@ export default function AdminStudentsPage() {
     () =>
       (data ?? []).filter((s) => {
         const t = q.trim().toLowerCase();
-        const matchQ = !t || s.name.toLowerCase().includes(t) || s.email.toLowerCase().includes(t);
+        const matchQ = !t || s.name.toLowerCase().includes(t) || s.email.toLowerCase().includes(t) || formatStudentId(s.code).toLowerCase().includes(t);
         const matchStatus = status === "all" || s.status === status;
         if (!matchQ || !matchStatus) return false;
 
@@ -115,67 +118,82 @@ export default function AdminStudentsPage() {
 
   return (
     <RequirePermission perm="students">
-      <PageHeader title="Students" description="Every registered student. A gold crown means they have a plan. Click a student for their tests, marks, rank, free tests and plans." action={<ExportStudentsButton />} />
-      <Card>
-        <div className="flex flex-col gap-3 border-b border-navy-100 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <SearchInput value={q} onChange={setQ} placeholder="Search name or email" />
-          {/* Phones: the filters sit two per row under the search box. */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <select
+      <div className="mb-3.5 flex items-center justify-between gap-3 sm:mb-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-navy-900 sm:text-[23px]">Students</h1>
+          <p className="mt-0.5 truncate text-[13px] text-navy-400 sm:text-[13.5px]">Registered students, plans and tests.</p>
+        </div>
+        <div className="shrink-0">
+          <ExportStudentsButton />
+        </div>
+      </div>
+      {/* Phones/tablets: no outer box: the filters, then one card per student. Desktop: one card with the table. */}
+      <Card className="max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none">
+        <div className="flex flex-wrap items-center justify-end gap-2 pb-2.5 lg:border-b lg:border-navy-100 lg:p-4">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            <SelectMenu
+              size="sm"
               value={track}
-              onChange={(e) => {
-                setTrack(e.target.value as "all" | "class" | "entrance");
+              onChange={(v) => {
+                setTrack(v as "all" | "class" | "entrance");
                 setScope("all");
               }}
-              className={`${selectSm} w-full min-w-0 sm:w-auto`}
-              aria-label="Filter by Class or Entrance"
-            >
-              <option value="all">Class & Entrance</option>
-              <option value="class">Class</option>
-              <option value="entrance">Entrance</option>
-            </select>
+              ariaLabel="Filter by Class or Entrance"
+              className="w-full sm:w-40"
+              options={[
+                { value: "all", label: "Class & Entrance" },
+                { value: "class", label: "Class" },
+                { value: "entrance", label: "Entrance" },
+              ]}
+            />
 
             {track === "class" && (
-              <select
+              <SelectMenu
+                size="sm"
+                align="right"
                 value={scope}
-                onChange={(e) => setScope(e.target.value)}
-                className={`${selectSm} w-full min-w-0 sm:w-auto`}
-                aria-label="Filter by specific class"
-              >
-                <option value="all">All classes</option>
-                {classOptions.map((lvl) => (
-                  <option key={lvl} value={String(lvl)}>
-                    Class {lvl}
-                  </option>
-                ))}
-              </select>
+                onChange={setScope}
+                ariaLabel="Filter by specific class"
+                className="w-full sm:w-36"
+                options={[
+                  { value: "all", label: "All classes" },
+                  ...classOptions.map((lvl) => ({ value: String(lvl), label: `Class ${lvl}` })),
+                ]}
+              />
             )}
 
             {track === "entrance" && (
-              <select
+              <SelectMenu
+                size="sm"
+                align="right"
                 value={scope}
-                onChange={(e) => setScope(e.target.value)}
-                className={`${selectSm} w-full min-w-0 sm:w-auto`}
-                aria-label="Filter by specific entrance exam"
-              >
-                <option value="all">All entrance exams</option>
-                {examOptions.map((ex) => (
-                  <option key={ex} value={ex}>
-                    {ex}
-                  </option>
-                ))}
-              </select>
+                onChange={setScope}
+                ariaLabel="Filter by specific entrance exam"
+                className="w-full sm:w-44"
+                options={[
+                  { value: "all", label: "All entrance exams" },
+                  ...examOptions.map((ex) => ({ value: ex, label: ex })),
+                ]}
+              />
             )}
 
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${selectSm} w-full min-w-0 sm:w-auto`} aria-label="Filter by status">
-              <option value="all">All students</option>
-              <option value="active">Active</option>
-              <option value="suspended">Inactive</option>
-            </select>
+            <SelectMenu
+              size="sm"
+              align="right"
+              value={status}
+              onChange={setStatus}
+              ariaLabel="Filter by status"
+              className={track === "all" ? "w-full sm:w-36" : "col-span-2 w-full sm:col-span-1 sm:w-36"}
+              options={[
+                { value: "all", label: "All students" },
+                { value: "active", label: "Active" },
+                { value: "suspended", label: "Inactive" },
+              ]}
+            />
           </div>
         </div>
         {loading ? (
-          <CardSkeleton lines={6} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading students…" lines={6} className="border-0 shadow-none" />
         ) : error ? (
           <div className="p-4">
             <ErrorState message={error.message} onRetry={reload} />
@@ -183,26 +201,27 @@ export default function AdminStudentsPage() {
         ) : (
           <DataTable
             dense
+            cards
             rows={rows}
             rowKey={(r) => r.id}
-            onRowClick={(r) => router.push(`/super-admin/students/${r.id}`)}
+            onRowClick={(r) => router.push(`/dashboard/students/${r.id}`)}
             empty={<EmptyState icon={<Users className="h-5 w-5" />} title="No students found" description="Try a different search or filter." />}
             columns={[
               {
                 key: "name",
                 header: "Student",
                 cell: (r) => (
-                  <Link href={`/super-admin/students/${r.id}`} onClick={stop} className="group flex items-center gap-2.5 text-left" title="Open the student's page">
-                    <Avatar name={r.name} size="sm" />
-                    <div className="min-w-0 max-w-[240px] leading-tight">
-                      <p className="flex min-w-0 items-center gap-1.5">
+                  <Link href={`/dashboard/students/${r.id}`} onClick={stop} className="group flex items-center gap-2.5 text-left" title="Open the student's page">
+                    <Avatar name={r.name} size="sm" className="max-lg:hidden" />
+                    <div className="min-w-0 leading-tight lg:max-w-[260px]">
+                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
                         <span className="truncate font-medium capitalize text-navy-900 group-hover:text-royal-700 group-hover:underline">{r.name}</span>
-                        {(r.currentClass || r.targetExam) && (
-                          <span className="shrink-0 rounded bg-navy-50 px-1.5 text-[10px] font-semibold text-navy-500">{[r.currentClass ? `Class ${r.currentClass}` : null, r.targetExam].filter(Boolean).join(" · ")}</span>
-                        )}
+                        <StudentIdBadge id={r.code} className="lg:hidden" />
                       </p>
+                      {/* Mobile cards: only show phone number below name; desktop keeps verified email. */}
+                      <p className="mt-0.5 text-xs tabular-nums text-navy-500 lg:hidden">{r.mobile || "—"}</p>
                       {/* Only OTP-verified students are listed. */}
-                      <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-navy-500" title={`${r.email} · email verified`}>
+                      <p className="mt-0.5 hidden min-w-0 items-center gap-1 text-xs text-navy-500 lg:flex" title={`${r.email} · email verified`}>
                         <span className="truncate">{r.email}</span>
                         <CircleCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Email verified" />
                       </p>
@@ -210,12 +229,20 @@ export default function AdminStudentsPage() {
                   </Link>
                 ),
               },
-              { key: "mobile", header: "Mobile", className: "px-3", cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.mobile || <span className="text-navy-400">—</span>}</span> },
+              {
+                key: "studentId",
+                header: "ID",
+                mobile: "hide",
+                className: "px-3",
+                cell: (r) => <StudentIdBadge id={r.code} />,
+              },
+              { key: "mobile", header: "Mobile", mobile: "hide", className: "px-3", cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.mobile || <span className="text-navy-400">—</span>}</span> },
               // Only the count here: marks, free tests and plan details are on the student's page.
-              { key: "tests", header: "Tests", align: "right", className: "px-3", cell: (r) => <span className="font-semibold text-navy-900">{r.testsTaken}</span> },
+              { key: "tests", header: "Tests", align: "right", mobile: "hide", className: "px-3", cell: (r) => <span className="font-semibold text-navy-900">{r.testsTaken}</span> },
               {
                 key: "status",
                 header: "Status",
+                mobile: "hide",
                 className: "px-3",
                 cell: (r) => {
                   const busy = togglingId === r.id;
@@ -239,28 +266,27 @@ export default function AdminStudentsPage() {
                 },
               },
               {
-                key: "actions",
+                key: "plans",
                 header: "Plan",
                 align: "right",
+                mobile: "hide",
+                className: "px-3",
+                cell: (r) => <PlanCount plans={(r.plans ?? []).map((p) => p.planName)} pending={r.pendingPlans ?? []} />,
+              },
+              {
+                key: "view",
+                header: "",
+                align: "right",
+                mobile: "actions",
+                className: "px-3",
                 cell: (r) => (
-                  // Phone cards: the negative margin lines the button's text up with its label; the tap area stays.
-                  <div onClick={stop} className="-my-1.5 -ml-2 inline-flex align-top md:m-0">
-
-                    <StudentActions
-                      student={r}
-                      showStatus
-                      onChanged={() => {
-                        // Refresh only this student's row (the rest of the table stays as it is).
-                        void adminService
-                          .students()
-                          .then((list) => {
-                            const fresh = list.find((x) => x.id === r.id);
-                            if (fresh) setData((prev) => (prev ?? []).map((x) => (x.id === r.id ? fresh : x)));
-                          })
-                          .catch(() => {});
-                      }}
-                    />
-                  </div>
+                  <Link
+                    href={`/dashboard/students/${r.id}`}
+                    onClick={stop}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold text-royal-700 hover:bg-royal-50"
+                  >
+                    View profile <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                  </Link>
                 ),
               },
             ]}

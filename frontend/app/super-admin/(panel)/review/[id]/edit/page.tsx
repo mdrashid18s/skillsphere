@@ -1,6 +1,5 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import { FileQuestion, Lock } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { adminService } from "@/services/admin.service";
@@ -9,13 +8,14 @@ import { RequirePermission } from "@/components/admin/AdminShell";
 import { QuestionEditor } from "@/components/admin/QuestionEditor";
 import { ButtonLink } from "@/components/common/Button";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 /**
  * Review Questions → Edit: the reviewer corrects a question (published or not) in the full editor. A
  * question already used in a test is locked — results refer to it — so it opens read-only here.
  */
 export default function ReviewEditQuestionPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteParams<{ id: string }>();
   const { href } = useSite();
   const data = useAsync(async () => {
     const [catalog, question] = await Promise.all([adminService.catalog(), adminService.reviewQuestion(id)]);
@@ -41,7 +41,7 @@ export default function ReviewEditQuestionPage() {
           <ErrorState message={data.error.message} onRetry={data.reload} />
         )
       ) : (
-        <CardSkeleton lines={10} />
+        <CardSkeleton label="Loading question…" lines={10} />
       )}
     </RequirePermission>
   );

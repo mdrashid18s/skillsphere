@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   ChevronRight,
@@ -29,6 +28,7 @@ import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { PaginationBar, usePagination } from "@/components/common/Pagination";
 import { SERIES } from "@/components/charts/palette";
 import { cn } from "@/utils/cn";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 function BandColumn({
   col,
@@ -205,7 +205,7 @@ function TopicRow({
 
 /** /dashboard/performance/subjects/[id] — one subject: average, topics by band, each against the class average. */
 export default function SubjectProgressPage() {
-  const { subjectId } = useParams<{ subjectId: string }>();
+  const { subjectId } = useRouteParams<{ subjectId: string }>();
   const progress = useAsync(() => insightsService.progress(), []);
   const detail = useAsync(
     () => insightsService.progressSubject(subjectId),
@@ -221,13 +221,13 @@ export default function SubjectProgressPage() {
     <>
       <PageHeader
         title={d ? d.subject.name : "Subject"}
-        description="Every topic you have answered in this subject. Click a topic to see the questions you got wrong or left."
+        description="Topic-wise results"
       />
       <Link
         href="/dashboard/performance"
         className="-mt-2 mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to performance
+        <ArrowLeft className="h-4 w-4" /> Back
       </Link>
 
       {/* Subject tabs */}
@@ -262,7 +262,7 @@ export default function SubjectProgressPage() {
       )}
 
       {detail.loading ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <CardSkeleton lines={2} />
           <CardSkeleton lines={6} />
         </div>
@@ -272,7 +272,7 @@ export default function SubjectProgressPage() {
           onRetry={detail.reload}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* The four figures side by side in one panel, separated by vertical lines (no separate cards). */}
           <div className="no-hover grid divide-y divide-navy-100 rounded-2xl border border-navy-100 bg-white shadow-card sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x [&>*:nth-child(2)]:sm:border-l [&>*:nth-child(n+3)]:sm:border-t [&>*:nth-child(4)]:sm:border-l [&>*]:border-navy-100 [&>*:nth-child(n+3)]:xl:border-t-0">
             <StatLine

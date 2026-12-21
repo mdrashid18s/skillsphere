@@ -25,6 +25,7 @@ import { accessBadge } from "@/utils/testAccess";
 import { cn } from "@/utils/cn";
 import type { OptionKey } from "@/types/test";
 import { toggleKey } from "@/utils/answerKeys";
+import { withBase } from "@/utils/paths";
 
 /** Mirrors backend testing.offline_window_minutes: how long after time-up offline answers can still sync. */
 const OFFLINE_WINDOW_MINUTES = 15;
@@ -41,6 +42,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
   // Left the test screen: the test is auto-submitted and a popup says why (then the result).
   const leftRef = useRef(false);
   const [left, setLeft] = useState<"submitting" | "done" | null>(null);
+  const [leftHow, setLeftHow] = useState<"tab" | "fullscreen">("tab");
   const [openingResult, setOpeningResult] = useState(false);
 
   const onFinished = useCallback(
@@ -129,10 +131,12 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
     });
   });
 
-  // Switching tab/app ends the test at once (no warning). Retries until the server confirms (e.g. offline).
-  const onLeave = () => {
+  // Switching tab/app ends the test at once (no warning); so does exiting full screen with no warnings
+  // left. Retries until the server confirms (e.g. offline).
+  const onLeave = (how: "tab" | "fullscreen") => {
     if (leftRef.current || timeUp || s.submitting) return;
     leftRef.current = true;
+    setLeftHow(how);
     setLeft("submitting");
     setConfirmOpen(false);
     s.submit(true, "left_window").catch(() => {
@@ -141,6 +145,13 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
       }, 5000);
     });
   };
+
+  // No resuming: a test opened again on this device (after a reload, or after leaving it) ends at once,
+  // as a left-the-screen submit. Not when the super admin turned the screen lock off for the course.
+  useEffect(() => {
+    if (s.reopened && s.attempt && s.attempt.integrity?.screenLock !== false) onLeave("tab");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.reopened, s.attempt]);
 
   // Keyboard shortcuts: the option's letter (A–F) or number (1–6) selects it, ←/→ navigate, M mark.
   useEffect(() => {
@@ -418,8 +429,11 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
               Test auto-submitted
             </p>
             <p id="left-desc" className="mt-2 text-sm text-navy-600">
-              <b className="text-navy-900">Reason:</b> you left the test screen (switched tab or app, or exited full screen)
-              {(s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS) > 0 ? ` after all ${s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS} warnings were used` : ""}. Your answers up to that moment have been submitted.
+              <b className="text-navy-900">Reason:</b>{" "}
+              {leftHow === "fullscreen"
+                ? `you exited full screen${(s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS) > 0 ? ` after all ${s.attempt.integrity?.maxWarnings ?? DEFAULT_MAX_WARNINGS} warnings were used` : ""}`
+                : "you left the test screen (another tab or app, or the page was closed or reloaded)"}
+              . Your answers up to that moment have been submitted.
             </p>
             {left === "submitting" ? (
               <p className="mt-6 flex items-center justify-center gap-2 text-sm text-navy-500">
@@ -432,7 +446,7 @@ export function ExamScreen({ attemptId }: { attemptId: string }) {
                 onClick={() => {
                   // A full page load: reliable after the tab was hidden, and leaves nothing of the test behind.
                   setOpeningResult(true);
-                  window.location.replace(href(`/results/${attemptId}`));
+                  window.location.replace(withBase(href(`/results/${attemptId}`)));
                 }}
                 data-autofocus
               >

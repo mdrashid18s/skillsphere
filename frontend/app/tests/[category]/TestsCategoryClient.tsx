@@ -67,19 +67,15 @@ export default function TestsCategoryClient({ category, initialData = null }: { 
           title={isClass ? "Classes" : "Entrance Exams"}
           description={
             isClass
-              ? "Practise your school syllabus, class by class. Every class has its own subjects and topics: CBSE, ICSE and State boards."
-              : "Full-pattern practice for competitive exams, with exam-style questions and detailed solutions. Each exam has its own syllabus."
+              ? "Your school syllabus, class by class."
+              : "Exam-style practice with solutions."
           }
         />
 
         <section className="py-14 sm:py-16">
           <div className="container">
             {loading && !data ? (
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                {Array.from({ length: 8 }, (_, i) => (
-                  <CardSkeleton key={i} lines={2} />
-                ))}
-              </div>
+              <CardSkeleton label="Loading tests…" />
             ) : error || !data ? (
               <ErrorState message={error?.message ?? "Couldn't load the tests."} onRetry={reload} />
             ) : isClass ? (

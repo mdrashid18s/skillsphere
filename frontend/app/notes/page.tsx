@@ -1,8 +1,9 @@
 "use client";
 
 import { track } from "@/utils/tracker";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpenText, Crown, FileText, Lock, Search, Sparkles } from "lucide-react";
+import { usePageSearch } from "@/contexts/PageSearchContext";
 import { useAsync } from "@/hooks/useAsync";
 import { notesService, type NoteItem, type NoteOwner } from "@/services/extras.service";
 import { PageHeader } from "@/components/dashboard/StudentShell";
@@ -58,7 +59,7 @@ function NoteCard({ n, onRead, onOpenFile }: { n: NoteItem; onRead: () => void; 
 export default function NotesPage() {
   const toast = useToast();
   const [owner, setOwner] = useState<NoteOwner | null>(null);
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search notes");
   const [reading, setReading] = useState<NoteItem | null>(null);
   const { data, loading, error, reload } = useAsync(() => notesService.list(owner ?? undefined), [owner?.category, owner?.id]);
   const selected = data?.selected ?? null;
@@ -68,6 +69,8 @@ export default function NotesPage() {
     [data, q],
   );
   const pager = usePagination(filteredNotes, 12);
+  const { setPage } = pager;
+  useEffect(() => setPage(1), [q, setPage]);
 
   const groups = useMemo(() => {
     const map = new Map<string, NoteItem[]>();
@@ -90,20 +93,16 @@ export default function NotesPage() {
 
   return (
     <>
-      <PageHeader title="Notes" description="Chapter-wise notes for your class or exam." />
+      <PageHeader title="Notes" description="Chapter-wise notes" />
 
       {loading && !data ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <CardSkeleton key={i} lines={3} />
-          ))}
-        </div>
+        <CardSkeleton label="Loading notes…" />
       ) : error || !data ? (
         <ErrorState message={error?.message ?? "Couldn't load the notes."} onRetry={reload} />
       ) : !data.owners.length ? (
-        <EmptyState icon={<BookOpenText className="h-5 w-5" />} title="No notes yet" description="Notes for your classes and exams will appear here as soon as they are added." />
+        <EmptyState icon={<BookOpenText className="h-5 w-5" />} title="No notes yet" />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Class or exam">
             {data.owners.map((o) => {
               const on = selected?.category === o.category && selected.id === o.id;
@@ -137,15 +136,10 @@ export default function NotesPage() {
             </div>
           )}
 
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
-            <input value={q} onChange={(e) => { setQ(e.target.value); pager.setPage(1); }} placeholder="Search notes" className="h-10 w-full rounded-xl border border-navy-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-navy-400" />
-          </div>
-
           {loading ? (
             <CardSkeleton lines={4} />
           ) : !groups.length ? (
-            <EmptyState icon={<Search className="h-5 w-5" />} title="Nothing found" description="Try another word or pick another class or exam." />
+            <EmptyState icon={<Search className="h-5 w-5" />} title="Nothing found" description="Try another search" />
           ) : (
             <>
               {groups.map(([subject, notes]) => (

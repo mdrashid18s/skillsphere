@@ -15,6 +15,23 @@ import type { SkillHistoryPoint } from "@/types/skill";
 /** A test's own marks % (older responses only carry the running overall). */
 const testPct = (h: SkillHistoryPoint) => Number(h.testPercent ?? h.score ?? 0);
 
+/** Short subject names for the one-line alert ("Social Science" → "SST", "English" → "Eng"); full name on hover. */
+const SHORT: Record<string, string> = {
+  english: "Eng", mathematics: "Maths", math: "Maths", science: "Sci", "social science": "SST", "social studies": "SST",
+  physics: "Phy", chemistry: "Chem", biology: "Bio", "computer science": "CS", "environmental studies": "EVS",
+  "general knowledge": "GK", geography: "Geo", history: "Hist", economics: "Eco", reasoning: "Reason",
+};
+function shortSubject(name: string): string {
+  // A name that carries its own short form, e.g. "Social Studies & EVS (SST)" → "SST".
+  const own = name.match(/\(([^()]{1,8})\)\s*$/);
+  if (own) return own[1].trim();
+  const key = name.trim().toLowerCase();
+  if (SHORT[key]) return SHORT[key];
+  if (name.length <= 7) return name;
+  const words = name.trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  return words.length > 1 ? words.map((w) => w[0]!.toUpperCase()).join("") : name.slice(0, 4);
+}
+
 /** A flash alert above the graph whenever the student's graph drops, listing low-scoring subjects below it. */
 function DropFlash({ history, subjects }: { history: SkillHistoryPoint[]; subjects?: ProgressSubject[] }) {
   const { href } = useSite();
@@ -25,12 +42,16 @@ function DropFlash({ history, subjects }: { history: SkillHistoryPoint[]; subjec
   const last = scores.length >= 2 ? scores[scores.length - 1] : 0;
   const prevMax = scores.length >= 2 ? Math.max(...scores.slice(0, -1)) : 0;
 
+  // "Down 20 pts  20% → 0%", or "16 pts below best  80% → 64%".
   let text = "";
+  let from = 0;
   if (history.length >= 2) {
     if (prev > last) {
-      text = `Your latest score (${formatOneDecimal(last)}%) dropped ${formatOneDecimal(prev - last)} points from your previous test (${formatOneDecimal(prev)}%).`;
+      text = `Down ${formatOneDecimal(prev - last)} pts`;
+      from = prev;
     } else if (last <= prev && prevMax > last) {
-      text = `Your latest score (${formatOneDecimal(last)}%) is ${formatOneDecimal(prevMax - last)} points below your best test (${formatOneDecimal(prevMax)}%).`;
+      text = `${formatOneDecimal(prevMax - last)} pts below best`;
+      from = prevMax;
     }
   }
 
@@ -55,48 +76,47 @@ function DropFlash({ history, subjects }: { history: SkillHistoryPoint[]; subjec
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ type: "spring", stiffness: 420, damping: 30 }}
-          className="mb-4 flex items-start gap-3 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5"
+          className="mb-3 flex items-center gap-2 rounded-xl border border-danger-200 bg-danger-50 px-3 py-2"
         >
-          <motion.span
-            className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-danger-100 text-danger-700"
-            animate={{ scale: [1, 1.12, 1] }}
-            transition={{ duration: 1.2, repeat: 2, ease: "easeInOut" }}
-          >
-            <TrendingDown className="h-4 w-4" />
-          </motion.span>
-          <div className="min-w-0 flex-1 text-sm text-navy-700">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="inline-flex items-center rounded-md bg-danger-100 px-2 py-0.5 text-xs font-bold text-danger-700">
-                Needs attention
+          {/* One line: the drop on the left, the weakest subjects on the right (wraps under it on phones). */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px]">
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <motion.span
+                className="shrink-0 text-danger-600"
+                animate={{ scale: [1, 1.18, 1] }}
+                transition={{ duration: 1.2, repeat: 2, ease: "easeInOut" }}
+              >
+                <TrendingDown className="h-4 w-4" />
+              </motion.span>
+              <span className="whitespace-nowrap font-bold text-navy-900">{text}</span>
+              <span className="whitespace-nowrap tabular-nums text-navy-500">
+                {formatOneDecimal(from)}% → <span className="font-semibold text-danger-600">{formatOneDecimal(last)}%</span>
               </span>
-              <span>{text}</span>
-            </div>
+            </span>
             {lowSubjects.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-danger-800">
-                <span className="font-medium text-danger-700">Low marks in:</span>
-                {/* Low in every subject: one "All subjects" chip instead of listing each. */}
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-navy-500 sm:ml-auto">
+                <span>Low:</span>
+                {/* Low in every subject: one "All subjects" link instead of listing each. */}
                 {lowSubjects.length > 1 && lowSubjects.length === allSubjects.length ? (
-                  <Link
-                    href={href("/dashboard/performance")}
-                    className="inline-flex items-center rounded-md border border-danger-200 bg-white/90 px-2 py-0.5 font-semibold text-danger-700 transition hover:border-danger-400 hover:bg-white"
-                  >
+                  <Link href={href("/dashboard/performance")} className="font-semibold text-danger-600 hover:underline">
                     All subjects
                   </Link>
-                ) : lowSubjects.map((s) => (
-                  <Link
-                    key={s.id}
-                    href={href(`/dashboard/performance/subjects/${s.id}`)}
-                    className="inline-flex items-center gap-1 rounded-md border border-danger-200 bg-white/90 px-2 py-0.5 font-semibold text-danger-700 transition hover:border-danger-400 hover:bg-white"
-                  >
-                    <span>{s.name}</span>
-                    <span className="tabular-nums text-[11px] opacity-80">({formatOneDecimal(s.score)}%)</span>
-                  </Link>
-                ))}
-              </div>
+                ) : (
+                  lowSubjects.slice(0, 3).map((s, i) => (
+                    <span key={s.id} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      {i > 0 && <span aria-hidden>·</span>}
+                      <Link href={href(`/dashboard/performance/subjects/${s.id}`)} title={s.name} className="hover:underline">
+                        <span className="text-navy-600">{shortSubject(s.name)}</span>{" "}
+                        <span className="font-semibold tabular-nums text-danger-600">{formatOneDecimal(s.score)}%</span>
+                      </Link>
+                    </span>
+                  ))
+                )}
+              </span>
             )}
           </div>
-          <button type="button" onClick={() => setClosed(true)} className="shrink-0 rounded-lg p-1 text-navy-400 hover:bg-danger-100 hover:text-navy-700" aria-label="Dismiss">
-            <X className="h-4 w-4" />
+          <button type="button" onClick={() => setClosed(true)} className="shrink-0 rounded-md p-1 text-navy-400 hover:bg-danger-100 hover:text-navy-700" aria-label="Dismiss">
+            <X className="h-3.5 w-3.5" />
           </button>
         </motion.div>
       )}
@@ -127,7 +147,6 @@ export function SkillOverTime({
 }) {
   const scores = history.map(testPct).map((v) => (Number.isFinite(v) ? v : 0));
   const last = scores[scores.length - 1] ?? 0;
-  const best = scores.length ? Math.max(...scores) : 0;
   const details = detailsHref ? (
     <Link href={detailsHref} className="text-sm font-semibold text-primary-700 hover:underline">
       Details
@@ -147,7 +166,7 @@ export function SkillOverTime({
         subtitle={
           history.length <= 1
             ? `${prefix}Test 1 · ${formatOneDecimal(last)}%`
-            : `${prefix}${history.length} tests · last test ${formatOneDecimal(last)}% · best ${formatOneDecimal(best)}%`
+            : `${prefix}${history.length} tests`
         }
         action={details}
       />
@@ -169,7 +188,7 @@ export function SkillOverTime({
             })}
           />
         ) : (
-          <p className="py-12 text-center text-sm text-navy-500">Take your first test to see your performance graph.</p>
+          <p className="py-8 text-center text-sm text-navy-500">Take your first test to see your performance graph.</p>
         )}
       </CardBody>
     </Card>

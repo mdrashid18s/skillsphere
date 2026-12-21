@@ -72,28 +72,28 @@ export default function StaffProfilePage() {
 
   return (
     <>
-      <PageHeader title={t("nav.myProfile")} description="Your details on the team. Your sign-in email can be changed only by the super admin." />
-      <div className="grid max-w-4xl gap-6">
+      <PageHeader title={t("nav.myProfile")} description="Your details on the team." />
+      <div className="grid max-w-4xl gap-3">
         {/* Who you are */}
         <Card>
-          <CardBody className="flex flex-col gap-5 pt-6 sm:flex-row sm:items-center">
-            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-accent-400 font-display text-xl font-bold text-white">{initials(user.name)}</span>
+          <CardBody className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-center sm:pt-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent-400 font-display text-base font-bold text-white sm:h-14 sm:w-14 sm:rounded-2xl sm:text-lg">{initials(user.name)}</span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate font-display text-xl font-bold text-navy-900">{user.name}</h2>
+                <h2 className="truncate font-display text-lg font-bold text-navy-900 sm:text-xl">{user.name}</h2>
                 <Badge tone="accent">{roleLabel}</Badge>
               </div>
-              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-navy-600">
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-navy-600 sm:text-sm">
                 <span className="inline-flex items-center gap-1.5">
-                  <Mail className="h-4 w-4 text-navy-400" /> {user.email}
+                  <Mail className="h-3.5 w-3.5 text-navy-400" /> {user.email}
                 </span>
                 {user.mobile && (
                   <span className="inline-flex items-center gap-1.5">
-                    <Phone className="h-4 w-4 text-navy-400" /> +91 {user.mobile}
+                    <Phone className="h-3.5 w-3.5 text-navy-400" /> +91 {user.mobile}
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays className="h-4 w-4 text-navy-400" /> Member since {new Date(user.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                  <CalendarDays className="h-3.5 w-3.5 text-navy-400" /> Member since {new Date(user.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                 </span>
               </div>
             </div>
@@ -104,7 +104,7 @@ export default function StaffProfilePage() {
         {isReviewer && mine && (
           <Card>
             <CardHeader title="Your reviews" subtitle="Questions you published or sent back" />
-            <CardBody className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+            <CardBody className="divide-y divide-navy-100 pt-1">
               {(
                 [
                   ["Today", mine.today],
@@ -112,17 +112,19 @@ export default function StaffProfilePage() {
                   ["All time", mine.all],
                 ] as const
               ).map(([label, d]) => (
-                <div key={label} className="min-w-0 rounded-xl border border-navy-100 p-3 sm:p-3.5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">{label}</p>
-                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-navy-900">{(d.published + d.rejected).toLocaleString("en-IN")}</p>
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
-                    <span className="inline-flex items-center gap-1 text-success-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> {d.published} published
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-danger-700">
-                      <ShieldX className="h-3.5 w-3.5" /> {d.rejected} not published
-                    </span>
-                  </p>
+                <div key={label} className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-semibold text-navy-900">{label}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
+                      <span className="inline-flex items-center gap-1 text-success-700">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> {d.published} published
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-danger-700">
+                        <ShieldX className="h-3.5 w-3.5" /> {d.rejected} sent back
+                      </span>
+                    </p>
+                  </div>
+                  <p className="shrink-0 font-display text-lg font-bold tabular-nums text-navy-900">{(d.published + d.rejected).toLocaleString("en-IN")}</p>
                 </div>
               ))}
             </CardBody>
@@ -139,18 +141,18 @@ export default function StaffProfilePage() {
                 e.preventDefault();
                 void save();
               }}
-              className="grid gap-4 sm:grid-cols-2"
+              className="grid gap-3 sm:grid-cols-2"
             >
-              <NameField label="Full name" value={name} onValueChange={(v) => (setName(v), setErrors((x) => ({ ...x, name: undefined })))} error={errors.name} />
-              <MobileField label="Mobile number" value={mobile} onValueChange={(v) => (setMobile(v), setErrors((x) => ({ ...x, mobile: undefined })))} error={errors.mobile} />
+              <NameField compact label="Full name" value={name} onValueChange={(v) => (setName(v), setErrors((x) => ({ ...x, name: undefined })))} error={errors.name} />
+              <MobileField compact label="Mobile number" value={mobile} onValueChange={(v) => (setMobile(v), setErrors((x) => ({ ...x, mobile: undefined })))} error={errors.mobile} />
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-sm font-medium text-navy-700">Email (sign-in)</label>
-                <p className="flex h-11 items-center gap-2 rounded-xl border border-navy-100 bg-navy-50/60 px-3.5 text-sm text-navy-600">
+                <label className="mb-1 block text-[12.5px] font-medium text-navy-700">Email (sign-in)</label>
+                <p className="flex h-9 items-center gap-2 rounded-lg border border-navy-100 bg-navy-50/60 px-3 text-sm text-navy-600">
                   <Mail className="h-4 w-4 text-navy-400" /> {user.email}
                 </p>
               </div>
               <div className="flex justify-end sm:col-span-2">
-                <Button type="submit" leftIcon={<Save />} loading={saving} disabled={!changed || saving}>
+                <Button size="sm" type="submit" leftIcon={<Save />} loading={saving} disabled={!changed || saving}>
                   Save changes
                 </Button>
               </div>
@@ -161,12 +163,12 @@ export default function StaffProfilePage() {
         {/* Sign-in */}
         <Card>
           <CardHeader title="Sign-in & security" />
-          <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <CardBody className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2 text-sm text-navy-600">
               <ShieldCheck className={user.twoFactorEnabled ? "h-4 w-4 text-success-600" : "h-4 w-4 text-navy-400"} />
               2-step sign-in is {user.twoFactorEnabled ? "on" : "off"}.
             </p>
-            <ButtonLink href={href("/account")} variant="outline" leftIcon={<KeyRound />}>
+            <ButtonLink size="sm" href={href("/account")} variant="outline" leftIcon={<KeyRound />}>
               {t("nav.changePassword")}
             </ButtonLink>
           </CardBody>

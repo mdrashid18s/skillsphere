@@ -42,6 +42,6 @@ class SupportTicketReceived extends Notification implements ShouldQueue
             ->line("**Subject:** {$t->subject}")
             ->line('**Message:**')
             ->line($this->body)
-            ->action('Open the query', rtrim((string) config('app.frontend_url'), '/').'/super-admin/messages?ticket='.$t->id);
+            ->action('Open the query', rtrim((string) config('app.frontend_url'), '/').'/dashboard/messages?ticket='.$t->id);
     }
 }

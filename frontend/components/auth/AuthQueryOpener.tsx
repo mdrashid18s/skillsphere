@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuthModal, type AuthModalView } from "@/contexts/AuthModalContext";
 import { afterSignIn } from "./RedirectIfSignedIn";

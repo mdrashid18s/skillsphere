@@ -55,7 +55,7 @@ class Question extends Model
     protected $fillable = [
         'category_id', 'class_id', 'entrance_exam_id', 'subject_id', 'topic_id', 'subtopic_id', 'question_type_id',
         'difficulty', 'text', 'text_html', 'text_hi', 'image_path', 'explanation', 'explanation_html', 'explanation_hi', 'marks', 'status', 'source', 'year', 'created_by',
-        'needs_review', 'submitted_at', 'reviewed_by', 'reviewed_at', 'review_note',
+        'needs_review', 'submitted_at', 'assigned_to', 'reviewed_by', 'reviewed_at', 'review_note',
     ];
 
     protected function casts(): array
@@ -71,6 +71,12 @@ class Question extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /** The reviewer the question was given to (App\Services\Testing\ReviewAssigner). */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     /** Public URL of the question's diagram / photo, if any. */

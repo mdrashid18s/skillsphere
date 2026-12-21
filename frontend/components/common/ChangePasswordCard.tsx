@@ -16,7 +16,7 @@ import { cn } from "@/utils/cn";
  * Change password (students and the super admin). Other devices are signed out.
  * `stacked` puts the fields one under another, for a narrow column.
  */
-export function ChangePasswordCard({ stacked = false, className }: { stacked?: boolean; className?: string }) {
+export function ChangePasswordCard({ stacked = false, compact = false, className }: { stacked?: boolean; compact?: boolean; className?: string }) {
   const toast = useToast();
   const { user, refresh } = useAuth();
   const isAuto = !!user?.hasAutoPassword;
@@ -59,19 +59,19 @@ export function ChangePasswordCard({ stacked = false, className }: { stacked?: b
         subtitle={
           isAuto
             ? "Your signup password was auto-generated. Choose your own password below (at least 8 characters with letters and numbers)."
-            : "Use at least 8 characters with letters and numbers. You'll be signed out on other devices."
+            : "Min 8 characters"
         }
-        action={<KeyRound className="h-5 w-5 text-navy-400" />}
+        action={<KeyRound className={cn("text-navy-400", compact ? "h-4 w-4" : "h-5 w-5")} />}
       />
       <CardBody>
-        <form onSubmit={submit} noValidate className={cn("grid gap-5", !stacked && (isAuto ? "sm:grid-cols-2" : "sm:grid-cols-3"))}>
+        <form onSubmit={submit} noValidate className={cn("grid", compact ? "gap-3.5" : "gap-5", !stacked && (isAuto ? "sm:grid-cols-2" : "sm:grid-cols-3"))}>
           {!isAuto && (
-            <PasswordField floatingMessage label="Current password" autoComplete="current-password" icon={<Lock className="h-4 w-4" />} value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
+            <PasswordField compact={compact} floatingMessage label="Current password" autoComplete="current-password" icon={<Lock className="h-4 w-4" />} value={current} onChange={(e) => setCurrent(e.target.value)} error={errors.current} />
           )}
-          <PasswordField floatingMessage label="New password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} />
-          <PasswordField floatingMessage label="Confirm new password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
+          <PasswordField compact={compact} floatingMessage label="New password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} />
+          <PasswordField compact={compact} floatingMessage label="Confirm new password" autoComplete="new-password" icon={<Lock className="h-4 w-4" />} value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
           <div className={cn(!stacked && (isAuto ? "sm:col-span-2" : "sm:col-span-3"))}>
-            <Button type="submit" loading={loading} className={cn(stacked && "w-full")}>
+            <Button type="submit" size={compact ? "sm" : undefined} loading={loading} className={cn(stacked && "w-full")}>
               {isAuto ? "Save password" : "Update password"}
             </Button>
           </div>

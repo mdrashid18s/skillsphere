@@ -16,7 +16,9 @@ export function LegalPage({ title, intro, updated, sections }: { title: string; 
     <>
       <Navbar />
       <main id="main">
-        <PageHero crumbs={[{ label: "Home", href: "/" }, { label: title }]} eyebrow={`Last updated ${updated}`} title={title} description={intro} />
+        <PageHero crumbs={[{ label: "Home", href: "/" }, { label: title }]} title={title} description={intro}>
+          <p className="mt-3 text-sm text-navy-300">Last updated {updated}</p>
+        </PageHero>
         <div className="container grid gap-10 py-12 lg:grid-cols-[290px_minmax(0,1fr)] lg:py-16">
           <LegalToc titles={sections.map((s) => s.title)} />
           <article className="max-w-3xl space-y-8">

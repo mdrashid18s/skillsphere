@@ -261,7 +261,7 @@ export default function OwnerDetailClient({
           crumbs={[{ label: "Home", href: "/" }, { label: listLabel, href: catalogListPath(category === "class" ? "class" : "entrance") }, { label: d?.owner.shortName ?? "…" }]}
           eyebrow={d ? (d.category === "class" ? d.owner.description ?? "Class" : d.owner.conductedBy ? `Conducted by ${d.owner.conductedBy}` : "Entrance exam") : undefined}
           title={d ? (d.category === "class" ? `${d.owner.name} tests` : `${d.owner.shortName} mock tests`) : "Loading…"}
-          description={d ? (d.category === "entrance" ? `${d.owner.name}: ${d.owner.description ?? ""}` : `Adaptive tests for every ${d.owner.name} subject and topic, for CBSE, ICSE and State boards.`) : undefined}
+          description={d ? (d.category === "entrance" ? `${d.owner.name} exam-style tests` : `Tests for every ${d.owner.name} subject`) : undefined}
         >
           {d && (
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -301,10 +301,8 @@ export default function OwnerDetailClient({
         </PageHero>
 
         {loading && !d ? (
-          <div className="container grid gap-4 py-14 sm:grid-cols-2 lg:grid-cols-5">
-            {Array.from({ length: 5 }, (_, i) => (
-              <CardSkeleton key={i} lines={3} />
-            ))}
+          <div className="container py-14">
+            <CardSkeleton label="Loading tests…" />
           </div>
         ) : error || !d ? (
           <div className="container py-14">
@@ -695,7 +693,7 @@ export default function OwnerDetailClient({
                       <p className="font-display text-[40px] font-extrabold leading-none">{inr(d.plan.price)}</p>
                       <p className="mt-1 text-sm text-navy-300">{d.plan.testCount ? `${d.plan.testCount} tests + notes` : "unlimited tests + notes"}</p>
                       {hasActivePlan ? (
-                        <ButtonLink href="/student" variant="accent" className="mt-5 w-full" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+                        <ButtonLink href="/dashboard" variant="accent" className="mt-5 w-full" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
                           Active · Open Dashboard
                         </ButtonLink>
                       ) : (

@@ -1,40 +1,22 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Crown, GraduationCap, Layers, Lock, SlidersHorizontal } from "lucide-react";
 import type { TestSelection } from "@/types/catalog";
 import { catalogService } from "@/services/catalog.service";
 import { courseService } from "@/services/features.service";
-import type { AccessSummary } from "@/types/subscription";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { ConfigWizard, type WizardCourse } from "@/components/test/ConfigWizard";
 import { CuratedTestsSection } from "@/components/test/CuratedTestsSection";
 import { ButtonLink } from "@/components/common/Button";
-import { FullPageLoader } from "@/components/common/Feedback";
+import { ErrorState, FullPageLoader } from "@/components/common/Feedback";
 import { queryToSelection } from "@/utils/selection";
 import { useAsync } from "@/hooks/useAsync";
 import { subscriptionService } from "@/services/subscription.service";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/utils/cn";
-
-/** Compact strip over the custom test builder: the packages these tests are taken from. */
-function PackagesStrip({ s }: { s: AccessSummary }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-navy-100 bg-white p-3 shadow-card no-hover">
-      {s.active.map((a) => (
-        <span key={a.id} className="flex items-center gap-1.5 rounded-xl bg-accent-50 px-3 py-2 text-sm font-semibold text-royal-700">
-          <Crown className="h-4 w-4" /> {a.planName} · {a.testsLeft === null ? "unlimited" : `${a.testsLeft} tests left`}
-        </span>
-      ))}
-      <Link href="/subscription" className="ml-auto px-2 text-sm font-semibold text-navy-700 hover:text-navy-900 hover:underline">
-        Exam plans →
-      </Link>
-    </div>
-  );
-}
 
 /**
  * Custom topic & practice tests come only with a plan for the course; free students take the free
@@ -48,7 +30,7 @@ function CustomTestsLocked({ courseName, pending, onFreeTests }: { courseName: s
       </span>
       <h2 className="mt-4 font-display text-[17px] font-semibold text-navy-900">Custom topic & practice tests come with a plan</h2>
       <p className="mx-auto mt-1.5 max-w-md text-sm text-navy-500">
-        Buy a {courseName} plan to make your own tests on any subject or topic. Until then, take your free tests under Free &amp; Plan Tests.
+        Buy a {courseName} plan to make your own tests on any subject or topic. Until then, take your free tests under Free &amp; Plan.
       </p>
       {pending && <p className="mx-auto mt-3 max-w-md text-xs font-medium text-warning-700">Your plan request is waiting for approval. These tests open as soon as it is active.</p>}
       <div className="mt-5 flex flex-wrap justify-center gap-2.5">
@@ -95,6 +77,19 @@ function StartTest() {
   }, [boards.data, profile?.board]);
 
   if (courses.loading || boards.loading || access.loading) return <FullPageLoader />;
+  const firstError = courses.error ?? boards.error ?? access.error;
+  if (firstError) {
+    return (
+      <ErrorState
+        message={firstError.message}
+        onRetry={() => {
+          courses.reload();
+          boards.reload();
+          access.reload();
+        }}
+      />
+    );
+  }
 
   const course: WizardCourse | null = current ? { category: current.category, id: current.id, name: current.name, boardId: current.category === "class" ? boardId : undefined } : null;
   // The link's subject / topic only apply to its own course.
@@ -104,43 +99,40 @@ function StartTest() {
 
   return (
     <>
-      <PageHeader title="Start a test" description="Attempt Admin-published Free & Paid Plan tests, or start custom topic & practice tests." />
-
-      {/* Phones: the two tabs share one row (equal halves, shorter label for the second). */}
-      <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-navy-100 bg-white p-1 shadow-card sm:inline-flex sm:flex-wrap sm:gap-1.5 sm:p-1.5" role="tablist" aria-label="Test type">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "curated"}
-          onClick={() => setTab("curated")}
-          className={cn(
-            "inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm",
-            tab === "curated" ? "bg-navy-900 text-white" : "text-navy-600 hover:bg-surface hover:text-navy-900",
-          )}
-        >
-          <Layers className="h-4 w-4 shrink-0 max-[399px]:hidden" /> Free & Plan Tests
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "custom"}
-          onClick={() => setTab("custom")}
-          className={cn(
-            "inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm",
-            tab === "custom" ? "bg-navy-900 text-white" : "text-navy-600 hover:bg-surface hover:text-navy-900",
-          )}
-        >
-          <SlidersHorizontal className="h-4 w-4 shrink-0 max-[399px]:hidden" />
-          <span className="sm:hidden">Custom & Practice</span>
-          <span className="hidden sm:inline">Custom Topic & Practice</span>
-        </button>
-      </div>
+      {/* The two test types as a small toggle at the right of the title. */}
+      <PageHeader
+        title="Start a test"
+        description="Pick a test"
+        action={
+          <div className="inline-flex gap-0.5 rounded-xl border border-navy-100 bg-white p-0.5 shadow-card sm:gap-1 sm:p-1" role="tablist" aria-label="Test type">
+            {(
+              [
+                ["curated", "Free & Plan", Layers],
+                ["custom", "Custom", SlidersHorizontal],
+              ] as const
+            ).map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-semibold transition min-[360px]:px-2.5 min-[360px]:text-[12.5px] sm:px-3.5 sm:text-[13.5px]",
+                  tab === key ? "bg-navy-900 text-white" : "text-navy-600 hover:bg-surface hover:text-navy-900",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0 max-sm:hidden" /> {label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {tab === "curated" ? (
         <CuratedTestsSection />
       ) : (
         <>
-          {course && covered && access.data && <PackagesStrip s={access.data} />}
           {course && !covered ? (
             <CustomTestsLocked courseName={course.name} pending={(access.data?.pending.length ?? 0) > 0} onFreeTests={() => setTab("curated")} />
           ) : !course ? (

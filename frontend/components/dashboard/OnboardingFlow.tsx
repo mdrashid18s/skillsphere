@@ -18,6 +18,7 @@ import type { EntranceExam, SchoolClass, Subject } from "@/types/catalog";
 import { DEMO_MODE } from "@/utils/config";
 import { greetingName } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { useSection } from "@/utils/section";
 
 const DEFAULT_CLASSES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const DEFAULT_EXAMS = [
@@ -64,6 +65,11 @@ export function OnboardingFlow({ onStepChange }: { onStepChange?: (step: number)
 
   const [step, setStep] = useState(0);
   const [track, setTrack] = useState<Track | null>(null);
+  // On the Classes / Entrance site the track is that site's: chosen already, the other one not offered.
+  const section = useSection();
+  useEffect(() => {
+    if (section) setTrack(section);
+  }, [section]);
   const [level, setLevel] = useState<number | null>(null);
   const [exam, setExam] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -225,13 +231,15 @@ export function OnboardingFlow({ onStepChange }: { onStepChange?: (step: number)
               <p className="text-sm font-semibold text-primary-700">Step 1 of 2</p>
               <h1 className="mt-1 text-xl font-bold text-navy-900 sm:text-2xl">What are you preparing for?</h1>
               <p className="mt-1 text-sm text-navy-500">This is required — we use it to set up your course and first test. You can change it later from your profile.</p>
-              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3">
+              <div className={cn("mt-6 grid gap-2.5 sm:gap-3", section ? "grid-cols-1" : "grid-cols-2")}>
                 {(
                   [
                     { k: "class", icon: GraduationCap, t: "School curriculum", d: "Class 1 to 12" },
                     { k: "entrance", icon: Trophy, t: "Entrance exam", d: "NEET, JEE, BITSAT…" },
                   ] as const
-                ).map((o) => (
+                )
+                  .filter((o) => !section || o.k === section)
+                  .map((o) => (
                   <button
                     key={o.k}
                     onClick={() => setTrack(o.k)}

@@ -51,7 +51,7 @@ export default function ReportsPage() {
 
   return (
     <RequirePermission perm="reports">
-      <PageHeader title="Reported questions" description="Questions students reported during a test or after it. Fix the question in the Question Bank, then mark the report as fixed — the student is told it was fixed." />
+      <PageHeader title="Reported questions" description="Questions students reported as wrong." />
       <div className="mb-5 inline-flex rounded-xl border border-navy-100 bg-white p-1">
         {TABS.map((t) => (
           <button key={t.k} onClick={() => setStatus(t.k)} className={cn("rounded-lg px-3.5 py-1.5 text-sm font-semibold", status === t.k ? "bg-navy-900 text-white" : "text-navy-500 hover:text-navy-900")}>
@@ -62,7 +62,7 @@ export default function ReportsPage() {
       </div>
 
       {loading && !data ? (
-        <CardSkeleton lines={6} />
+        <CardSkeleton label="Loading reports…" lines={6} />
       ) : error || !data ? (
         <ErrorState message={error?.message ?? "Couldn't load reports."} onRetry={reload} />
       ) : !data.items.length ? (
@@ -70,7 +70,7 @@ export default function ReportsPage() {
       ) : (
         <div className="space-y-3">
           {pager.items.map((r) => (
-            <article key={r.id} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-card">
+            <article key={r.id} className="rounded-2xl border border-navy-100 bg-white p-3 shadow-card sm:p-5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-navy-500">
                 <Badge tone={r.reason === "wrong_answer" || r.reason === "wrong_options" ? "danger" : "warning"}>{REASON[r.reason] ?? "Something else"}</Badge>
                 {r.scope && <span className="font-semibold text-navy-700">{r.scope}</span>}
@@ -83,7 +83,7 @@ export default function ReportsPage() {
               <RichText as="p" text={r.questionText ?? "(question deleted)"} className="mt-3 line-clamp-3 text-sm font-medium text-navy-900" />
               {r.message && <p className="mt-2 rounded-xl bg-surface px-3.5 py-2.5 text-sm text-navy-700">“{r.message}”</p>}
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link href={`/super-admin/questions/${r.questionId}/edit`} className="inline-flex h-9 items-center rounded-xl border border-navy-200 px-3.5 text-sm font-semibold text-navy-800 hover:border-navy-400">
+                <Link href={`/dashboard/questions/${r.questionId}/edit`} className="inline-flex h-9 items-center rounded-xl border border-navy-200 px-3.5 text-sm font-semibold text-navy-800 hover:border-navy-400">
                   Open question
                 </Link>
                 {r.status === "open" ? (

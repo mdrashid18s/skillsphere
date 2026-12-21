@@ -15,7 +15,7 @@ export function WhyChoose() {
   return (
     <section id="about" className="scroll-mt-20 bg-white py-16 sm:py-20">
       <div className="container">
-        <SectionHeading eyebrow="Why SkillSphere" title="Everything you need to prepare well" description="Made for school students and exam aspirants, so every test teaches you something." />
+        <SectionHeading eyebrow="Why SkillSphere" title="Everything you need to prepare well" description="Every test teaches you something." />
         {/* Phones: two compact cards per row (icon on top); tablets up: icon beside the text. */}
         <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {ITEMS.map((it) => (

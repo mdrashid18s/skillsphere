@@ -7,6 +7,7 @@ use App\Models\Subject;
 use App\Models\Subtopic;
 use App\Models\Test;
 use App\Models\Topic;
+use App\Support\Section;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -22,6 +23,11 @@ class StartAttemptRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        // On the Classes / Entrance site only that kind of test starts (before anything else is checked).
+        if (in_array($this->input('category'), ['class', 'entrance'], true)) {
+            Section::ensureAllows($this->user(), $this->input('category') === 'class');
+        }
+
         return true;
     }
 

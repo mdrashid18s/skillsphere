@@ -16,9 +16,9 @@ class QuestionBankService
      * $byReviewer: a reviewer's own correction — the question keeps its status (a live question stays
      * live, a waiting one keeps waiting), since the reviewer is the one who publishes.
      */
-    public function save(array $v, ?Question $question = null, ?int $userId = null, bool $byReviewer = false): Question
+    public function save(array $v, ?Question $question = null, ?int $userId = null, bool $byReviewer = false, bool $assignReview = true): Question
     {
-        return DB::transaction(function () use ($v, $question, $userId, $byReviewer) {
+        return DB::transaction(function () use ($v, $question, $userId, $byReviewer, $assignReview) {
             $isClass = $v['category'] === 'class';
             // Questions are added per topic; internally they go to the topic's hidden group
             // (an edited question that stays in the same topic keeps its group).
@@ -53,6 +53,10 @@ class QuestionBankService
             }
             $question ??= new Question(['created_by' => $userId]);
             $question->fill($attrs)->save();
+            // Sent for review: it goes to one reviewer (ReviewAssigner).
+            if ($assignReview) {
+                app(ReviewAssigner::class)->assign($question);
+            }
 
             // correctOption: "B", or every correct option of a multiple-correct question ("AC").
             $correct = str_split((string) AnswerMarker::normalise($v['correctOption'] ?? null));
@@ -112,7 +116,7 @@ class QuestionBankService
     /** Admin list representation (includes the answer key — admin only). */
     public function present(Question $q): array
     {
-        $q->loadMissing(['options', 'subject', 'topic', 'schoolClass', 'entranceExam', 'author:id,name', 'reviewer:id,name']);
+        $q->loadMissing(['options', 'subject', 'topic', 'schoolClass', 'entranceExam', 'author:id,name', 'reviewer:id,name', 'assignee:id,name']);
 
         return [
             'id' => (string) $q->id,
@@ -150,6 +154,8 @@ class QuestionBankService
                 'submittedAt' => $q->submitted_at?->toIso8601String(),
                 'reviewedAt' => $q->reviewed_at?->toIso8601String(),
                 'reviewedBy' => $q->reviewer?->name,
+                // The reviewer it was given to (ReviewAssigner).
+                'assignedTo' => $q->assignee?->name,
                 'author' => $q->author?->name,
             ],
             'source' => $q->source ?? 'practice',

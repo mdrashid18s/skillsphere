@@ -7,6 +7,7 @@ use App\Http\Resources\SessionResource;
 use App\Models\EmailVerification;
 use App\Models\Profile;
 use App\Models\User;
+use App\Support\Section;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -72,7 +73,7 @@ class RegistrationService
 
         if ($isPreVerified) {
             if (! Profile::query()->where('user_id', $user->id)->exists()) {
-                Profile::query()->create(['user_id' => $user->id]);
+                Profile::query()->create(['user_id' => $user->id] + $this->signupSection());
             }
             $this->referrals->reward($user->fresh());
             ['token' => $token, 'user' => $freshUser] = $this->session($user->fresh('profile'));
@@ -104,7 +105,7 @@ class RegistrationService
 
         DB::transaction(function () use ($user) {
             $user->forceFill(['email_verified_at' => now()])->save();
-            Profile::query()->firstOrCreate(['user_id' => $user->id]);
+            Profile::query()->firstOrCreate(['user_id' => $user->id], $this->signupSection());
         });
         $this->referrals->reward($user->fresh());
 
@@ -131,6 +132,19 @@ class RegistrationService
         }
 
         return $user;
+    }
+
+    /**
+     * Signed up on the Classes or the Entrance site: the new profile starts on that kind of course
+     * (active_track), so the main site later sends the student back to that site.
+     *
+     * @return array{active_track?: string}
+     */
+    private function signupSection(): array
+    {
+        $section = Section::current();
+
+        return $section ? ['active_track' => Section::track($section)] : [];
     }
 
     /** @return array{token: string, user: User} */

@@ -5,7 +5,7 @@ import { cn } from "@/utils/cn";
 /** Shown when every free test is used and there is no package with tests left. */
 export function SubscribeBanner({ pending = false, className }: { pending?: boolean; className?: string }) {
   return (
-    <div className={cn("no-hover relative mb-6 overflow-hidden rounded-2xl border border-navy-900 bg-navy-900 p-5 text-white shadow-card sm:p-6", className)}>
+    <div className={cn("no-hover relative mb-4 overflow-hidden rounded-2xl border border-navy-900 bg-navy-900 p-4 text-white shadow-card sm:p-5", className)}>
       <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent-400/15" aria-hidden />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">

@@ -172,7 +172,7 @@ export function ForgotPasswordForm() {
       </div>
 
       <button type="button" onClick={() => openAuthModal({ view: "signin", email })} className="mx-auto flex items-center gap-1.5 text-sm font-medium text-navy-500 hover:text-navy-900">
-        <ArrowLeft className="h-4 w-4" /> Back to sign in
+        <ArrowLeft className="h-4 w-4" /> Back
       </button>
     </form>
   );

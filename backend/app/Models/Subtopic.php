@@ -10,6 +10,11 @@ class Subtopic extends Model
 {
     protected $fillable = ['topic_id', 'slug', 'name', 'description', 'is_active', 'sort_order'];
 
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean', 'sort_order' => 'integer'];
+    }
+
     public function topic(): BelongsTo
     {
         return $this->belongsTo(Topic::class);

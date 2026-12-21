@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
+import { withBase } from "@/utils/paths";
 
 /**
  * Full-screen dark hero background that plays 5 classroom clips one after another, on repeat.
@@ -24,7 +25,7 @@ import { useReducedMotion } from "framer-motion";
  *  4. Teacher Assisting Students in Computer Lab — Legacy of Fire  https://www.pexels.com/video/31667353/
  *  5. Teacher Guiding Students in Computer Lab — Legacy of Fire  https://www.pexels.com/video/31667579/
  */
-const CLIPS = [1, 2, 3, 4, 5].map((n) => ({ src: `/hero/hero-${n}.mp4`, poster: `/hero/hero-${n}-poster.jpg` }));
+const CLIPS = [1, 2, 3, 4, 5].map((n) => ({ src: withBase(`/hero/hero-${n}.mp4`), poster: withBase(`/hero/hero-${n}-poster.jpg`) }));
 
 /** Crossfade length in seconds. */
 const FADE = 1.2;

@@ -17,6 +17,8 @@ interface LocalSnapshot {
 }
 
 const snapKey = (id: string) => `ss_exam_${id}`;
+/** Tests opened since this page loaded (cleared by a reload). */
+const openedThisLoad = new Set<string>();
 
 /** An answered question is always "answered" (green): review later is only for questions without an answer. */
 export function statusOf(a: AnswerState): QuestionStatus {
@@ -44,6 +46,8 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
   const [sync, setSync] = useState<SyncStatus>("saved");
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** The test was already open on this device before (reload, or opened again after leaving). */
+  const [reopened, setReopened] = useState(false);
 
   const answersRef = useRef<AnswerState[]>([]);
   const currentRef = useRef(0);
@@ -133,6 +137,11 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
         if (a.status !== "in_progress") return finish(a.status === "auto_submitted");
         if (a.serverNow) clockOffset.current = new Date(a.serverNow).getTime() - Date.now();
         const snap = readJSON<LocalSnapshot | null>(snapKey(attemptId), null);
+        // A snapshot from an earlier page load means this device already had the test open: it is being
+        // opened again (reload, or back after leaving). A remount in the same page load (e.g. the error
+        // screen's "Try again") is not.
+        setReopened(!!snap && !openedThisLoad.has(attemptId));
+        openedThisLoad.add(attemptId);
         pending.current = snap?.pending ?? {};
         const visited = new Set(snap?.visited ?? []);
         const merged = a.answers.map((ans) => {
@@ -200,31 +209,36 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
     if (a && (!a.selected || a.markedForReview)) update(currentRef.current, { markedForReview: !a.markedForReview });
   }, [update]);
 
+  /**
+   * Adds the time on the open question to it and queues it to be saved, answered or not (the result
+   * shows the time on every question). Called when moving to another question and before submitting.
+   */
+  const stampTime = useCallback((next: AnswerState[]) => {
+    const spent = Math.round((Date.now() - enteredAt.current) / 1000);
+    enteredAt.current = Date.now();
+    const leaving = next[currentRef.current];
+    if (!leaving || spent <= 0) return;
+    const updated = { ...leaving, timeSpent: leaving.timeSpent + spent };
+    next[currentRef.current] = updated;
+    // Keep the time the answer was chosen if it is still waiting to be sent.
+    const answeredAt = pending.current[updated.questionId]?.answeredAt ?? serverTime();
+    pending.current[updated.questionId] = { questionId: updated.questionId, selected: updated.selected, markedForReview: updated.markedForReview, timeSpent: updated.timeSpent, answeredAt };
+  }, []);
+
   const goTo = useCallback(
     (index: number) => {
       const total = answersRef.current.length;
       if (index < 0 || index >= total || index === currentRef.current) return;
-      const spent = Math.round((Date.now() - enteredAt.current) / 1000);
       const next = [...answersRef.current];
-      const leaving = next[currentRef.current];
-      if (leaving) {
-        const updated = { ...leaving, timeSpent: leaving.timeSpent + spent };
-        next[currentRef.current] = updated;
-        if (updated.selected || updated.markedForReview) {
-          // Keep the time the answer was chosen if it is still waiting to be sent.
-          const answeredAt = pending.current[updated.questionId]?.answeredAt ?? serverTime();
-          pending.current[updated.questionId] = { questionId: updated.questionId, selected: updated.selected, markedForReview: updated.markedForReview, timeSpent: updated.timeSpent, answeredAt };
-        }
-      }
+      stampTime(next);
       const target = next[index];
       if (target) next[index] = { ...target, visited: true };
       currentRef.current = index;
-      enteredAt.current = Date.now();
       setCurrent(index);
       commit(next);
       if (Object.keys(pending.current).length) void flush();
     },
-    [commit, flush],
+    [commit, flush, stampTime],
   );
 
   /* -------------------------------------------------------------- submit */
@@ -237,6 +251,10 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
         // Leaving the screen past the warnings ends the test regardless (the server may already have
         // ended it, and then unsent answers can never sync): send what we can, then submit.
         const leaving = reason === "left_window";
+        // The question on screen: its time counts too.
+        const stamped = [...answersRef.current];
+        stampTime(stamped);
+        commit(stamped);
         for (let waited = 0; flushing.current && (!leaving || waited < 3000); waited += 150) await new Promise((r) => setTimeout(r, 150));
         await flush().catch(() => undefined);
         if (finishedRef.current) return null;
@@ -249,7 +267,7 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
         throw e;
       }
     },
-    [attemptId, finish, flush],
+    [attemptId, finish, flush, commit, stampTime],
   );
 
   const counts = useMemo(() => {
@@ -264,5 +282,5 @@ export function useExamSession(attemptId: string, { onFinished }: Options) {
     return c;
   }, [answers]);
 
-  return { attempt, answers, current, loadError, sync, lastSavedAt, submitting, counts, select, toggleMark, goTo, submit, retrySync: flush };
+  return { attempt, answers, current, loadError, sync, lastSavedAt, submitting, reopened, counts, select, toggleMark, goTo, submit, retrySync: flush };
 }

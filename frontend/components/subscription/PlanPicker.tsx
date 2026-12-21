@@ -164,9 +164,9 @@ export function PlanPicker({ plans, active = [], pending = [], onRequest, ctaHre
         <CategoryTabs value={tab} onChange={setTab} counts={counts} />
       </div>
       {!groups.length ? (
-        <p className="mt-6 rounded-2xl border border-navy-100 bg-white p-8 text-center text-sm text-navy-500">No plans available here yet.</p>
+        <p className="mt-4 rounded-2xl border border-navy-100 bg-white p-6 text-center text-sm text-navy-500">No plans available here yet.</p>
       ) : (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {groups.map((g) => (
             <PlanCard
               key={g.map((p) => p.id).join("-")}
@@ -266,7 +266,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
       data-card
       className={cn(
         "group relative flex flex-col rounded-3xl border bg-white shadow-card transition-all duration-200 hover:shadow-card-hover",
-        compact ? "p-4" : "p-5",
+        compact ? "p-3.5" : "p-4",
         ownsCourse ? "border-accent-300 bg-accent-50/30" : hot ? "border-navy-900" : "border-navy-100 hover:border-navy-300",
       )}
     >
@@ -292,7 +292,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
       </div>
 
       {many && (
-        <div role="radiogroup" aria-label={`${courseName} packages`} className={cn("flex gap-1 rounded-xl bg-navy-50 p-1", compact ? "mt-3" : "mt-4")}>
+        <div role="radiogroup" aria-label={`${courseName} packages`} className={cn("flex gap-1 rounded-xl bg-navy-50 p-1", compact ? "mt-2.5" : "mt-3")}>
           {tiers.map((x) => {
             const on = x.id === p.id;
             const owned = !!mineOf(x);
@@ -318,7 +318,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
       )}
 
       {/* Price and tests on one line. */}
-      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", compact ? "mt-3" : "mt-4")}>
+      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", compact ? "mt-2.5" : "mt-3")}>
         <p className="font-display text-[26px] font-bold leading-none tracking-tight text-navy-900 tabular-nums">{inr(p.price)}</p>
         <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-200/80 bg-accent-50/90 px-2.5 py-1 text-xs font-bold text-navy-800">
           <FileText className="h-3.5 w-3.5 text-royal-600" />
@@ -327,7 +327,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
         </p>
       </div>
 
-      <ul className={cn("space-y-2 border-t border-navy-100 pt-3 text-xs text-navy-700", compact ? "my-3" : "my-4")}>
+      <ul className={cn("space-y-1.5 border-t border-navy-100 pt-2.5 text-xs text-navy-700", compact ? "my-2.5" : "my-3")}>
         {(p.features.length ? p.features.slice(0, 4) : ["Detailed result analysis"]).map((f) => (
           <li key={f} className="flex items-center gap-2">
             <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-success-50 text-success-600">
@@ -350,7 +350,7 @@ export function PlanCard({ group, tab, active, pending, highlightId, busy, onReq
 
       {/* Several classes on one card (Primary …): pick the class right above the button. */}
       {manyCourses && (
-        <div className={compact ? "mb-3" : "mb-4"}>
+        <div className={compact ? "mb-2.5" : "mb-3"}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">Choose your class</p>
           <div role="radiogroup" aria-label="Class" className="mt-2 flex flex-wrap gap-1.5">
             {courses.map((c) => {

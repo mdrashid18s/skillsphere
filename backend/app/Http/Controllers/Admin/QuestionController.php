@@ -12,6 +12,7 @@ use App\Models\QuestionType;
 use App\Services\Testing\Import\ImportTemplates;
 use App\Services\Testing\Import\QuestionImporter;
 use App\Services\Testing\QuestionBankService;
+use App\Services\Testing\ReviewAssigner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,6 +101,7 @@ class QuestionController extends Controller
             throw new ApiException(422, 'Only a reviewer can publish this question. Send it for review.', 'needs_review');
         }
         $question->forceFill(['status' => $status] + ($status === Question::STATUS_REVIEW ? ['submitted_at' => now(), 'review_note' => null] : []))->save();
+        app(ReviewAssigner::class)->assign($question);
         $this->flushCaches();
 
         return $this->ok(['id' => (string) $question->id, 'status' => $question->status]);

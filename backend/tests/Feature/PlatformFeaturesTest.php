@@ -295,25 +295,29 @@ class PlatformFeaturesTest extends TestCase
         $id = $this->actingAs($this->student)->postJson('/api/v1/attempts', $this->classSelection())->assertCreated()->json('data.id');
         $max = $this->getJson("/api/v1/attempts/{$id}")->json('data.integrity.maxWarnings');
 
-        // Every warning: the test keeps running.
-        for ($i = 1; $i <= $max; $i++) {
+        // Before max warnings (1..max-1): the test keeps running.
+        for ($i = 1; $i < $max; $i++) {
             $this->postJson("/api/v1/attempts/{$id}/focus-lost")->assertOk();
             $this->assertSame('in_progress', TestAttempt::query()->where('public_id', $id)->value('status'));
         }
 
-        // One more leave: the server ends the test itself (even if the browser never submits).
-        $this->postJson("/api/v1/attempts/{$id}/focus-lost")->assertOk();
+        // On reaching max warnings (e.g. 3/3): the server ends the test itself and stays at max.
+        $this->postJson("/api/v1/attempts/{$id}/focus-lost")->assertOk()->assertJsonPath('data.focusLosses', $max);
         $attempt = TestAttempt::query()->where('public_id', $id)->firstOrFail();
         $this->assertSame('auto_submitted', $attempt->status);
         $this->assertSame(TestAttempt::REASON_LEFT_WINDOW, $attempt->submit_reason);
+        $this->assertSame((int) $max, (int) $attempt->focus_losses);
 
-        // The browser's own submit right after gets the same result, not an error.
+        // The browser's own submit right after gets the same result, not an error or max+1.
         $this->postJson("/api/v1/attempts/{$id}/submit", ['reason' => 'left_window'])->assertOk();
+        $this->assertSame((int) $max, (int) $attempt->fresh()->focus_losses);
     }
 
     public function test_admin_revenue_and_student_export(): void
     {
-        $this->actingAs($this->admin)->postJson("/api/v1/admin/students/{$this->student->id}/subscriptions", ['planId' => $this->class12Plan()->id])->assertSuccessful();
+        $this->actingAs($this->student)->postJson('/api/v1/subscription/requests', ['planId' => $this->class12Plan()->id])->assertCreated();
+        $sub = Subscription::query()->where('user_id', $this->student->id)->latest('id')->firstOrFail();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/subscriptions/{$sub->id}/approve")->assertOk();
 
         $this->getJson('/api/v1/admin/revenue')->assertOk()
             ->assertJsonPath('data.totals.packagesSold', 1)

@@ -154,10 +154,13 @@ export const INDEX_ROBOTS: Metadata["robots"] = {
 
 export type CatalogLite = PublicCatalog;
 
+/** Server-side reads. The static build (deploy/make-build.ps1) reads the API on the build machine: BUILD_API_URL. */
+const SERVER_API_URL = (process.env.BUILD_API_URL || API_BASE_URL).replace(/\/+$/, "");
+
 /** Server-side read of the full public catalog for SSR pages, metadata and sitemaps. Fresh every 5 minutes; null if API is down. */
 export async function fetchCatalog(): Promise<PublicCatalog | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/public/catalog`, { next: { revalidate: 300 }, headers: { Accept: "application/json" } });
+    const res = await fetch(`${SERVER_API_URL}/public/catalog`, { next: { revalidate: 300 }, headers: { Accept: "application/json" } });
     if (!res.ok) return null;
     return (await res.json()).data as PublicCatalog;
   } catch {
@@ -168,7 +171,7 @@ export async function fetchCatalog(): Promise<PublicCatalog | null> {
 /** Server-side read of an individual class or entrance exam syllabus + free tests + plan for full SSR HTML. */
 export async function fetchOwnerDetail(category: "class" | "entrance", slug: string): Promise<PublicOwnerDetail | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/public/catalog/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`, {
+    const res = await fetch(`${SERVER_API_URL}/public/catalog/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`, {
       next: { revalidate: 300 },
       headers: { Accept: "application/json" },
     });

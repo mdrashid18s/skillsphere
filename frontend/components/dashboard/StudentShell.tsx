@@ -1,22 +1,26 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
+
 import { refreshMyBadge } from "@/services/badgeStore";
-import { ArrowRight, Award, BarChart3, BookOpenText, ClipboardList, Crown, FileClock, Flame, LayoutDashboard, LogOut, MessagesSquare, PlayCircle, Settings, ShieldCheck, Target, Timer, Trophy, UserRound } from "lucide-react";
+import { Award, BarChart3, BookOpenText, ClipboardList, Crown, FileClock, Flame, LayoutDashboard, LogOut, MessagesSquare, PlayCircle, Settings, ShieldCheck, Target, Trophy, UserRound } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
-import { ButtonLink } from "@/components/common/Button";
+import { FitLine } from "@/components/common/FitLine";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarExpandedOnly, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
 import { usePrefs } from "@/contexts/PreferencesContext";
+import { formatStudentId } from "@/utils/format";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { PlanSidebarCard } from "@/components/subscription/PlanSidebarCard";
 import { NotificationBell } from "@/components/common/NotificationBell";
 import { CartButton } from "@/components/subscription/CartButton";
-import { testService } from "@/services/test.service";
-import type { TestAttempt } from "@/types/test";
 import type { MessageKey } from "@/utils/i18n";
+import { FullPageLoader } from "@/components/common/Feedback";
+import { openSection } from "@/services/handoff.service";
+import { currentSection, hasCourseFor, SECTION_NAME, SECTION_SITES, sectionForProfile, useSection } from "@/utils/section";
 
 const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; icon: typeof Award; exact?: boolean }[] }[] = [
   {
@@ -69,33 +73,6 @@ function pageNameFor(pathname: string, base: string): MessageKey | null {
   return null;
 }
 
-function ActiveTestBanner() {
-  const [active, setActive] = useState<TestAttempt | null>(null);
-  const { href } = useSite();
-  const pathname = usePathname();
-  useEffect(() => {
-    testService.active().then(setActive).catch(() => setActive(null));
-  }, [pathname]);
-  if (!active) return null;
-  return (
-    <div className="border-b border-royal-100 bg-royal-50">
-      <div className="flex w-full flex-col gap-2 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <span className="flex min-w-0 items-center gap-2.5 text-navy-700">
-          <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-royal-700 ring-1 ring-inset ring-royal-100">
-            <Timer className="h-4 w-4" />
-          </span>
-          <span className="truncate">
-            Test in progress: <span className="font-semibold text-navy-900">{active.title}</span>
-          </span>
-        </span>
-        <ButtonLink href={href(`/test/${active.id}`)} size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
-          Resume test
-        </ButtonLink>
-      </div>
-    </div>
-  );
-}
-
 /** Whether a menu item is the current page. */
 function isActive(to: string, pathname: string, exact?: boolean): boolean {
   return exact ? pathname === to : pathname.startsWith(to);
@@ -118,11 +95,22 @@ export function StudentShell({ children }: { children: ReactNode }) {
   }, [status, user?.id, user?.role]);
 
   // Choosing a class or entrance exam is mandatory: students without one go back to onboarding.
-  const needsOnboarding = status === "authenticated" && user?.role === "student" && !!profile && !profile.currentClass && !profile.targetExam;
+  // On the Classes site it must be a class, on the Entrance site an exam (utils/section.ts).
+  const section = useSection();
+  const isStudent = status === "authenticated" && user?.role === "student" && !!profile;
+  const needsOnboarding = isStudent && (section ? !hasCourseFor(section, profile) : !profile?.currentClass && !profile?.targetExam);
   const onOnboarding = pathname === href("/onboarding") || pathname.startsWith(`${href("/onboarding")}/`);
   useEffect(() => {
     if (needsOnboarding && !onOnboarding) router.replace(href("/onboarding"));
   }, [needsOnboarding, onOnboarding, router, href]);
+
+  // The main site is only the way in when the Classes / Entrance sites are set up: a student's pages
+  // open on their own site (the one they signed up on or switched to), still signed in. Onboarding
+  // stays here until a course is chosen.
+  const ownSite = SECTION_SITES && isStudent && currentSection() === null && !onOnboarding ? sectionForProfile(profile) : null;
+  useEffect(() => {
+    if (ownSite) void openSection(ownSite, `${window.location.pathname}${window.location.search}`);
+  }, [ownSite]);
 
   const groups: NavGroup[] = GROUPS.map((g) => ({
     label: t(g.label),
@@ -146,7 +134,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const entries: MenuEntry[] = [
     { label: t("nav.myProfile"), icon: UserRound, href: href("/profile") },
     { label: t("nav.settings"), icon: Settings, href: href("/dashboard/settings") },
-    ...(user && user.role !== "student" ? [{ label: t("nav.adminPanel"), icon: ShieldCheck, href: "/super-admin" }] : []),
+    ...(user && user.role !== "student" ? [{ label: t("nav.adminPanel"), icon: ShieldCheck, href: "/dashboard" }] : []),
     { label: t("nav.signOut"), icon: LogOut, danger: true, onSelect: () => void signOut() },
   ];
 
@@ -163,10 +151,11 @@ export function StudentShell({ children }: { children: ReactNode }) {
   );
 
   if (needsOnboarding && !onOnboarding) return null;
+  if (ownSite) return <FullPageLoader label={`Opening ${SECTION_NAME[ownSite]}…`} />;
 
   return (
     // The student panel is for students only; an admin who opens it is sent to the admin panel.
-    <RequireAuth roles={["student"]} fallback="/super-admin">
+    <RequireAuth roles={["student"]} fallback="/dashboard">
       <PortalFrame
         drawer={drawer}
         setDrawer={setDrawer}
@@ -180,17 +169,16 @@ export function StudentShell({ children }: { children: ReactNode }) {
                 <>
                   <CartButton />
                   <NotificationBell />
-                  <AccountMenu name={user.name} email={user.email} role={t("role.student")} entries={entries} />
+                  <AccountMenu name={user.name} idBadge={user.role === "student" ? formatStudentId(user.code) : undefined} email={user.role === "student" ? undefined : user.email} role={t("role.student")} entries={entries} />
                 </>
               )
             }
           />
         }
       >
-        <ActiveTestBanner />
-        <main id="main" className="flex min-h-[calc(100vh-4rem)] flex-col justify-between w-full px-4 pb-8 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+        <main id="main" className="flex min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-60px)] flex-col justify-between w-full px-2.5 pb-5 pt-1.5 sm:px-5 sm:pt-3 lg:px-6">
           <div>{children}</div>
-          <footer className="mt-12 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-navy-100 pt-6 text-center text-xs text-navy-500">
+          <footer className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-navy-100 pt-4 text-center text-xs text-navy-500">
             <span>© {new Date().getFullYear()} SkillSphere. All rights reserved.</span>
             <span className="hidden text-navy-300 sm:inline" aria-hidden>·</span>
             <span>
@@ -218,13 +206,18 @@ export function StudentShell({ children }: { children: ReactNode }) {
  */
 export function PageHeader({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <h1 className="text-[22px] font-bold tracking-tight text-navy-900 sm:text-[26px]">{title}</h1>
+    <div className="mb-2.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:mb-3.5 sm:items-end">
+      <div className="min-w-0 flex-1 basis-32">
+        <h1 className="text-xl font-bold tracking-tight text-navy-900 sm:text-[23px]">{title}</h1>
         {/* Lighter than the title, so the eye goes to the title first. */}
-        {description && <p className="mt-1 break-words text-[14.5px] text-navy-400">{description}</p>}
+        {/* One line on every page; when it does not fit it gets shorter at a natural break (not "…"). */}
+        {typeof description === "string" ? (
+          <FitLine text={description} className="mt-0.5 text-[13px] text-navy-400 sm:text-[13.5px]" />
+        ) : (
+          description && <p className="mt-0.5 truncate text-[13px] text-navy-400 sm:text-[13.5px]">{description}</p>
+        )}
       </div>
-      {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+      {action && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }

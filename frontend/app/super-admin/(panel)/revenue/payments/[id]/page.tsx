@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { ArrowLeft, Calendar, CheckCircle2, Clock, CreditCard, Crown, Mail, Phone, ShieldCheck, UserRound, Webhook } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { formatPaise, revenueService, type PaymentStatus } from "@/services/revenue.service";
 import { RequirePermission } from "@/components/admin/AdminShell";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
-import { Badge } from "@/components/common/Badge";
+import { Badge, StudentIdBadge } from "@/components/common/Badge";
 import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { formatDate } from "@/utils/format";
+import { useRouteParams } from "@/hooks/useRouteParams";
 
 const STATUS_BADGE: Record<PaymentStatus, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   success: { label: "Success (Verified)", tone: "success" },
@@ -21,19 +21,19 @@ const STATUS_BADGE: Record<PaymentStatus, { label: string; tone: "success" | "wa
 };
 
 export default function PaymentDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useRouteParams<{ id: string }>();
   const detail = useAsync(() => revenueService.paymentDetail(id), [id]);
 
   return (
     <RequirePermission perm="revenue">
       <div className="mb-4">
-        <Link href="/super-admin/revenue" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900">
-          <ArrowLeft className="h-4 w-4" /> Back to Revenue & Payments
+        <Link href="/dashboard/revenue" className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-600 hover:text-navy-900">
+          <ArrowLeft className="h-4 w-4" /> Back
         </Link>
       </div>
 
       {detail.loading && !detail.data ? (
-        <CardSkeleton lines={8} />
+        <CardSkeleton label="Loading payment…" lines={8} />
       ) : detail.error || !detail.data ? (
         <ErrorState message={detail.error?.message ?? "Transaction not found."} onRetry={detail.reload} />
       ) : (
@@ -41,9 +41,9 @@ export default function PaymentDetailPage() {
           const { payment: p, subscriptions, events, webhooks } = detail.data;
           const st = STATUS_BADGE[p.paymentStatus] ?? STATUS_BADGE.pending;
           return (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <PageHeader
-                title={`Payment #${p.id} · ${formatPaise(p.paymentAmountPaise)}`}
+                title={`Payment · ${formatPaise(p.paymentAmountPaise)}`}
                 description={p.purchasedPlan}
                 action={<Badge tone={st.tone}>{st.label}</Badge>}
               />
@@ -56,8 +56,9 @@ export default function PaymentDetailPage() {
                   <CardBody className="space-y-2.5 text-sm">
                     <div className="flex items-center gap-2 font-semibold text-navy-900">
                       <UserRound className="h-4 w-4 text-royal-600" />
-                      <span>
-                        {p.student.name} <span className="font-normal text-navy-400">(ID #{p.student.id})</span>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span>{p.student.name}</span>
+                        <StudentIdBadge id={p.student.code} />
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-navy-600">
@@ -175,7 +176,7 @@ export default function PaymentDetailPage() {
                 </CardBody>
               </Card>
 
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid gap-4 lg:grid-cols-2">
                 {/* Transaction Event Timeline */}
                 <Card>
                   <CardHeader title="Transaction Timeline" subtitle="Chronological audit trail of state changes & sync checks" />

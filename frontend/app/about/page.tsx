@@ -24,7 +24,7 @@ export default function AboutPage() {
       label="About"
       eyebrow="About us"
       title="About SkillSphere"
-      description="An online test platform for school students and entrance exam aspirants: tests that adapt to your level and reports that show what to revise."
+      description="Smart tests for students and aspirants."
       seoName={TITLE}
     >
       <HighlightsBar />

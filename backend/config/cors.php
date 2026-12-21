@@ -27,7 +27,9 @@ return [
 
     'exposed_headers' => ['Content-Disposition'],
 
-    'max_age' => 0,
+    // Browsers remember the answer to their extra OPTIONS request (2 hours, Chrome's limit) instead of
+    // sending one before every API call.
+    'max_age' => 7200,
 
     'supports_credentials' => false,
 

@@ -86,7 +86,7 @@ export const courseService = {
   /** GET /profile/courses */
   mine: (): Promise<MyCourse[]> => http.get("/profile/courses"),
   /** PUT /profile/course — show this course across the portal. */
-  switchTo: (c: Pick<MyCourse, "category" | "id">): Promise<{ courses: MyCourse[] }> => http.put("/profile/course", { category: c.category, id: Number(c.id) }),
+  switchTo: (c: Pick<MyCourse, "category" | "id">): Promise<{ courses: MyCourse[] }> => http.put("/profile/course", { category: c.category, id: c.id }),
 };
 
 export const parentService = {

@@ -91,9 +91,6 @@ html[lang="hi"] [class*="tracking-"] { letter-spacing: 0 !important; }
 }
 
 @layer utilities {
-  .text-gradient {
-    @apply bg-gradient-to-r from-royal-600 to-royal-800 bg-clip-text text-transparent;
-  }
   .bg-dots {
     background-image: radial-gradient(rgba(24, 32, 47, 0.08) 1px, transparent 1px);
     background-size: 22px 22px;
@@ -238,6 +235,18 @@ html[lang="hi"] [class*="tracking-"] { letter-spacing: 0 !important; }
 .tone-danger  { --tone-fg: #B91C1C; --tone-solid: #DC2626; --tone-bg: #FEF2F2; --tone-ring: #FBDADA; --tone-wash: #FFF8F8; }
 .tone-slate   { --tone-fg: #353F52; --tone-solid: #465165; --tone-bg: #F5F6F9; --tone-ring: #E3E7EE; --tone-wash: #FAFBFC; }
 .tone-navy    { --tone-fg: #1C2541; --tone-solid: #1C2541; --tone-bg: #F2F4F8; --tone-ring: #E3E7F1; --tone-wash: #F8F9FB; }
+
+/* Classes / Entrance sites (utils/sectionSites.ts): <html data-section> hides the other section's parts,
+   and a pair of section cards becomes one centred card. */
+html[data-section="class"] [data-only="entrance"],
+html[data-section="entrance"] [data-only="class"] {
+  display: none !important;
+}
+html[data-section] .section-pair {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 36rem;
+  margin-inline: auto;
+}
 
 /* A card with a very pale wash of its tone at the top and a tone-coloured hairline. */
 .tint {

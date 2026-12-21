@@ -11,7 +11,7 @@ export default function AddMemberPage() {
   const meta = useAsync(() => adminService.staffMeta(), []);
   return (
     <RequirePermission perm="team">
-      {meta.data ? <MemberAccessForm meta={meta.data} /> : meta.error ? <ErrorState message={meta.error.message} onRetry={meta.reload} /> : <CardSkeleton lines={12} />}
+      {meta.data ? <MemberAccessForm meta={meta.data} /> : meta.error ? <ErrorState message={meta.error.message} onRetry={meta.reload} /> : <CardSkeleton label="Loading form…" lines={12} />}
     </RequirePermission>
   );
 }

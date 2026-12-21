@@ -3,7 +3,8 @@ import { http } from "./http";
 /** One test in the admin's Test logs. */
 export interface TestLogAttempt {
   id: string;
-  student: { id: string; name: string; email: string; mobile: string | null } | null;
+  /** `courses` (Class 10, an entrance exam) comes only with one test's page. */
+  student: { id: string; code?: string; name: string; email: string; mobile: string | null; courses?: string[] } | null;
   test: { title: string; subject: string | null; mode: string; questions: number; durationMinutes: number };
   status: "in_progress" | "submitted" | "auto_submitted";
   submitReason: "time_up" | "left_window" | null;
@@ -35,6 +36,7 @@ export interface TestLogAttempt {
 }
 
 export interface TestLogStudentSummary {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ userCode?: string;
   userId: string;
   name: string;
   email: string;
@@ -51,6 +53,7 @@ export interface TestLogStudentSummary {
 }
 
 export interface TestLogStudentInfo {
+  /** Student number shown to people ("SS-0028"); ids arrive as encrypted tokens. */ code?: string;
   id: string;
   name: string;
   email: string;
@@ -80,6 +83,9 @@ export interface TestLogStats {
   withWarnings: number;
   leftWindow: number;
   unreviewedFlagged?: number;
+  /** One student's logs only: average and best marks (%) over every matching test. */
+  avgPercent?: number | null;
+  bestPercent?: number | null;
 }
 
 export interface TestLogQuery {

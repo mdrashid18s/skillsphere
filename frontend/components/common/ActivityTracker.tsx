@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/hooks/usePathname";
 import { currentPath, flush, track } from "@/utils/tracker";
+import { inAdminArea } from "@/utils/area";
 
 const STACK_KEY = "ss_track_stack";
-/** The super admin's own clicks are not part of a student journey. */
-const ignored = (path: string) => path.startsWith("/super-admin");
+/** Staff clicks (the admin panel, served at the same /dashboard addresses) are not part of a student journey. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const ignored = (_path: string) => inAdminArea();
 
 function readStack(): string[] {
   try {

@@ -10,7 +10,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { insightsService } from "@/services/insights.service";
 import { Card, CardBody, CardHeader } from "@/components/common/Card";
 import { ButtonLink } from "@/components/common/Button";
-import { CardSkeleton, ErrorState, Skeleton } from "@/components/common/Feedback";
+import { CardSkeleton, ErrorState } from "@/components/common/Feedback";
 import { ProgressBar } from "@/components/common/ProgressBar";
 import { FirstTimeDashboard } from "@/components/dashboard/FirstTimeDashboard";
 import { StatTile } from "@/components/dashboard/StatTile";
@@ -28,23 +28,12 @@ import { SubjectPerformance } from "@/components/dashboard/SubjectPerformance";
 import { SkillOverTime } from "@/components/dashboard/SkillOverTime";
 import { usePrefs } from "@/contexts/PreferencesContext";
 import { formatOneDecimal } from "@/utils/format";
+import { profileCourseName, useSection } from "@/utils/section";
 
 
+/** One loader for the whole dashboard while it loads. */
 function DashboardSkeleton() {
-  return (
-    <div className="space-y-6" aria-busy="true">
-      <Skeleton className="h-8 w-64" />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <CardSkeleton key={i} lines={1} />
-        ))}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <CardSkeleton lines={6} className="lg:col-span-2" />
-        <CardSkeleton lines={6} />
-      </div>
-    </div>
-  );
+  return <CardSkeleton label="Loading dashboard…" />;
 }
 
 export default function DashboardPage() {
@@ -57,13 +46,14 @@ export default function DashboardPage() {
   const rank = standing?.position ? { position: standing.position, of: standing.of } : null;
   // Points & badge (Classes 1–8): beside the name, a card under the greeting, and a celebration once.
   const myBadge = useMyBadge().data;
+  const section = useSection();
 
   if (loading) return <DashboardSkeleton />;
   if (error || !data) {
     const isUnverified = error?.message?.toLowerCase().includes("verify your email");
     if (isUnverified) {
       return (
-        <div className="rounded-3xl border border-amber-200 bg-amber-50/50 p-8 text-center max-w-xl mx-auto my-12 shadow-sm">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50/50 p-6 text-center max-w-xl mx-auto my-8 shadow-sm">
           <div className="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-200 text-amber-800 grid place-items-center mx-auto mb-4">
             <CheckCircle2 className="w-6 h-6 text-amber-700" />
           </div>
@@ -91,18 +81,19 @@ export default function DashboardPage() {
   if (data.isFirstTime) return <FirstTimeDashboard name={user?.name ?? "there"} />;
 
   const goalPct = Math.min(100, (data.weeklyGoal.completed / data.weeklyGoal.target) * 100);
-  const activeCourseName = data.course?.name ?? (profile?.currentClass ? `Class ${profile.currentClass}` : profile?.targetExam ?? null);
+  const activeCourseName = data.course?.name ?? profileCourseName(profile, section);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <BadgeCelebration data={myBadge} />
       {/* New points: a 2-second popup. */}
       <PointsPopup />
       <Greeting
         name={user?.name ?? ""}
+        studentId={user?.role === "student" ? user.code : null}
         badge={myBadge && <BadgeProgress data={myBadge} />}
         courseName={activeCourseName}
-        subtitle={activeCourseName ? `Here’s your learning overview for ${activeCourseName}. Pick up where you left off or try something new.` : t("greet.subtitle")}
+        subtitle={activeCourseName ? `Your ${activeCourseName} overview` : t("greet.subtitle")}
         aside={
           <SkillGauge
             compact
@@ -127,11 +118,11 @@ export default function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
         {/* Overall percentage: the average of every test's marks, as a % of the maximum. */}
         <StatTile
           index={0}
-          label="Overall percentage"
+          label="Overall %"
           value={data.overallPercent ?? 0}
           format={(v) => `${formatOneDecimal(v)}%`}
           icon={<Award />}
@@ -194,6 +185,7 @@ export default function DashboardPage() {
           value={data.testsCompleted}
           icon={<CheckCircle2 />}
           tone="success"
+          hint="Total tests you have submitted in this course, with your weekly goal."
           href={href("/dashboard/tests")}
           footer={
             <div>
@@ -215,11 +207,12 @@ export default function DashboardPage() {
           format={(v) => `${Math.round(v)} ${Math.round(v) === 1 ? "day" : "days"}`}
           icon={<Flame />}
           tone="orange"
+          hint="Consecutive days of practice. Submit a test within 30 hours to keep it alive."
           href={href("/streak")}
           footer={
             <p className="flex items-center gap-1.5 text-[12px] text-navy-500">
               <span className={data.streakDays ? "h-1.5 w-1.5 rounded-full bg-success-500" : "h-1.5 w-1.5 rounded-full bg-navy-300"} aria-hidden />
-              {data.streakDays ? "Test within 30 hours to keep it" : "Take a test today to start one"}
+              {data.streakDays ? "Test within 30 hours" : "Take a test today"}
             </p>
           }
         />
@@ -240,7 +233,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader
             title="Topic mastery"
-            subtitle="Weighted by question difficulty"
+            subtitle="Difficulty weighted"
             action={
               <Link href={href("/dashboard/topic-mastery")} className="inline-flex items-center gap-1 text-[13px] font-medium text-royal-700 transition-colors hover:text-royal-900">
                 View all <ArrowRight className="h-3.5 w-3.5" />

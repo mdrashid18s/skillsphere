@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/types/api";
 
+/** Built by deploy/make-build.ps1 as static files for shared hosting. */
+const STATIC_BUILD = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
+
 export interface AsyncState<T> {
   data: T | null;
   error: ApiError | null;
@@ -19,7 +22,10 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = [], enab
   const [nonce, setNonce] = useState(0);
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
-  const skipFirstFetch = useRef(Boolean(initialData));
+  // The static build (shared hosting) baked initialData in at build time: show it at once, then fetch
+  // the live data quietly (no loader, and a failed fetch keeps what is shown).
+  const skipFirstFetch = useRef(Boolean(initialData) && !STATIC_BUILD);
+  const quietFirstFetch = useRef(Boolean(initialData) && STATIC_BUILD);
 
   useEffect(() => {
     if (!enabled) return;
@@ -28,12 +34,16 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = [], enab
       return;
     }
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    const quiet = quietFirstFetch.current && nonce === 0;
+    quietFirstFetch.current = false;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     loaderRef
       .current()
       .then((d) => !cancelled && setDataState(d))
-      .catch((e: unknown) => !cancelled && setError(e instanceof ApiError ? e : new ApiError(500, { message: e instanceof Error ? e.message : "Something went wrong" })))
+      .catch((e: unknown) => !cancelled && !quiet && setError(e instanceof ApiError ? e : new ApiError(500, { message: e instanceof Error ? e.message : "Something went wrong" })))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;

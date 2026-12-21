@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/hooks/useNavRouter";
 import { Bell, BookOpenText, CheckCheck, Crown, Flame, Flag, Info, MessagesSquare, Trophy } from "lucide-react";
 import { notificationService, type InAppMessage } from "@/services/gaps.service";
 import { formatRelative } from "@/utils/format";

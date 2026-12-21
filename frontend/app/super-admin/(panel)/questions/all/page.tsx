@@ -14,7 +14,9 @@ import { useSite } from "@/contexts/SiteContext";
 import type { AdminQuestion } from "@/types/admin";
 import type { ReviewedQuestion } from "@/types/result";
 import { RequirePermission } from "@/components/admin/AdminShell";
-import { DataTable, SearchInput, selectSm } from "@/components/admin/DataTable";
+import { DataTable } from "@/components/admin/DataTable";
+import { SelectMenu } from "@/components/common/SelectMenu";
+import { usePageSearch } from "@/contexts/PageSearchContext";
 import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { QuestionBankActions } from "@/components/admin/QuestionBankActions";
@@ -67,7 +69,7 @@ export default function AdminQuestionsPage() {
   const catalog = useAsync(() => adminService.catalog(), []);
   const { user } = useAuth();
 
-  const [q, setQ] = useState("");
+  const [q] = usePageSearch("Search question text");
   const [search, setSearch] = useState("");
   const [subject, setSubject] = useState("all");
   const [difficulty, setDifficulty] = useState("all");
@@ -172,14 +174,38 @@ export default function AdminQuestionsPage() {
     }
   };
 
+  const actionButtons = (r: AdminQuestion) => (
+    <div className="flex shrink-0 items-center justify-end gap-0.5">
+      <button
+        type="button"
+        onClick={() => setPreviewing(r)}
+        className="rounded-lg p-1.5 text-navy-500 hover:bg-royal-50 hover:text-royal-700"
+        title="Preview question"
+        aria-label="Preview question"
+      >
+        <Eye className="h-4 w-4" />
+      </button>
+      {can(user, "questions.update") && (
+        <Link href={editUrl(r.id)} className="rounded-lg p-1.5 text-navy-500 hover:bg-navy-100 hover:text-navy-900" title="Edit question" aria-label="Edit question">
+          <Pencil className="h-4 w-4" />
+        </Link>
+      )}
+      {can(user, "questions.delete") && (
+        <button onClick={() => setDeleting(r)} className="rounded-lg p-1.5 text-navy-500 hover:bg-danger-50 hover:text-danger-600" title="Delete question" aria-label="Delete question">
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <RequirePermission perm="questions">
-      <Link href="/super-admin/questions" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
-        <ArrowLeft className="h-4 w-4" /> Summary
+      <Link href="/dashboard/questions" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-500 hover:text-navy-900">
+        <ArrowLeft className="h-4 w-4" /> Back
       </Link>
       <PageHeader
         title="Manage questions"
-        description="Search, add, edit or retire the questions students are served."
+        description="Search, add, edit or retire questions."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <QuestionBankActions />
@@ -190,66 +216,96 @@ export default function AdminQuestionsPage() {
         {/* One even row on wide screens (search and subject wider); search and subject full width above the
             other filters on tablets. Phones: two lines — search, then subject + a "Filters" button that
             opens the other four filters (two per row). */}
-        <div className="grid grid-cols-2 gap-2 border-b border-navy-100 p-3 sm:grid-cols-4 sm:gap-2.5 sm:p-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] [&_input]:w-full [&_select]:w-full [&_select]:min-w-0">
-          <div className="col-span-2 sm:col-span-4 xl:col-span-1">
-            <SearchInput value={q} onChange={setQ} placeholder="Search question text" />
-          </div>
-          <select value={subject} onChange={(e) => setSubject(e.target.value)} className={`${selectSm} sm:col-span-4 xl:col-span-1`} aria-label="Subject">
-            <option value="all">All subjects</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.ownerName ? `${s.ownerName} · ` : ""}
-                {s.name}
-              </option>
-            ))}
-          </select>
+        <div className="grid grid-cols-2 gap-2 border-b border-navy-100 p-3 sm:grid-cols-4 sm:gap-2.5 sm:p-4 xl:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]">
+          <SelectMenu
+            size="sm"
+            value={subject}
+            onChange={setSubject}
+            ariaLabel="Subject"
+            className="w-full sm:col-span-4 xl:col-span-1"
+            options={[
+              { value: "all", label: "All subjects" },
+              ...subjects.map((s) => ({ value: String(s.id), label: `${s.ownerName ? `${s.ownerName} · ` : ""}${s.name}` })),
+            ]}
+          />
           <button
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             aria-expanded={showFilters}
             aria-controls="question-filters"
-            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition sm:hidden ${showFilters || activeFilters ? "border-royal-300 bg-royal-50 text-royal-700" : "border-navy-200 bg-white text-navy-700"}`}
+            className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-[13px] font-semibold transition sm:hidden ${showFilters || activeFilters ? "border-royal-300 bg-royal-50 text-royal-700" : "border-navy-200 bg-white text-navy-700"}`}
           >
             <SlidersHorizontal className="h-4 w-4" />
             Filters
             {activeFilters > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-royal-600 px-1 text-[11px] text-white">{activeFilters}</span>}
           </button>
           <div id="question-filters" className={`${showFilters ? "col-span-2 grid grid-cols-2 gap-2" : "hidden"} sm:contents`}>
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className={selectSm} aria-label="Difficulty">
-              <option value="all">All levels</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectSm} aria-label="Status">
-              <option value="all">Any status</option>
-              <option value="active">Active</option>
-              <option value="review">In review</option>
-              <option value="rejected">Not published</option>
-              <option value="draft">Draft</option>
-              <option value="retired">Inactive</option>
-              <option value="reported">Reported by students</option>
-            </select>
-            <select value={missing} onChange={(e) => setMissing(e.target.value as typeof missing)} className={selectSm} aria-label="Content check">
-              <option value="all">All content</option>
-              <option value="hindi">Missing Hindi</option>
-              <option value="explanation">Missing explanation</option>
-            </select>
-            <select value={qType} onChange={(e) => setQType(e.target.value)} className={selectSm} aria-label="Question type">
-              <option value="all">All types</option>
-              <option value="single_correct">Single correct</option>
-              <option value="multiple_correct">Multiple correct</option>
-            </select>
+            <SelectMenu
+              size="sm"
+              value={difficulty}
+              onChange={setDifficulty}
+              ariaLabel="Difficulty"
+              className="w-full"
+              options={[
+                { value: "all", label: "All levels" },
+                { value: "easy", label: "Easy" },
+                { value: "medium", label: "Medium" },
+                { value: "hard", label: "Hard" },
+              ]}
+            />
+            <SelectMenu
+              size="sm"
+              align="right"
+              value={status}
+              onChange={setStatus}
+              ariaLabel="Status"
+              className="w-full"
+              options={[
+                { value: "all", label: "Any status" },
+                { value: "active", label: "Active" },
+                { value: "review", label: "In review" },
+                { value: "rejected", label: "Sent back" },
+                { value: "draft", label: "Draft" },
+                { value: "retired", label: "Inactive" },
+                { value: "reported", label: "Reported by students" },
+              ]}
+            />
+            <SelectMenu
+              size="sm"
+              value={missing}
+              onChange={(v) => setMissing(v as typeof missing)}
+              ariaLabel="Content check"
+              className="w-full"
+              options={[
+                { value: "all", label: "All content" },
+                { value: "hindi", label: "Missing Hindi" },
+                { value: "explanation", label: "Missing explanation" },
+              ]}
+            />
+            <SelectMenu
+              size="sm"
+              align="right"
+              value={qType}
+              onChange={setQType}
+              ariaLabel="Question type"
+              className="w-full"
+              options={[
+                { value: "all", label: "All types" },
+                { value: "single_correct", label: "Single correct" },
+                { value: "multiple_correct", label: "Multiple correct" },
+              ]}
+            />
           </div>
         </div>
         {loading && !data ? (
-          <CardSkeleton lines={8} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading questions…" lines={8} className="border-0 shadow-none" />
         ) : error ? (
           <div className="p-4">
             <ErrorState message={error.message} onRetry={reload} />
           </div>
         ) : (
           <DataTable
+            dense
             rows={rows}
             hidePagination
             rowKey={(r) => r.id}
@@ -261,7 +317,7 @@ export default function AdminQuestionsPage() {
                 className: "max-w-[420px]",
                 cell: (r) => (
                   <div>
-                    <p className="line-clamp-2 font-medium text-navy-900">{r.text}</p>
+                    <p className="line-clamp-2 text-[13.5px] font-medium leading-snug text-navy-900 sm:text-sm">{r.text}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-navy-500">
                       <span>
                         {r.scope} · {r.subject} · {r.topic}
@@ -292,12 +348,21 @@ export default function AdminQuestionsPage() {
                         </span>
                       )}
                     </p>
+                    {/* Phones: difficulty, stats and row actions on one compact row instead of 4 stacked lines. */}
+                    <div className="mt-1.5 flex items-center justify-between gap-2 lg:hidden">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-navy-500">
+                        <DifficultyBadge difficulty={r.difficulty} />
+                        <span>{r.stats.attempts.toLocaleString("en-IN")} att</span>
+                        {r.stats.attempts > 0 && <span>· {Math.round(r.stats.correctRate * 100)}%</span>}
+                      </div>
+                      {actionButtons(r)}
+                    </div>
                   </div>
                 ),
               },
-              { key: "d", header: "Difficulty", cell: (r) => <DifficultyBadge difficulty={r.difficulty} /> },
-              { key: "a", header: "Attempts", align: "right", cell: (r) => r.stats.attempts.toLocaleString("en-IN") },
-              { key: "c", header: "Correct rate", align: "right", cell: (r) => (r.stats.attempts ? `${Math.round(r.stats.correctRate * 100)}%` : "—") },
+              { key: "d", header: "Difficulty", mobile: "hide", cell: (r) => <DifficultyBadge difficulty={r.difficulty} /> },
+              { key: "a", header: "Attempts", align: "right", mobile: "hide", cell: (r) => r.stats.attempts.toLocaleString("en-IN") },
+              { key: "c", header: "Correct rate", align: "right", mobile: "hide", cell: (r) => (r.stats.attempts ? `${Math.round(r.stats.correctRate * 100)}%` : "—") },
 
               {
                 key: "s",
@@ -313,7 +378,7 @@ export default function AdminQuestionsPage() {
                   if (r.status === "rejected") {
                     return (
                       <div className="max-w-[220px]">
-                        <Badge tone="danger">Not published</Badge>
+                        <Badge tone="danger">Sent back</Badge>
                         {r.review?.note && <p className="mt-1 line-clamp-2 text-xs text-danger-700" title={r.review.note}>{r.review.note}</p>}
                         <Link href={editUrl(r.id)} className="mt-0.5 inline-block text-xs font-semibold text-royal-700 hover:underline">
                           Fix &amp; resend →
@@ -341,30 +406,8 @@ export default function AdminQuestionsPage() {
                 key: "x",
                 header: "Actions",
                 align: "right",
-                mobile: "footer",
-                cell: (r) => (
-                  <div className="flex justify-end gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewing(r)}
-                      className="rounded-lg p-2 text-navy-500 hover:bg-royal-50 hover:text-royal-700"
-                      title="Preview question"
-                      aria-label="Preview question"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </button>
-                    {can(user, "questions.update") && (
-                      <Link href={editUrl(r.id)} className="rounded-lg p-2 text-navy-500 hover:bg-navy-100 hover:text-navy-900" title="Edit question" aria-label="Edit question">
-                        <Pencil className="h-4 w-4" />
-                      </Link>
-                    )}
-                    {can(user, "questions.delete") && (
-                      <button onClick={() => setDeleting(r)} className="rounded-lg p-2 text-navy-500 hover:bg-danger-50 hover:text-danger-600" title="Delete question" aria-label="Delete question">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                ),
+                mobile: "hide",
+                cell: actionButtons,
               },
             ]}
           />

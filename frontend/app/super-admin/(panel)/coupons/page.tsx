@@ -10,6 +10,7 @@ import { DataTable } from "@/components/admin/DataTable";
 import { StatusToggleButton } from "@/components/admin/StatusToggleButton";
 import { PageHeader } from "@/components/dashboard/StudentShell";
 import { Card } from "@/components/common/Card";
+import { SelectMenu } from "@/components/common/SelectMenu";
 import { Button } from "@/components/common/Button";
 import { Modal } from "@/components/common/Modal";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/common/Feedback";
@@ -66,23 +67,32 @@ function CouponForm({ initial, plans, onSaved, onCancel }: { initial?: AdminCoup
           {err("code")}
         </div>
         <div>
-          <label className={label} htmlFor="cp-plan">Package</label>
-          <select id="cp-plan" value={f.planId ?? ""} onChange={(e) => set("planId", e.target.value || null)} className={input}>
-            <option value="">Every package</option>
-            {plans.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({inr(p.price)})
-              </option>
-            ))}
-          </select>
+          <span className={label}>Package</span>
+          <SelectMenu
+            size="sm"
+            ariaLabel="Package"
+            value={f.planId ?? ""}
+            onChange={(v) => set("planId", v || null)}
+            options={[
+              { value: "", label: "Every package" },
+              ...plans.map((p) => ({ value: p.id, label: `${p.name} (${inr(p.price)})` })),
+            ]}
+          />
         </div>
         <div>
-          <label className={label} htmlFor="cp-type">Discount</label>
+          <span className={label}>Discount</span>
           <div className="flex gap-2">
-            <select id="cp-type" value={f.type} onChange={(e) => set("type", e.target.value as "percent" | "flat")} className={`${input} w-32`}>
-              <option value="percent">% off</option>
-              <option value="flat">₹ off</option>
-            </select>
+            <SelectMenu
+              size="sm"
+              ariaLabel="Discount type"
+              value={f.type}
+              onChange={(v) => set("type", v as "percent" | "flat")}
+              className="w-28 shrink-0"
+              options={[
+                { value: "percent", label: "% off" },
+                { value: "flat", label: "₹ off" },
+              ]}
+            />
             <input type="number" min={1} max={f.type === "percent" ? 100 : 100000} value={f.value} onChange={(e) => set("value", Number(e.target.value))} className={input} aria-label="Discount value" />
           </div>
           {err("value")}
@@ -158,10 +168,10 @@ export default function CouponsPage() {
 
   return (
     <RequirePermission perm="coupons">
-      <PageHeader title="Coupons" description="Discount codes students can apply to packages." action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>New coupon</Button>} />
+      <PageHeader title="Coupons" description="Discount codes students can apply to packages." action={<Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setEditing("new")}>New coupon</Button>} />
       <Card>
         {loading ? (
-          <CardSkeleton lines={5} className="border-0 shadow-none" />
+          <CardSkeleton label="Loading coupons…" lines={5} className="border-0 shadow-none" />
         ) : error ? (
           <div className="p-4">
             <ErrorState message={error.message} onRetry={reload} />

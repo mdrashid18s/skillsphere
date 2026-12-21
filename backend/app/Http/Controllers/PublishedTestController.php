@@ -7,6 +7,7 @@ use App\Http\Resources\AttemptResource;
 use App\Models\Test;
 use App\Services\Testing\AttemptService;
 use App\Services\Testing\CentralizedTestService;
+use App\Support\Section;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,6 +48,7 @@ class PublishedTestController extends Controller
     /** POST /published-tests/{test}/start — start or reject based on published status, plan subscription & attempt limit. */
     public function start(Request $request, Test $test): JsonResponse
     {
+        Section::ensureAllows($request->user(), $test->class_id !== null);
         $attempt = $this->attempts->startCurated($request->user(), $test);
 
         return $this->ok((new AttemptResource($attempt))->resolve($request), 201);
