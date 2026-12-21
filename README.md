@@ -36,8 +36,6 @@ An adaptive online test platform for school students (Class 1–12, CBSE / ICSE 
 backend/    Laravel API (/api/v1), jobs, migrations, seeders, tests
 frontend/   Next.js website, student portal and admin panel (both at /dashboard, by role)
 apis/       API reference (Markdown)
-docs/       Project documents
-deploy/     Build for shared hosting without Node.js (see deploy/README.md)
 start.bat   Starts every local service on Windows (XAMPP)
 ```
 
@@ -53,7 +51,7 @@ start.bat   Starts every local service on Windows (XAMPP)
 ```bash
 cd backend
 composer install
-cp .env.example .env
+# add your own .env here (environment files are not in this repository)
 php artisan key:generate
 ```
 
@@ -71,7 +69,7 @@ php artisan schedule:work       # third terminal: safety-net auto-submit and cle
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local
+# add your own .env.local here (environment files are not in this repository)
 ```
 
 In `frontend/.env.local` set:
@@ -114,8 +112,7 @@ cd frontend && npx tsc --noEmit
 
 ## Deploying an update
 
-Shared hosting (Apache + PHP, no Node.js): run `deploy/make-build.ps1` and follow [deploy/README.md](deploy/README.md).
-On a server with Node.js:
+On a server with Node.js (the shared-hosting build scripts are kept outside this repository):
 
 1. `composer install --no-dev` and `php artisan migrate --force` in `backend/`
 2. `npm ci && npm run build` in `frontend/`

@@ -8,7 +8,7 @@ API reference: [`../apis`](../apis/README.md).
 
 ```bash
 composer install
-cp .env.example .env          # PostgreSQL + Redis by default
+# add your own .env here (environment files are not in this repository)
 php artisan key:generate
 # set DB_*, REDIS_*, MAIL_*, FRONTEND_URLS, ADMIN_EMAIL, ADMIN_PASSWORD
 php artisan migrate --seed    # catalog + first admin; sample questions only in local/testing

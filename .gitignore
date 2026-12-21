@@ -7,8 +7,6 @@ vendor/
 # Secrets: every .env except the examples
 .env
 .env.*
-!.env.example
-!.env.production.example
 
 # Database dumps and backups (kept outside git, see backup.bat)
 *.sql
@@ -29,3 +27,9 @@ Thumbs.db
 /build/
 deploy/hosting.env
 deploy/server.env
+
+# Server, hosting and environment files stay on this computer: GitHub holds project code only
+.env*
+.htaccess
+/deploy/
+/docs/*.docx

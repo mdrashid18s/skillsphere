@@ -6,7 +6,7 @@ Next.js 15 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS 3 · 
 
 ```bash
 npm install
-cp .env.example .env.local
+# add your own .env.local here (environment files are not in this repository)
 npm run dev          # http://localhost:3000
 npm run typecheck    # tsc --noEmit
 npm run build
