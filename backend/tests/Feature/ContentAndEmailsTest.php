@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Board;
-use App\Models\Note;
-use App\Models\Plan;
 use App\Models\Profile;
 use App\Models\SchoolClass;
 use App\Models\TestAttempt;
@@ -90,22 +88,6 @@ class ContentAndEmailsTest extends TestCase
 
         Notification::assertSentToTimes($this->student, WeeklyDigestNotification::class, 1);
         Notification::assertNotSentTo($other, WeeklyDigestNotification::class);
-    }
-
-    public function test_packages_promise_notes_only_when_notes_exist(): void
-    {
-        $plan = Plan::query()->where('class_id', SchoolClass::query()->where('level', 12)->value('id'))->firstOrFail();
-        $plan->update(['features' => ['Chapter-wise notes', 'Detailed solutions & result analysis']]);
-        $features = fn () => collect($this->getJson('/api/v1/plans')->json('data.plans'))->firstWhere('id', (string) $plan->id)['features'];
-
-        $this->assertSame(['Detailed solutions & result analysis'], $features());
-
-        Note::query()->create(['class_id' => $plan->class_id, 'title' => 'Kinematics', 'body' => 'v = u + at', 'is_active' => true]);
-        $this->assertSame(['Chapter-wise notes', 'Detailed solutions & result analysis'], $features());
-
-        // The admin form always gets the plan as saved.
-        $admin = User::factory()->superAdmin()->create();
-        $this->actingAs($admin)->getJson('/api/v1/admin/plans')->assertOk();
     }
 
     public function test_content_health_shows_what_is_missing(): void

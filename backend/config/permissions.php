@@ -25,6 +25,7 @@ return [
         'students' => ['group' => 'Student management', 'label' => 'Students', 'description' => 'Student list, profiles, parent details; update = suspend / edit parent details.', 'actions' => ['view', 'update']],
         'results' => ['group' => 'Student management', 'label' => 'Results', 'description' => 'Every submitted test and each student\'s results.', 'actions' => ['view']],
         'messages' => ['group' => 'Student management', 'label' => 'Messages', 'description' => 'Student queries and contact-us messages; add = reply.', 'actions' => ['view', 'add', 'update', 'delete']],
+        'announcements' => ['group' => 'Student management', 'label' => 'Announcements', 'description' => 'Messages to every student; update = edit / publish / schedule / unpublish.', 'actions' => ['view', 'add', 'update', 'delete']],
 
         'subscriptions' => ['group' => 'Payments', 'label' => 'Subscriptions', 'description' => 'Plan requests; add = give a plan, update = approve / reject / cancel / refund.', 'actions' => ['view', 'add', 'update']],
         'revenue' => ['group' => 'Payments', 'label' => 'Revenue', 'description' => 'Payments and revenue reports; update = sync with Razorpay.', 'actions' => ['view', 'update']],
@@ -33,7 +34,6 @@ return [
 
         'courses' => ['group' => 'Courses', 'label' => 'All Courses', 'description' => 'Courses with their students and tests.', 'actions' => ['view']],
         'catalog' => ['group' => 'Courses', 'label' => 'Catalog', 'description' => 'Classes, exams, subjects, topics.', 'actions' => ['view', 'add', 'update', 'delete']],
-        'notes' => ['group' => 'Courses', 'label' => 'Study Notes', 'description' => 'Notes and PDFs for students.', 'actions' => ['view', 'add', 'update', 'delete']],
         'content_health' => ['group' => 'Courses', 'label' => 'Content Health', 'description' => 'Topics that are short of questions.', 'actions' => ['view']],
 
         'tests' => ['group' => 'Test management', 'label' => 'Manage Tests', 'description' => 'Ready-made tests; update includes publish / unpublish.', 'actions' => ['view', 'add', 'update', 'delete']],
@@ -49,6 +49,7 @@ return [
         'adaptive' => ['group' => 'Settings', 'label' => 'Adaptive Engine', 'description' => 'How tests adapt to each student.', 'actions' => ['view', 'update']],
         'badges' => ['group' => 'Settings', 'label' => 'Points & Badges', 'description' => 'Points per test and badge levels.', 'actions' => ['view', 'update']],
         'question_types' => ['group' => 'Settings', 'label' => 'Question Types', 'description' => 'Single / multiple correct; update = how multiple-correct answers are marked, switch a type on or off.', 'actions' => ['view', 'update']],
+        'emails' => ['group' => 'Settings', 'label' => 'Email Templates', 'description' => 'How each email looks and what it says; update = change a template, choose the one in use, the logo.', 'actions' => ['view', 'add', 'update', 'delete']],
 
         'review_dashboard' => ['group' => 'Question Review', 'label' => 'Review Dashboard', 'description' => 'Questions that came in, were published, are waiting or were sent back.', 'actions' => ['view']],
         'review' => ['group' => 'Question Review', 'label' => 'Review Questions', 'description' => 'Publish or send back questions; update = publish / not publish / correct.', 'actions' => ['view', 'update', 'delete']],

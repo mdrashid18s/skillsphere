@@ -16,13 +16,16 @@ import { usePathname } from "@/hooks/usePathname";
  */
 const PATTERNS = [
   // Student portal
+  "/announcements/:id",
   "/dashboard/performance/subjects/:subjectId/topics/:topicId",
   "/dashboard/performance/subjects/:subjectId",
   "/receipt/:id",
   "/results/:attemptId",
   "/test/:attemptId",
   // Admin panel (app/super-admin, shown at /dashboard/…)
+  "/dashboard/announcements/:id",
   "/dashboard/courses/:category/:courseId",
+  "/dashboard/emails/:id",
   "/dashboard/questions/:id",
   "/dashboard/results/students/:userId",
   "/dashboard/revenue/payments/:id",

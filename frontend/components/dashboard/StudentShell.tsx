@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePathname } from "@/hooks/usePathname";
 
 import { refreshMyBadge } from "@/services/badgeStore";
-import { Award, BarChart3, BookOpenText, ClipboardList, Crown, FileClock, Flame, LayoutDashboard, LogOut, MessagesSquare, PlayCircle, Settings, ShieldCheck, Target, Trophy, UserRound } from "lucide-react";
+import { Award, BarChart3, ClipboardList, Crown, FileClock, Flame, LayoutDashboard, LogOut, Megaphone, MessagesSquare, PlayCircle, Settings, ShieldCheck, Target, Trophy, UserRound } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { FitLine } from "@/components/common/FitLine";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarExpandedOnly, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
@@ -32,11 +32,10 @@ const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; ico
   {
     label: "nav.group.learning",
     items: [
-      // Take a test, then the tests already taken; study material after.
+      // Take a test, then the tests already taken; past papers after.
       { path: "/test/start", label: "nav.startTest", icon: PlayCircle },
       { path: "/dashboard/tests", label: "nav.myTests", icon: ClipboardList },
       { path: "/pyq", label: "nav.pyq", icon: FileClock },
-      { path: "/notes", label: "nav.notes", icon: BookOpenText },
     ],
   },
   {
@@ -58,6 +57,7 @@ const GROUPS: { label: MessageKey; items: { path: string; label: MessageKey; ico
     label: "nav.group.account",
     items: [
       { path: "/subscription", label: "nav.myPlan", icon: Crown },
+      { path: "/announcements", label: "nav.announcements", icon: Megaphone },
       { path: "/messages", label: "nav.messages", icon: MessagesSquare },
       { path: "/profile", label: "nav.myProfile", icon: UserRound },
       { path: "/dashboard/settings", label: "nav.settings", icon: Settings },

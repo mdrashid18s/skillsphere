@@ -5,6 +5,7 @@ use App\Models\ActivityLog;
 use App\Models\TestAttempt;
 use App\Models\User;
 use App\Notifications\WeeklyDigestNotification;
+use App\Services\Email\EmailFileStore;
 use App\Services\Scoring\ParentReportService;
 use App\Services\Scoring\StreakReminderService;
 use App\Services\Subscriptions\RazorpaySyncService;
@@ -81,6 +82,13 @@ Schedule::call(function () {
         }
     }
 })->daily()->name('prune-parent-report-pdfs');
+
+// Pictures and PDFs uploaded for email templates that no template uses any more (kept a week for unsaved work).
+Artisan::command('email-files:prune', function (EmailFileStore $files) {
+    $this->info('Deleted '.$files->prune().' unused email files.');
+})->purpose('Delete email-template pictures and PDFs that no template uses');
+
+Schedule::call(fn () => Artisan::call('email-files:prune'))->daily()->name('prune-email-files');
 
 // Sign-ups not verified with the OTP within 24 hours are removed for good (their email can be used again).
 Schedule::call(fn () => User::query()->where('role', User::ROLE_STUDENT)->whereNull('email_verified_at')->where('created_at', '<', now()->subDay())->delete())->hourly()->name('prune-unverified-users');

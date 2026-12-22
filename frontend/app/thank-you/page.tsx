@@ -53,7 +53,7 @@ function ThankYou() {
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
               <h1 className="mt-4 font-display text-[26px] font-bold tracking-[-0.02em] text-navy-900 sm:text-[28px]">Thank you, {name}!</h1>
               <p className="mx-auto mt-1.5 max-w-xl text-[15px] leading-relaxed text-navy-600">
-                Your {r.items.length === 1 ? "package is" : "packages are"} active. All the tests and notes are unlocked, so you can start practising right away.
+                Your {r.items.length === 1 ? "package is" : "packages are"} active. All the tests are unlocked, so you can start practising right away.
               </p>
               <p className="mt-2 text-[13px] text-navy-500">
                 Receipt <span className="font-mono font-semibold text-navy-800">{r.number}</span>

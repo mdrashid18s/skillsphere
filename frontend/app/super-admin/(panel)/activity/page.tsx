@@ -94,7 +94,6 @@ function describe(a: ActivityItem): { icon: typeof Eye; text: string; tone: stri
     default:
       if (a.category === "click") return { icon: MousePointerClick, text: `Clicked ${a.action === "link" ? "link" : a.action}: “${a.label ?? ""}”${a.data?.href ? ` → ${String(a.data.href)}` : ""}`, tone: "bg-navy-50 text-navy-600" };
       if (a.category === "payment") return { icon: Wallet, text: `Package ${a.action}: ${a.label ?? ""}${a.error ? ` (${a.error})` : ""}`, tone: a.status === "error" ? "bg-danger-50 text-danger-700" : "bg-success-50 text-success-700" };
-      if (a.category === "notes") return { icon: FileText, text: `Notes ${a.action === "open_pdf" ? "PDF opened" : "read"}: ${a.label ?? ""}`, tone: "bg-primary-50 text-primary-700" };
       if (a.category === "error") return { icon: AlertTriangle, text: `Error: ${a.error ?? a.action}`, tone: "bg-danger-50 text-danger-700" };
       if (a.category === "form") return { icon: MousePointerClick, text: `Submitted form: ${a.label ?? ""}`, tone: "bg-navy-50 text-navy-600" };
       return { icon: Footprints, text: `${a.category} · ${a.action}${a.label ? `: ${a.label}` : ""}`, tone: "bg-navy-50 text-navy-600" };
@@ -439,7 +438,6 @@ export default function ActivityPage() {
               { value: "click", label: "Button & link clicks" },
               { value: "auth", label: "Sign in / sign up" },
               { value: "payment", label: "Packages & payments" },
-              { value: "notes", label: "Notes" },
               { value: "error", label: "Errors" },
               { value: "navigation", label: "Back / forward" },
               { value: "form", label: "Forms" },

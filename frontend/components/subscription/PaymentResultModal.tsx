@@ -109,7 +109,7 @@ export function PaymentResultModal({ result, onClose, onRetry }: { result: Payme
               </h2>
               <p className="mx-auto mt-1 max-w-xs text-[13.5px] leading-relaxed text-navy-500">
                 {ok
-                  ? "Your tests and notes are unlocked. You can start practising right away."
+                  ? "Your tests are unlocked. You can start practising right away."
                   : result.kind === "failed"
                     ? result.reason
                     : ""}

@@ -37,6 +37,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Ids travel as AES tokens: decrypted before anything reads them, encrypted in every JSON reply.
         $middleware->api(prepend: [EncryptIds::class]);
         $middleware->prependToPriorityList(SubstituteBindings::class, EncryptIds::class);
+        // A formatted text (an email template, an announcement) is many small pieces, and a space at the end of a
+        // piece is part of the text ("Bring your " + bold "kit"). Their requests clean their own plain fields.
+        $formatted = fn (Request $request) => $request->is('api/v1/admin/emails/*', 'api/v1/admin/email-templates/*', 'api/v1/admin/announcements', 'api/v1/admin/announcements/*');
+        $middleware->trimStrings(except: [$formatted]);
+        $middleware->convertEmptyStringsToNull(except: [$formatted]);
         // The API has no sign-in page to redirect to: a missing or expired token is a 401 (never a 500).
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })

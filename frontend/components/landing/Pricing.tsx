@@ -53,7 +53,7 @@ export function Pricing() {
         {/* Packages */}
         <div className="mt-12">
           <h3 className="text-center font-display text-[22px] font-bold text-navy-900">Test packages</h3>
-          <p className="mx-auto mt-1.5 max-w-xl text-center text-[15px] text-navy-500">Each package gives a set number of tests plus notes for one exam or class.</p>
+          <p className="mx-auto mt-1.5 max-w-xl text-center text-[15px] text-navy-500">Each package gives a set number of tests for one exam or class.</p>
           <div className="mt-7">
             {plans.length ? (
               <PlanPicker plans={plans} active={subSummary?.active ?? []} pending={subSummary?.pending ?? []} ctaHref={links.signup} />

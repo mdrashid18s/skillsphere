@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\EntranceExam;
-use App\Models\Note;
 use App\Models\SchoolClass;
 use App\Services\Testing\TestRules;
 use App\Support\QuestionStats;
@@ -13,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * GET /admin/content-health — how much content each class / exam has against what a test needs:
- * active questions per topic (by difficulty) compared with the questions in one test, and notes.
+ * active questions per topic (by difficulty) compared with the questions in one test.
  */
 class ContentHealthController extends Controller
 {
@@ -56,14 +55,10 @@ class ContentHealthController extends Controller
                 ];
             });
 
-        $notes = Note::query()->active()->select('class_id', 'entrance_exam_id', DB::raw('COUNT(*) AS n'))
-            ->groupBy('class_id', 'entrance_exam_id')->get()
-            ->mapWithKeys(fn ($n) => [($n->class_id ? 'c'.$n->class_id : 'e'.$n->entrance_exam_id) => (int) $n->n]);
-
         $owners = collect()
             ->concat(SchoolClass::query()->orderBy('level')->get()->map(fn ($c) => ['key' => 'c'.$c->id, 'name' => $c->name, 'category' => 'class']))
             ->concat(EntranceExam::query()->orderBy('id')->get()->map(fn ($e) => ['key' => 'e'.$e->id, 'name' => $e->short_name, 'category' => 'entrance']))
-            ->map(function ($o) use ($rows, $notes, $target) {
+            ->map(function ($o) use ($rows, $target) {
                 $mine = $rows->where('owner', $o['name']);
 
                 return [
@@ -73,7 +68,6 @@ class ContentHealthController extends Controller
                     'topics' => $mine->count(),
                     'readyTopics' => $mine->where('total', '>=', $target)->count(),
                     'questionsNeeded' => (int) $mine->sum('missing'),
-                    'notes' => $notes[$o['key']] ?? 0,
                 ];
             })->values();
 

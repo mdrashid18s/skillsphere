@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\SupportTicket;
+use App\Services\Email\EmailBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -31,17 +32,14 @@ class SupportTicketReceived extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $t = $this->ticket->loadMissing('user');
-        $topic = ContactMessageReceived::TOPIC_LABELS[$t->category] ?? $t->category;
+        $topic = ContactMessageReceived::TOPIC_LABELS[$t->category] ?? (string) $t->category;
         $student = $t->user;
 
-        return (new MailMessage)
-            ->subject(($this->isNew ? 'New query' : 'New reply')." #{$t->number()}: {$t->subject}")
-            ->greeting($this->isNew ? 'A student raised a query' : 'A student replied to a query')
-            ->line("**Student:** {$student?->name} ({$student?->email})".($student?->mobile ? " · {$student->mobile}" : ''))
-            ->line("**Topic:** {$topic}")
-            ->line("**Subject:** {$t->subject}")
-            ->line('**Message:**')
-            ->line($this->body)
-            ->action('Open the query', rtrim((string) config('app.frontend_url'), '/').'/dashboard/messages?ticket='.$t->id);
+        return app(EmailBuilder::class)->message(
+            'support_ticket',
+            ['kind' => $this->isNew ? 'query' : 'reply', 'number' => (string) $t->number(), 'subject' => (string) $t->subject, 'name' => (string) $student?->name],
+            ['Student' => $student?->name, 'Email' => $student?->email, 'Mobile' => ContactMessageReceived::mobile($student?->mobile), 'Topic' => $topic, 'Message' => $this->body],
+            url: EmailBuilder::link('/dashboard/messages?ticket='.$t->id),
+        );
     }
 }

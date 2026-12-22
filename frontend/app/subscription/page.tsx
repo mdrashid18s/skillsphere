@@ -117,7 +117,7 @@ function Plans() {
                       </span>
                     </>
                   ) : (
-                    "Tests plus notes"
+                    "Tests & solutions"
                   )}
                 </p>
               </div>

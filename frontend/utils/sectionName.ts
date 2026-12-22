@@ -4,6 +4,7 @@ const NAMES: Record<string, string> = {
   adaptive: "adaptive engine",
   badges: "points & badges",
   content: "content health",
+  emails: "email templates",
   pyq: "papers",
   "review-log": "reviewer log",
   "review-dashboard": "review desk",

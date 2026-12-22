@@ -55,7 +55,7 @@ class ManagedTestController extends Controller
                 ->map(fn ($t) => ['id' => (string) $t->id, 'subjectId' => (string) $t->subject_id, 'name' => $t->name])->values()->all(),
             'plans' => Plan::query()->where('is_active', true)->with(['schoolClass:id,name', 'entranceExam:id,short_name'])
                 ->orderBy('sort_order')->orderBy('price')->get()
-                ->map(fn (Plan $p) => $p->toApi(false))->values()->all(),
+                ->map(fn (Plan $p) => $p->toApi())->values()->all(),
         ]);
     }
 

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Board;
 use App\Models\EmailVerification;
-use App\Models\Note;
 use App\Models\Plan;
 use App\Models\Question;
 use App\Models\SchoolClass;
@@ -18,11 +17,9 @@ use Database\Seeders\CatalogSeeder;
 use Database\Seeders\PlanSeeder;
 use Database\Seeders\SampleQuestionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PlatformFeaturesTest extends TestCase
@@ -110,31 +107,6 @@ class PlatformFeaturesTest extends TestCase
         $this->putJson('/api/v1/auth/password', ['currentPassword' => 'secret123', 'password' => 'another123'])->assertNoContent();
 
         $this->assertTrue(Hash::check('another123', $this->student->fresh()->password));
-    }
-
-    public function test_notes_unlock_with_the_package_of_that_class(): void
-    {
-        Storage::fake('local');
-        $classId = SchoolClass::query()->where('level', 12)->value('id');
-
-        $this->actingAs($this->admin)->post('/api/v1/admin/notes', [
-            'category' => 'class', 'classId' => $classId, 'title' => 'Kinematics notes',
-            'file' => UploadedFile::fake()->create('kinematics.pdf', 200, 'application/pdf'),
-        ], ['Accept' => 'application/json'])->assertCreated();
-        $this->postJson('/api/v1/admin/notes', ['category' => 'class', 'classId' => $classId, 'title' => 'Free formula sheet', 'body' => 'v = u + at', 'isFree' => true])->assertCreated();
-        $this->postJson('/api/v1/admin/notes', ['category' => 'class', 'classId' => $classId, 'title' => 'Empty'])->assertStatus(422)->assertJsonValidationErrors('body');
-
-        $paid = Note::query()->where('title', 'Kinematics notes')->firstOrFail();
-        $free = Note::query()->where('title', 'Free formula sheet')->firstOrFail();
-
-        $this->actingAs($this->student)->getJson('/api/v1/notes')->assertOk()->assertJsonPath('data.selected.unlocked', false);
-        $this->getJson("/api/v1/notes/{$free->id}")->assertOk()->assertJsonPath('data.body', 'v = u + at');
-        $this->get("/api/v1/notes/{$paid->id}/file", ['Accept' => 'application/json'])->assertStatus(402);
-
-        Subscription::query()->create(['user_id' => $this->student->id, 'plan_id' => $this->class12Plan()->id, 'class_id' => $classId, 'plan_name' => 'Class 12', 'amount' => 999, 'test_count' => 10, 'status' => Subscription::ACTIVE, 'starts_at' => now()->subMinute()]);
-
-        $this->getJson('/api/v1/notes')->assertJsonPath('data.selected.unlocked', true);
-        $this->get("/api/v1/notes/{$paid->id}/file")->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_a_course_the_student_already_has_cannot_be_requested_again(): void

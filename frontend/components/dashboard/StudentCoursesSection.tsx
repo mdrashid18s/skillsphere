@@ -166,7 +166,6 @@ export function StudentCoursesSection() {
                   "Topic tests",
                   "Practice tests",
                   "Step-by-step solutions",
-                  "Chapter-wise notes",
                 ]}
                 activeSub={enrolledClass.sub}
               />

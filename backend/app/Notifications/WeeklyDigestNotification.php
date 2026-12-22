@@ -2,12 +2,16 @@
 
 namespace App\Notifications;
 
+use App\Services\Email\EmailBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Monday morning summary of the last 7 days (Settings → "Weekly progress digest"). */
+/**
+ * Monday morning summary of the last 7 days (Settings → "Weekly progress digest"). A week without a test gets
+ * the reminder email instead; both are chosen in Settings → Email Templates.
+ */
 class WeeklyDigestNotification extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -25,23 +29,36 @@ class WeeklyDigestNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $w = $this->week;
-        $url = rtrim((string) config('app.frontend_url'), '/');
-        $mail = (new MailMessage)->subject('Your week on SkillSphere')->greeting('Hi '.strtok($notifiable->name, ' ').',');
+        $name = (string) strtok((string) $notifiable->name, ' ');
+        $emails = app(EmailBuilder::class);
 
         if ($w['tests'] === 0) {
-            return $mail->line('You did not take a test this week. One test a week keeps your progress moving.')
-                ->action('Take a test', $url.'/test/start')
-                ->line('You can turn this weekly email off in Settings.');
+            return $emails->message('weekly_no_tests', ['name' => $name], url: EmailBuilder::link('/test/start'));
         }
 
-        $mail->line("This week you took **{$w['tests']}** ".($w['tests'] === 1 ? 'test' : 'tests').", averaging **{$w['avgPercent']}%** of marks.");
-        if (($w['overall'] ?? null) !== null) {
-            $mail->line("Overall percentage: **{$w['overall']}%** across all your tests".(! empty($w['overallChange']) ? sprintf(' (%+.1f points this week)', $w['overallChange']) : '').'.');
-        }
-        if ($w['weak']) {
-            $mail->line('Topics to practise: '.implode(', ', $w['weak']).'.');
-        }
+        return $emails->message(
+            'weekly_digest',
+            ['name' => $name, 'tests' => $w['tests'].' '.($w['tests'] === 1 ? 'test' : 'tests'), 'average' => $w['avgPercent'].'%'],
+            self::details($w),
+            url: EmailBuilder::link('/dashboard'),
+        );
+    }
 
-        return $mail->action('Open my dashboard', $url.'/dashboard')->line('You can turn this weekly email off in Settings.');
+    /**
+     * The numbers of the week, as rows under the text (also used in the parent report).
+     *
+     * @param  array{tests: int, avgPercent: float, overall?: ?float, overallChange?: ?float, weak: list<string>}  $w
+     * @return array<string, ?string>
+     */
+    public static function details(array $w): array
+    {
+        $overall = ($w['overall'] ?? null) === null ? null : $w['overall'].'%'.(! empty($w['overallChange']) ? sprintf(' (%+.1f points this week)', $w['overallChange']) : '');
+
+        return [
+            'Tests this week' => (string) $w['tests'],
+            'Average marks' => $w['tests'] > 0 ? $w['avgPercent'].'%' : null,
+            'Overall percentage' => $overall,
+            'Topics to practise' => $w['weak'] ? implode(', ', $w['weak']) : null,
+        ];
     }
 }

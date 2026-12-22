@@ -12,7 +12,7 @@ const makeTiers = (idPrefix: string, category: "class" | "entrance", name: strin
     examId: category === "entrance" ? idPrefix : null,
     scopeName: scope,
     name: `${name} Basic`,
-    description: `${name} Basic package (30 tests & notes)`,
+    description: `${name} Basic package (30 tests)`,
     price: 99,
     testCount: 30,
     features: [
@@ -157,7 +157,7 @@ export const adminSubscriptionService = {
     DEMO_MODE
       ? Promise.resolve({
           freeTestLimit: 5,
-          featurePresets: ["Adaptive analysis (50–60 min)", "Chapter-wise notes", "Detailed solutions & result analysis", "Overall percentage & topic mastery"],
+          featurePresets: ["Adaptive analysis (50–60 min)", "Detailed solutions & result analysis", "Overall percentage & topic mastery"],
           testRules: { totalQuestions: 50, durationMinutes: 60, marksPerQuestion: 4, negativeMarks: 1 },
           defaultConfig: { freeTestLimit: 5, testRules: {} },
         })

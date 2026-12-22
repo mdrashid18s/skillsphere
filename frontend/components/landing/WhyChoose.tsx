@@ -6,7 +6,7 @@ const ITEMS = [
   { icon: BookOpenCheck, tone: "tone-success", title: "Solution for every question", body: "See the right answer with a step-by-step explanation after you submit." },
   { icon: Target, tone: "tone-info", title: "Practise one chapter or all", body: "Go as small as one topic, like Projectile Motion, or take a full-subject test." },
   { icon: Medal, tone: "tone-violet", title: "Know your rank", body: "See how you did against other students who took the same test." },
-  { icon: FileText, tone: "tone-warning", title: "Notes for quick revision", body: "Short chapter-wise notes to revise before a test or an exam." },
+  { icon: FileText, tone: "tone-warning", title: "Result analysis", body: "See your marks, time taken and weak topics after every test." },
   { icon: Wallet, tone: "tone-orange", title: "Pay only for what you need", body: "Buy a package for just your class or exam. No monthly bills." },
   { icon: Smartphone, tone: "tone-slate", title: "Works on phone and laptop", body: "Take tests on a phone, tablet or computer, wherever you study." },
 ];

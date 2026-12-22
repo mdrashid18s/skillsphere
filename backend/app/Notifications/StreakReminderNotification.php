@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\Email\EmailBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -41,16 +42,14 @@ class StreakReminderNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $dayText = $this->days === 1 ? '1-day' : "{$this->days}-day";
-        $timeText = $this->hoursLeft <= 1 ? 'less than 1 hour' : "about {$this->hoursLeft} hours";
-        $url = rtrim((string) config('app.frontend_url'), '/');
-
-        return (new MailMessage)
-            ->subject("Keep your {$dayText} streak alive on SkillSphere")
-            ->greeting('Hi '.strtok($notifiable->name, ' ').',')
-            ->line("Your **{$dayText} practice streak** has **{$timeText}** left before it resets.")
-            ->line('Complete any short test now to extend your streak by another 30 hours.')
-            ->action('Take a quick test', $url.'/test/start')
-            ->line('You can turn streak reminder emails off in Settings.');
+        return app(EmailBuilder::class)->message(
+            'streak_reminder',
+            [
+                'name' => (string) strtok((string) $notifiable->name, ' '),
+                'streak' => "{$this->days}-day",
+                'time' => $this->hoursLeft <= 1 ? 'less than 1 hour' : "about {$this->hoursLeft} hours",
+            ],
+            url: EmailBuilder::link('/test/start'),
+        );
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\TestAttempt;
+use App\Services\Email\EmailBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -24,22 +25,20 @@ class TestResultNotification extends Notification implements ShouldQueue
     {
         $attempt = TestAttempt::query()->with('result', 'test')->findOrFail($this->attemptId);
         $r = $attempt->result;
-        $url = rtrim((string) config('app.frontend_url'), '/').'/results/'.$attempt->public_id;
         $percent = $r->max_score ? round($r->score / $r->max_score * 100, 1) : 0;
-
-        $mail = (new MailMessage)
-            ->subject("Your result: {$attempt->test->title}")
-            ->greeting('Hi '.strtok($notifiable->name, ' ').',')
-            ->line("You scored **{$r->score} / {$r->max_score}** ({$percent}%) in {$attempt->test->title}.")
-            ->line("Correct: {$r->correct} · Wrong: {$r->incorrect} · Skipped: {$r->unattempted}")
-            ->line("Skill score: **{$r->overall_skill_score}**".($r->skill_score_delta ? sprintf(' (%+d)', $r->skill_score_delta) : ''));
-
         $improve = collect($r->improvements ?? [])->take(3)->implode(', ');
-        if ($improve !== '') {
-            $mail->line("Practise next: {$improve}.");
-        }
 
-        return $mail->action('See full analysis', $url)
-            ->line('You can turn these emails off in Settings.');
+        return app(EmailBuilder::class)->message(
+            'test_result',
+            ['name' => (string) strtok((string) $notifiable->name, ' '), 'test' => (string) $attempt->test->title, 'score' => "{$r->score} / {$r->max_score}", 'percent' => "{$percent}%"],
+            [
+                'Correct' => (string) $r->correct,
+                'Wrong' => (string) $r->incorrect,
+                'Skipped' => (string) $r->unattempted,
+                'Skill score' => $r->overall_skill_score.($r->skill_score_delta ? sprintf(' (%+d)', $r->skill_score_delta) : ''),
+                'Practise next' => $improve,
+            ],
+            url: EmailBuilder::link('/results/'.$attempt->public_id),
+        );
     }
 }

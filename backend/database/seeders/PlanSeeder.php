@@ -93,7 +93,7 @@ class PlanSeeder extends Seeder
                     'match' => ['category' => Plan::ENTRANCE, 'entrance_exam_id' => $exam->id, 'name' => "{$exam->short_name} {$tierName}"],
                     'values' => [
                         'class_id' => null,
-                        'description' => "{$exam->short_name} {$tierName} package with {$def['test_count']} tests & notes",
+                        'description' => "{$exam->short_name} {$tierName} package with {$def['test_count']} tests",
                         'price' => $def['price'],
                         'test_count' => $def['test_count'],
                         'features' => $def['features'],
@@ -112,7 +112,7 @@ class PlanSeeder extends Seeder
                     'match' => ['category' => Plan::CLASS_WISE, 'class_id' => $class->id, 'name' => "{$class->name} {$tierName}"],
                     'values' => [
                         'entrance_exam_id' => null,
-                        'description' => "{$class->name} {$tierName} package with {$def['test_count']} tests & all subjects notes",
+                        'description' => "{$class->name} {$tierName} package with {$def['test_count']} tests for all subjects",
                         'price' => $def['price'],
                         'test_count' => $def['test_count'],
                         'features' => $def['features'],

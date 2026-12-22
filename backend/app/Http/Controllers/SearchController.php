@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Announcement;
 use App\Models\Coupon;
 use App\Models\EntranceExam;
-use App\Models\Note;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Question;
@@ -148,13 +148,13 @@ class SearchController extends Controller
             ];
         }
 
-        foreach ($this->whereTokens(Note::query()->where('is_active', true), $tokens, ['title'])->orderBy('display_order')->limit(5)->get(['title', 'is_free']) as $n) {
+        foreach ($this->whereTokens(Announcement::query()->visible(), $tokens, ['title'])->orderByDesc('published_at')->limit(4)->get(['title', 'priority']) as $a) {
             $items[] = [
-                'group' => 'Study Notes',
-                'title' => $n->title,
-                'subtitle' => $n->is_free ? 'Free study notes' : 'Plan study notes',
-                'badge' => 'Notes',
-                'url' => '/notes',
+                'group' => 'Announcements',
+                'title' => $a->title,
+                'subtitle' => $a->priority === Announcement::NORMAL ? 'Announcement' : ucfirst($a->priority).' announcement',
+                'badge' => 'News',
+                'url' => '/announcements',
             ];
         }
 
@@ -283,9 +283,9 @@ class SearchController extends Controller
             }
         }
 
-        if ($user->hasAccess('notes', 'view')) {
-            foreach ($this->whereTokens(Note::query(), $tokens, ['title'])->orderByDesc('id')->limit(4)->get(['title', 'is_free']) as $n) {
-                $items[] = ['group' => 'Study Notes', 'title' => $n->title, 'subtitle' => $n->is_free ? 'Free notes' : 'Paid notes', 'badge' => 'Notes', 'url' => '/dashboard/notes'];
+        if ($user->hasAccess('announcements', 'view')) {
+            foreach ($this->whereTokens(Announcement::query(), $tokens, ['title'])->orderByDesc('id')->limit(4)->get(['title', 'status']) as $a) {
+                $items[] = ['group' => 'Announcements', 'title' => $a->title, 'subtitle' => ucfirst($a->status), 'badge' => 'News', 'url' => '/dashboard/announcements'];
             }
         }
 

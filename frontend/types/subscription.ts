@@ -1,6 +1,6 @@
 export type PlanCategory = "class" | "entrance";
 
-/** Mirrors backend App\Models\Plan::toApi(): a test package for one exam or class — ₹price for testCount tests + features (notes…). */
+/** Mirrors backend App\Models\Plan::toApi(): a test package for one exam or class — ₹price for testCount tests + features (solutions, analysis …). */
 export interface Plan {
   id: string;
   category: PlanCategory;
@@ -14,7 +14,7 @@ export interface Plan {
   price: number;
   /** Tests included; null = unlimited. */
   testCount: number | null;
-  /** What else is included, e.g. "Chapter-wise notes". */
+  /** What else is included, e.g. "Detailed solutions & result analysis". */
   features: string[];
   /** Optional validity; null = valid until the tests are used. */
   durationDays: number | null;
@@ -171,7 +171,7 @@ export interface PlanInput {
   price: number;
   /** Tests included; null = unlimited. */
   testCount: number | null;
-  /** What else is included, e.g. "Chapter-wise notes". */
+  /** What else is included, e.g. "Detailed solutions & result analysis". */
   features: string[];
   /** Optional validity; null = valid until the tests are used. */
   durationDays: number | null;

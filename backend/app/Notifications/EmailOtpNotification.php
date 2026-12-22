@@ -3,12 +3,13 @@
 namespace App\Notifications;
 
 use App\Services\Authentication\OtpService;
+use App\Services\Email\EmailBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Sends a 6-digit code: email verification at sign-up, or a password reset. */
+/** Sends a 6-digit code: email verification at sign-up, or a password reset (Settings → Email Templates). */
 class EmailOtpNotification extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -22,15 +23,10 @@ class EmailOtpNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $reset = $this->purpose === OtpService::RESET;
-
-        return (new MailMessage)
-            ->subject($reset ? 'Reset your SkillSphere password' : 'Your SkillSphere verification code')
-            ->greeting('Hi '.strtok($notifiable->name, ' ').',')
-            ->line($reset ? 'Use this code to set a new password:' : 'Use this code to verify your email address:')
-            ->line("**{$this->code}**")
-            ->line($reset
-                ? "It expires in {$this->ttlMinutes} minutes. If you didn't ask to reset your password, you can ignore this email — your password stays the same."
-                : "It expires in {$this->ttlMinutes} minutes. If you didn't sign up, you can ignore this email.");
+        return app(EmailBuilder::class)->message(
+            $this->purpose === OtpService::RESET ? 'password_code' : 'verify_code',
+            ['name' => (string) strtok((string) ($notifiable->name ?? ''), ' '), 'minutes' => (string) $this->ttlMinutes],
+            code: $this->code,
+        );
     }
 }

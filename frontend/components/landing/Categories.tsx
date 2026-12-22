@@ -19,7 +19,7 @@ export function Categories() {
       title: "School classes",
       tag: `${f.classRange} · CBSE, ICSE & State boards`,
       body: "Chapter-wise and topic-wise tests that follow your school syllabus, so you are ready for every unit test and exam.",
-      points: ["Topic tests for every subject and chapter", "Practice tests from the topics you pick", "Step-by-step solutions and notes"],
+      points: ["Topic tests for every subject and chapter", "Practice tests from the topics you pick", "Step-by-step solutions for every question"],
       chips: f.classChips,
       cta: "See class tests",
     },

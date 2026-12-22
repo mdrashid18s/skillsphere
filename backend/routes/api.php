@@ -2,13 +2,14 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\BadgeSettingsController;
 use App\Http\Controllers\Admin\CatalogController as AdminCatalogController;
 use App\Http\Controllers\Admin\ContactMessageController;
 use App\Http\Controllers\Admin\ContentHealthController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\EmailController as AdminEmailController;
 use App\Http\Controllers\Admin\ManagedTestController;
-use App\Http\Controllers\Admin\NoteController as AdminNoteController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuestionReviewController;
 use App\Http\Controllers\Admin\QuestionTypeController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Admin\StaffRoleController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\SupportTicketController as AdminSupportTicketController;
 use App\Http\Controllers\Admin\TestLogController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttemptController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -30,7 +32,6 @@ use App\Http\Controllers\BadgeController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\InsightsController;
-use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OverallRankingController;
 use App\Http\Controllers\ParentReportController;
@@ -151,10 +152,12 @@ Route::prefix('v1')->group(function () {
             Route::get('referrals', [ReferralController::class, 'show']);
             Route::post('questions/{question}/report', [PracticeController::class, 'report'])->middleware('throttle:attempt-start');
 
-            // ------------------------------------------------------------ notes
-            Route::get('notes', [NoteController::class, 'index']);
-            Route::get('notes/{note}', [NoteController::class, 'show']);
-            Route::get('notes/{note}/file', [NoteController::class, 'file']);
+            // ------------------------------------------------------------ announcements (read-only for students)
+            Route::get('announcements', [AnnouncementController::class, 'index']);
+            Route::get('announcements/unread-count', [AnnouncementController::class, 'unreadCount']);
+            Route::post('announcements/read-all', [AnnouncementController::class, 'readAll'])->middleware('throttle:30,1');
+            Route::get('announcements/{announcement}', [AnnouncementController::class, 'show'])->where('announcement', IdCipher::ROUTE_PATTERN);
+            Route::post('announcements/{announcement}/read', [AnnouncementController::class, 'read'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('throttle:120,1');
 
             // ------------------------------------------------------------ PYQ archive (year-wise)
             Route::get('pyqs', [PyqController::class, 'index']);
@@ -217,13 +220,18 @@ Route::prefix('v1')->group(function () {
                 Route::get('test-logs', [TestLogController::class, 'index'])->middleware('permission:test_logs');
                 Route::get('test-logs/{attempt}', [TestLogController::class, 'show'])->middleware('permission:test_logs');
 
-                // Study notes (text and/or PDF) per class / exam
+                // Announcements to students: write, publish / schedule, take down, delete.
                 // "permission:section" takes the action from the method (GET view, POST add, PUT update, DELETE delete).
-                Route::get('notes', [AdminNoteController::class, 'index'])->middleware('permission:notes');
-                Route::post('notes', [AdminNoteController::class, 'store'])->middleware('permission:notes');
-                Route::post('notes/{note}', [AdminNoteController::class, 'update'])->middleware('permission:notes.update'); // POST: carries a file
-                Route::put('notes/{note}/status', [AdminNoteController::class, 'updateStatus'])->middleware('permission:notes');
-                Route::delete('notes/{note}', [AdminNoteController::class, 'destroy'])->middleware('permission:notes');
+                Route::get('announcements', [AdminAnnouncementController::class, 'index'])->middleware('permission:announcements');
+                Route::post('announcements', [AdminAnnouncementController::class, 'store'])->middleware('permission:announcements');
+                Route::get('announcements/audiences', [AdminAnnouncementController::class, 'audiences'])->middleware('permission:announcements');
+                Route::get('announcements/{announcement}', [AdminAnnouncementController::class, 'show'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('permission:announcements');
+                Route::put('announcements/{announcement}', [AdminAnnouncementController::class, 'update'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('permission:announcements');
+                Route::post('announcements/{announcement}/image', [AdminAnnouncementController::class, 'uploadImage'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware(['permission:announcements.update,announcements.add', 'throttle:30,1']);
+                Route::delete('announcements/{announcement}/image', [AdminAnnouncementController::class, 'deleteImage'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('permission:announcements.update,announcements.add');
+                Route::post('announcements/{announcement}/publish', [AdminAnnouncementController::class, 'publish'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('permission:announcements.update');
+                Route::post('announcements/{announcement}/unpublish', [AdminAnnouncementController::class, 'unpublish'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('permission:announcements.update');
+                Route::delete('announcements/{announcement}', [AdminAnnouncementController::class, 'destroy'])->where('announcement', IdCipher::ROUTE_PATTERN)->middleware('permission:announcements');
 
                 // Questions students reported as wrong / unclear
                 Route::middleware('permission:reports')->group(function () {
@@ -293,7 +301,7 @@ Route::prefix('v1')->group(function () {
 
                 // Catalog management: classes, boards, exams, subjects, topics
                 // Read access also for question editors (the question form is filled from it).
-                Route::get('catalog', [AdminCatalogController::class, 'index'])->middleware('permission:catalog.view,notes.view,questions.view,review.update,import.view,tests.view,test_settings.view');
+                Route::get('catalog', [AdminCatalogController::class, 'index'])->middleware('permission:catalog.view,questions.view,review.update,import.view,tests.view,test_settings.view');
                 Route::middleware('permission:catalog')->group(function () {
                     Route::post('catalog/{type}', [AdminCatalogController::class, 'store'])->whereIn('type', CatalogManagementService::TYPES);
                     Route::put('catalog/{type}/{id}', [AdminCatalogController::class, 'update'])->whereIn('type', CatalogManagementService::TYPES)->where('id', IdCipher::ROUTE_PATTERN);
@@ -320,6 +328,21 @@ Route::prefix('v1')->group(function () {
                     Route::post('managed-tests/{test}/publish', [ManagedTestController::class, 'publish'])->where('test', IdCipher::ROUTE_PATTERN);
                     Route::post('managed-tests/{test}/unpublish', [ManagedTestController::class, 'unpublish'])->where('test', IdCipher::ROUTE_PATTERN);
                 });
+
+                // Settings → Email Templates: how each email looks and what it says; one template of each email is in use.
+                Route::get('emails', [AdminEmailController::class, 'index'])->middleware('permission:emails.view');
+                Route::post('emails/files', [AdminEmailController::class, 'upload'])->middleware(['permission:emails.add,emails.update', 'throttle:60,1']);
+                Route::put('emails/logo', [AdminEmailController::class, 'logo'])->middleware('permission:emails.update');
+                Route::prefix('emails/{email}')->whereIn('email', array_keys(config('emails.types')))->group(function () {
+                    Route::get('templates', [AdminEmailController::class, 'templates'])->middleware('permission:emails.view');
+                    Route::post('templates', [AdminEmailController::class, 'store'])->middleware('permission:emails.add');
+                    Route::post('preview', [AdminEmailController::class, 'preview'])->middleware('permission:emails.add,emails.update');
+                    Route::post('test', [AdminEmailController::class, 'test'])->middleware(['permission:emails.add,emails.update', 'throttle:6,1']);
+                });
+                Route::get('email-templates/{template}', [AdminEmailController::class, 'show'])->where('template', IdCipher::ROUTE_PATTERN)->middleware('permission:emails.view');
+                Route::put('email-templates/{template}', [AdminEmailController::class, 'update'])->where('template', IdCipher::ROUTE_PATTERN)->middleware('permission:emails.update');
+                Route::post('email-templates/{template}/use', [AdminEmailController::class, 'use'])->where('template', IdCipher::ROUTE_PATTERN)->middleware('permission:emails.update');
+                Route::delete('email-templates/{template}', [AdminEmailController::class, 'destroy'])->where('template', IdCipher::ROUTE_PATTERN)->middleware('permission:emails.delete');
 
                 // Question types (single / multiple correct): listed for the question editor too; the marking rule is set in Settings.
                 Route::get('question-types', [QuestionTypeController::class, 'index'])->middleware('permission:question_types.view,questions.view,review.view,import.view');

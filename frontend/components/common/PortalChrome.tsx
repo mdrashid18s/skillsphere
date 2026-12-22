@@ -180,7 +180,8 @@ export function SidebarNav({ groups, onNavigate, label }: { groups: NavGroup[]; 
 export function SidebarBrand({ href, subtitle, version = "V2.0" }: { href: string; subtitle?: string; version?: string }) {
   const { collapsed, pinned, togglePin } = useSidebar();
   return (
-    <div className={cn("-mx-3 flex h-16 shrink-0 items-center gap-2.5 border-b border-navy-100", collapsed ? "justify-center px-0" : "px-4")}>
+    // 61px = the top bar (60px + its 1px bottom border), so the two lines meet in one straight line.
+    <div className={cn("-mx-3 flex h-[61px] shrink-0 items-center gap-2.5 border-b border-navy-100", collapsed ? "justify-center px-0" : "px-4")}>
       <Link href={href} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-500/60", !collapsed && "flex-1")} aria-label="SkillSphere home">
         <LogoMark className="h-10 w-10" />
         {!collapsed && (

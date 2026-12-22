@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  *
  *  - Free tests are the ones the admin publishes as free for each class / exam (CentralizedTestService).
  *    Custom topic, practice and other generated tests always need a package.
- *  - A plan is a package for one entrance exam or one class: a number of tests (+ notes etc.).
+ *  - A plan is a package for one entrance exam or one class: a number of tests (+ solutions, analysis etc.).
  *    Each test started with a package is linked to it.
  */
 class SubscriptionService
@@ -197,7 +197,7 @@ class SubscriptionService
                 $sub->whereNull('entrance_exam_id')
                     ->orWhereHas('entranceExam', fn ($eq) => $eq->where('is_active', true));
             }))
-            ->orderBy('sort_order')->orderBy('price')->get()->map(fn (Plan $p) => $p->toApi(forStudents: $onlyActive))->all();
+            ->orderBy('sort_order')->orderBy('price')->get()->map(fn (Plan $p) => $p->toApi())->all();
     }
 
     /**

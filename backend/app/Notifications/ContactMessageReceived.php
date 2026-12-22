@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\ContactMessage;
+use App\Services\Email\EmailBuilder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -32,17 +33,21 @@ class ContactMessageReceived extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $m = $this->contactMessage;
-        $topic = self::TOPIC_LABELS[$m->topic] ?? $m->topic;
+        $topic = self::TOPIC_LABELS[$m->topic] ?? (string) $m->topic;
 
-        return (new MailMessage)
-            ->subject("New message: {$topic} — {$m->name}")
-            ->replyTo($m->email, $m->name)
-            ->greeting('New Contact us message')
-            ->line("**From:** {$m->name} ({$m->email})".($m->phone ? " · {$m->phone}" : ''))
-            ->line("**Topic:** {$topic}")
-            ->line('**Message:**')
-            ->line($m->message)
-            ->action('Open messages', rtrim((string) config('app.frontend_url'), '/').'/dashboard/messages')
-            ->line('Reply to this email to answer them directly.');
+        return app(EmailBuilder::class)->message(
+            'contact_message',
+            ['name' => (string) $m->name, 'topic' => $topic],
+            ['From' => $m->name, 'Email' => $m->email, 'Mobile' => self::mobile($m->phone), 'Topic' => $topic, 'Message' => $m->message],
+            url: EmailBuilder::link('/dashboard/messages'),
+        )->replyTo($m->email, $m->name);
+    }
+
+    /** A stored 10-digit mobile as people read it: +91 98765 43210. */
+    public static function mobile(?string $mobile): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $mobile);
+
+        return strlen((string) $digits) === 10 ? '+91 '.substr($digits, 0, 5).' '.substr($digits, 5) : ($mobile ?: null);
     }
 }

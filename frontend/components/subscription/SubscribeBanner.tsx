@@ -15,7 +15,7 @@ export function SubscribeBanner({ pending = false, className }: { pending?: bool
           <div>
             <p className="font-display text-lg font-bold">{pending ? "Your package request is waiting for approval" : "Your free tests are over"}</p>
             <p className="mt-0.5 text-sm text-navy-200">
-              {pending ? "Tests unlock as soon as the admin approves it." : "Please subscribe for more tests: pick a package of tests and notes for your exam or class."}
+              {pending ? "Tests unlock as soon as the admin approves it." : "Please subscribe for more tests: pick a test package for your exam or class."}
             </p>
           </div>
         </div>

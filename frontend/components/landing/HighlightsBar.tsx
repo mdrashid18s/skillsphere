@@ -11,7 +11,7 @@ export function HighlightsBar() {
     // "NEET · JEE · BITSAT": one name per exam family, so the line fits.
     { icon: Trophy, value: "Entrance exams", label: Array.from(new Set(f.examNames.map((n) => n.split(" ")[0]))).join(" · "), color: "text-iris-300" },
     { icon: Sparkles, value: "Adaptive tests", label: "Questions adapt to your level", color: "text-success-300" },
-    { icon: FileText, value: "Chapter-wise notes", label: "Quick revision for every topic", color: "text-[#22C1D6]" },
+    { icon: FileText, value: "Detailed solutions", label: "Step by step for every question", color: "text-[#22C1D6]" },
   ];
   return (
     <section aria-label="Highlights" className="relative border-y border-white/5 bg-navy-900">

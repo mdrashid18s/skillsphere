@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, BookOpenText, CheckCircle2, FileQuestion, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileQuestion, Upload } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { http } from "@/services/http";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,7 +20,7 @@ import { cn } from "@/utils/cn";
 interface ContentHealth {
   target: number;
   summary: { topics: number; ready: number; empty: number; questionsNeeded: number };
-  owners: { name: string; category: "class" | "entrance"; questions: number; topics: number; readyTopics: number; questionsNeeded: number; notes: number }[];
+  owners: { name: string; category: "class" | "entrance"; questions: number; topics: number; readyTopics: number; questionsNeeded: number }[];
   topics: { topicId: string; owner: string; category: string; subject: string; topic: string; easy: number; medium: number; hard: number; total: number; missing: number }[];
 }
 
@@ -29,7 +28,7 @@ interface ContentHealth {
 const tone = (n: number, target: number) => (n >= target ? "text-success-700 bg-success-50" : n >= target / 2 ? "text-warning-700 bg-warning-50" : "text-danger-700 bg-danger-50");
 const bar = (n: number, target: number) => (n >= target ? "bg-success-500" : n >= target / 2 ? "bg-warning-500" : "bg-danger-500");
 
-/** Where questions or notes are missing, so the content team knows what to add next. */
+/** Where questions are missing, so the content team knows what to add next. */
 export default function ContentHealthPage() {
   const { data, loading, error, reload } = useAsync(() => http.get<ContentHealth>("/admin/content-health"), []);
   const [owner, setOwner] = useState("all");
@@ -46,14 +45,13 @@ export default function ContentHealthPage() {
   const ownersPager = usePagination(data?.owners ?? [], 10);
   const { user } = useAuth();
   const mayImport = can(user, "import.add");
-  const mayNotes = can(user, "notes");
   const topicsPager = usePagination(rows, 20);
 
   return (
     <RequirePermission perm="content_health">
       <PageHeader
         title="Content health"
-        description={data ? `Target: ${data.target} questions / topic.` : "Questions & notes per topic."}
+        description={data ? `Target: ${data.target} questions / topic.` : "Questions per topic."}
         action={
           mayImport && (
             <ButtonLink size="sm" href="/dashboard/import" leftIcon={<Upload className="h-4 w-4" />}>
@@ -77,7 +75,7 @@ export default function ContentHealthPage() {
           </StatStrip>
 
           <Card>
-            <CardHeader className="pb-2.5 sm:pb-3" title="By class and exam" subtitle="Questions, ready topics and notes." />
+            <CardHeader className="pb-2.5 sm:pb-3" title="By class and exam" subtitle="Questions and ready topics." />
             {/* Mobile (< lg): compact 2-line rows separated by hairline dividers (no double card/padding). */}
             <ul className="divide-y divide-navy-100 border-t border-navy-100 lg:hidden">
               {ownersPager.items.map((o) => {
@@ -104,17 +102,6 @@ export default function ContentHealthPage() {
                         {o.questions.toLocaleString("en-IN")} Q
                         {o.questionsNeeded > 0 && <span className="ml-1.5 font-semibold text-danger-700">· {o.questionsNeeded.toLocaleString("en-IN")} needed</span>}
                       </span>
-                      {o.notes ? (
-                        <span className="font-semibold text-success-700">{o.notes} notes</span>
-                      ) : mayNotes ? (
-                        <Link href="/dashboard/notes" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-danger-700 hover:underline">
-                          <BookOpenText className="h-3.5 w-3.5" /> Not added
-                        </Link>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 font-semibold text-danger-700">
-                          <BookOpenText className="h-3.5 w-3.5" /> Not added
-                        </span>
-                      )}
                     </div>
                   </li>
                 );
@@ -127,8 +114,7 @@ export default function ContentHealthPage() {
                     <th className="px-5 py-2.5">Class / exam</th>
                     <th className="px-2 py-2.5">Topics ready</th>
                     <th className="px-2 py-2.5 text-right">Questions</th>
-                    <th className="px-2 py-2.5 text-right">Still needed</th>
-                    <th className="px-5 py-2.5 text-right">Notes</th>
+                    <th className="px-5 py-2.5 text-right">Still needed</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
@@ -148,20 +134,7 @@ export default function ContentHealthPage() {
                           </div>
                         </td>
                         <td className="px-2 py-2.5 text-right tabular-nums">{o.questions.toLocaleString("en-IN")}</td>
-                        <td className={cn("px-2 py-2.5 text-right font-semibold tabular-nums", o.questionsNeeded ? "text-danger-700" : "text-success-700")}>{o.questionsNeeded ? o.questionsNeeded.toLocaleString("en-IN") : "—"}</td>
-                        <td className="px-5 py-2.5 text-right">
-                          {o.notes ? (
-                            <span className="font-semibold text-success-700">{o.notes}</span>
-                          ) : mayNotes ? (
-                            <Link href="/dashboard/notes" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs font-semibold text-danger-700 hover:underline">
-                              <BookOpenText className="h-3.5 w-3.5" /> Not added
-                            </Link>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-danger-700">
-                              <BookOpenText className="h-3.5 w-3.5" /> Not added
-                            </span>
-                          )}
-                        </td>
+                        <td className={cn("px-5 py-2.5 text-right font-semibold tabular-nums", o.questionsNeeded ? "text-danger-700" : "text-success-700")}>{o.questionsNeeded ? o.questionsNeeded.toLocaleString("en-IN") : "—"}</td>
                       </tr>
                     );
                   })}

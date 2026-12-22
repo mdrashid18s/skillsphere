@@ -41,7 +41,7 @@ export const couponService = {
 
 export interface InAppMessage {
   id: string;
-  kind: "package" | "notes" | "report" | "result" | "streak" | "support" | "info";
+  kind: "package" | "report" | "result" | "streak" | "support" | "info";
   title: string;
   body: string;
   link: string | null;

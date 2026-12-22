@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\Board;
 use App\Models\Coupon;
-use App\Models\Note;
 use App\Models\Plan;
 use App\Models\Question;
 use App\Models\SchoolClass;
@@ -161,17 +161,14 @@ class GlobalSearchTest extends TestCase
 
     public function test_super_admin_custom_role_and_student_preview_scope(): void
     {
-        $cls = SchoolClass::query()->where('level', 12)->firstOrFail();
-        $subject = Subject::query()->where('class_id', $cls->id)->firstOrFail();
-
         $superAdmin = User::factory()->superAdmin()->create();
         $reviewer = User::factory()->reviewer()->create(['name' => 'Nebula Reviewer']);
         User::factory()->create(['name' => 'Nebula Student']);
         Coupon::query()->create(['code' => 'NEBULA50', 'type' => Coupon::PERCENT, 'value' => 50, 'is_active' => true]);
-        Note::query()->create(['title' => 'Nebula Formula Sheet', 'class_id' => $cls->id, 'subject_id' => $subject->id, 'is_free' => true, 'is_active' => true, 'display_order' => 1]);
+        Announcement::factory()->published()->create(['title' => 'Nebula Exam Dates']);
 
-        StaffRole::query()->create(['key' => 'notes_only', 'name' => 'Notes Desk', 'access' => ['coupons' => ['view'], 'notes' => ['view']]]);
-        $customMember = User::factory()->create(['role' => 'notes_only']);
+        StaffRole::query()->create(['key' => 'news_desk', 'name' => 'News Desk', 'access' => ['coupons' => ['view'], 'announcements' => ['view']]]);
+        $customMember = User::factory()->create(['role' => 'news_desk']);
 
         $superItems = collect($this->actingAs($superAdmin)->getJson('/api/v1/search?q=Nebula')->assertOk()->json('data.items'));
         $this->assertTrue($superItems->contains(fn ($i) => $i['group'] === 'Team' && $i['title'] === 'Nebula Reviewer'));
@@ -181,12 +178,12 @@ class GlobalSearchTest extends TestCase
         // Staff previewing as student drops all admin/team/coupon groups cleanly.
         $previewItems = collect($this->actingAs($superAdmin)->getJson('/api/v1/search?q=Nebula&scope=student')->assertOk()->json('data.items'));
         $this->assertFalse($previewItems->contains(fn ($i) => in_array($i['group'], ['Team', 'Students', 'Coupons'], true)));
-        $this->assertTrue($previewItems->contains(fn ($i) => $i['group'] === 'Study Notes' && $i['title'] === 'Nebula Formula Sheet'));
+        $this->assertTrue($previewItems->contains(fn ($i) => $i['group'] === 'Announcements' && $i['title'] === 'Nebula Exam Dates'));
 
         // Future/custom role sees only sections permitted to it.
         $customItems = collect($this->actingAs($customMember)->getJson('/api/v1/search?q=Nebula')->assertOk()->json('data.items'));
         $this->assertTrue($customItems->contains(fn ($i) => $i['group'] === 'Coupons' && $i['title'] === 'NEBULA50'));
-        $this->assertTrue($customItems->contains(fn ($i) => $i['group'] === 'Study Notes' && $i['title'] === 'Nebula Formula Sheet'));
+        $this->assertTrue($customItems->contains(fn ($i) => $i['group'] === 'Announcements' && $i['title'] === 'Nebula Exam Dates'));
         $this->assertFalse($customItems->contains(fn ($i) => in_array($i['group'], ['Team', 'Students', 'Questions', 'Review Queue'], true)));
 
         // Suppress unused variable warning for $reviewer in static inspection.

@@ -2,7 +2,7 @@ import {
   Activity,
   Award,
   BarChart3,
-  BookOpenText,
+  Megaphone,
   ClipboardCheck,
   ClipboardList,
   Compass,
@@ -61,7 +61,7 @@ export const SEARCH_PAGE_ENTRIES: SearchPageEntry[] = [
   { title: "Performance", subtitle: "Subject analytics & detailed reports", url: "/dashboard/performance", keywords: "performance analytics report accuracy mistakes", icon: BarChart3, scope: "student", badge: "Page", quick: true },
   { title: "Topic Mastery", subtitle: "Mastery level per topic", url: "/dashboard/topic-mastery", keywords: "topics mastery weak strong subjects", icon: Target, scope: "student", badge: "Page" },
   { title: "PYQ Archive", subtitle: "Previous year papers & PDFs", url: "/pyq", keywords: "pyq previous year papers pdf", icon: FileClock, scope: "student", badge: "Page" },
-  { title: "Study Notes", subtitle: "Chapter PDFs and study material", url: "/notes", keywords: "notes pdf study material lessons chapters", icon: BookOpenText, scope: "student", badge: "Page", quick: true },
+  { title: "Announcements", subtitle: "News from SkillSphere", url: "/announcements", keywords: "announcements news notice updates alerts", icon: Megaphone, scope: "student", badge: "Page", quick: true },
   { title: "Leaderboard", subtitle: "Badge league & same-test rankings", url: "/leaderboard", keywords: "rank leaderboard position", icon: Trophy, scope: "student", badge: "Page" },
   { title: "My Badges", subtitle: "Points progress & unlocked tiers", url: "/badges", keywords: "badges points rewards", icon: Award, scope: "student", badge: "Page" },
   { title: "Practice Streak", subtitle: "Daily streak progress & rules", url: "/streak", keywords: "streak daily timer", icon: Flame, scope: "student", badge: "Page" },
@@ -91,8 +91,8 @@ export const SEARCH_PAGE_ENTRIES: SearchPageEntry[] = [
   { title: "Reported Questions", subtitle: "Questions flagged by students", url: "/dashboard/reports", keywords: "reports flagged errors questions", icon: ShieldAlert, scope: "staff", perm: "reports", badge: "Reports" },
   { title: "All Courses", subtitle: "Classes & entrance exams overview", url: "/dashboard/courses", keywords: "courses classes exams analytics", icon: GraduationCap, scope: "staff", perm: "courses", badge: "Courses" },
   { title: "Classes & Subjects", subtitle: "Catalog classes, boards & topics", url: "/dashboard/catalog", keywords: "catalog classes boards exams subjects chapters topics", icon: FolderTree, scope: "staff", perm: "catalog", badge: "Catalog" },
-  { title: "Content Health", subtitle: "Topic question & note coverage", url: "/dashboard/content", keywords: "content health topics coverage notes", icon: HeartPulse, scope: "staff", perm: "content_health", badge: "Catalog" },
-  { title: "Study Notes", subtitle: "Upload & manage chapter notes", url: "/dashboard/notes", keywords: "notes pdf study material upload", icon: BookOpenText, scope: "staff", perm: "notes", badge: "Notes" },
+  { title: "Content Health", subtitle: "Topic question coverage", url: "/dashboard/content", keywords: "content health topics coverage", icon: HeartPulse, scope: "staff", perm: "content_health", badge: "Catalog" },
+  { title: "Announcements", subtitle: "Write & publish news", url: "/dashboard/announcements", keywords: "announcements news notice publish schedule", icon: Megaphone, scope: "staff", perm: "announcements", badge: "Page" },
   { title: "Messages", subtitle: "Student tickets & contact inquiries", url: "/dashboard/messages", keywords: "messages tickets inquiries support", icon: Inbox, scope: "staff", perm: "messages", badge: "Support" },
   { title: "Test Settings", subtitle: "Defaults, marking & screen lock", url: "/dashboard/test-settings", keywords: "test settings config marking duration screen lock", icon: Settings, scope: "staff", perm: "test_settings", badge: "Settings" },
   { title: "Points & Badges", subtitle: "Points per test & badge tiers", url: "/dashboard/badges", keywords: "badges points tiers rules config", icon: Award, scope: "staff", perm: "badges", badge: "Settings" },
@@ -130,7 +130,7 @@ export function searchPlaceholderFor(user: User | null | undefined, effectiveAre
   if (can(user, "questions")) tokens.push("questions");
   if (can(user, "tests")) tokens.push("tests");
   if (can(user, "catalog") || can(user, "courses")) tokens.push("courses");
-  if (can(user, "notes")) tokens.push("notes");
+  if (can(user, "announcements")) tokens.push("announcements");
   if (can(user, "results")) tokens.push("results");
   if (can(user, "messages")) tokens.push("tickets");
 
@@ -183,7 +183,7 @@ export function iconForSearchGroup(group: string): LucideIcon {
   if (g.includes("test")) return ClipboardList;
   if (g.includes("topic")) return Target;
   if (g.includes("subject") || g.includes("course") || g.includes("class")) return GraduationCap;
-  if (g.includes("note")) return BookOpenText;
+  if (g.includes("announcement")) return Megaphone;
   if (g.includes("coupon")) return TicketPercent;
   if (g.includes("plan")) return Crown;
   if (g.includes("payment")) return IndianRupee;

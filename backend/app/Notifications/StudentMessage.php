@@ -7,15 +7,15 @@ use Illuminate\Notifications\Notification;
 
 /**
  * An in-app message shown under the bell in the student portal
- * (package approved / rejected / refunded, new notes, a reported question fixed …).
+ * (package approved / rejected / refunded, a reported question fixed …).
  */
 class StudentMessage extends Notification
 {
     use Queueable;
 
     /**
-     * @param  string  $kind  package | notes | report | result | info
-     * @param  string|null  $link  page in the student portal, e.g. /notes
+     * @param  string  $kind  package | report | result | streak | support | info
+     * @param  string|null  $link  page in the student portal, e.g. /subscription
      */
     public function __construct(
         private readonly string $kind,

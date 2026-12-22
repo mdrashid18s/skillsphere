@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { usePathname } from "@/hooks/usePathname";
 
-import { Activity, Award, FileCheck2, ClipboardList, Footprints, HeartPulse, History, TicketPercent, BookOpenText, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, GraduationCap, Inbox, Layers, IndianRupee, KeyRound, ListChecks, LayoutDashboard, Lock, LogOut, PieChart, ScrollText, ShieldCheck, Timer, Upload, UserCog, UserRound, Users } from "lucide-react";
+import { Activity, Award, FileCheck2, ClipboardList, Footprints, HeartPulse, History, TicketPercent, ClipboardCheck, CreditCard, FileQuestion, Flag, FolderTree, GraduationCap, Inbox, Layers, IndianRupee, KeyRound, ListChecks, LayoutDashboard, Lock, LogOut, Mail, Megaphone, PieChart, ScrollText, ShieldCheck, Timer, Upload, UserCog, UserRound, Users } from "lucide-react";
 import { RequireAuth } from "@/components/common/RequireAuth";
 import { AccountMenu, PortalFrame, SidebarBrand, SidebarLabel, SidebarNav, TopBar, type MenuEntry, type NavGroup } from "@/components/common/PortalChrome";
 import { AdminAlertsBell } from "@/components/admin/AdminAlertsBell";
@@ -35,12 +35,13 @@ const NAV: Group[] = [
     items: [{ path: "", label: "nav.dashboard", icon: LayoutDashboard, perm: "dashboard", exact: true }],
   },
   {
-    // The students themselves: who they are, their results and their messages.
+    // The students themselves: who they are, their results, their messages and announcements to them.
     label: "nav.group.studentManagement",
     items: [
       { path: "/students", label: "nav.students", icon: Users, perm: "students" },
       { path: "/results", label: "nav.results", icon: ClipboardCheck, perm: "results" },
       { path: "/messages", label: "nav.messages", icon: Inbox, perm: "messages" },
+      { path: "/announcements", label: "nav.announcements", icon: Megaphone, perm: "announcements" },
     ],
   },
   {
@@ -54,12 +55,11 @@ const NAV: Group[] = [
     ],
   },
   {
-    // What is taught: classes / exams with their subjects, notes and how complete each course is.
+    // What is taught: classes / exams with their subjects and how complete each course is.
     label: "nav.group.courses",
     items: [
       { path: "/courses", label: "nav.allCourses", icon: GraduationCap, perm: "courses" },
       { path: "/catalog", label: "nav.catalog", icon: FolderTree, perm: "catalog" },
-      { path: "/notes", label: "nav.notes", icon: BookOpenText, perm: "notes" },
       { path: "/content", label: "nav.content", icon: HeartPulse, perm: "content_health" },
     ],
   },
@@ -100,6 +100,7 @@ const NAV: Group[] = [
       { path: "/adaptive", label: "nav.adaptive", icon: Activity, perm: "adaptive" },
       { path: "/badges", label: "nav.badges", icon: Award, perm: "badges" },
       { path: "/question-types", label: "nav.questionTypes", icon: ListChecks, perm: "question_types" },
+      { path: "/emails", label: "nav.emails", icon: Mail, perm: "emails" },
       { path: "/team", label: "nav.team", icon: UserCog, perm: "team" },
     ],
   },

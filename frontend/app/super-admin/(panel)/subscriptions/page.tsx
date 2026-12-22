@@ -164,7 +164,7 @@ export default function SubscriptionsPage() {
     const ask = {
       approve: {
         title: `Approve ${s.student.name}'s ${s.planName} plan?`,
-        message: `Confirm you have received ${inr(s.amount)}. The ${s.planName} package (${s.testCount ? `${s.testCount} tests` : "unlimited tests"} + notes) unlocks.`,
+        message: `Confirm you have received ${inr(s.amount)}. The ${s.planName} package (${s.testCount ? `${s.testCount} tests` : "unlimited tests"}) unlocks.`,
         confirmLabel: "Approve",
         tone: "primary" as const,
       },
@@ -705,7 +705,6 @@ function PlanForm({
     testCount: initial ? initial.testCount : 100,
     features: initial?.features ?? [
       "Adaptive analysis (50–60 min)",
-      "Chapter-wise notes",
       "Detailed solutions & result analysis",
       "Overall percentage & topic mastery",
     ],
@@ -732,7 +731,6 @@ function PlanForm({
 
   const defaultPresets = presets.length > 0 ? presets : [
     "Adaptive analysis (50–60 min)",
-    "Chapter-wise notes",
     "Detailed solutions & result analysis",
     "Overall percentage & topic mastery",
     "Topic tests for every topic",
@@ -819,7 +817,7 @@ function PlanForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Display Name" placeholder="e.g. NEET UG or Class 10" value={v.name} onChange={(e) => set("name", e.target.value)} data-autofocus />
-        <Field label="Description" placeholder="e.g. Complete NEET UG test package with notes" value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} />
+        <Field label="Description" placeholder="e.g. Complete NEET UG test package" value={v.description ?? ""} onChange={(e) => set("description", e.target.value)} />
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -836,7 +834,7 @@ function PlanForm({
             value={featuresText}
             onChange={(e) => setFeaturesText(e.target.value)}
             rows={4}
-            placeholder={"Adaptive analysis (50–60 min)\nChapter-wise notes\nDetailed solutions & result analysis"}
+            placeholder={"Adaptive analysis (50–60 min)\nDetailed solutions & result analysis"}
             className="w-full rounded-xl border border-navy-200 bg-white px-3 py-2 text-sm text-navy-900 focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100"
           />
         </label>

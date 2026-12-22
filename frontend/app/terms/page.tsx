@@ -55,7 +55,7 @@ export default function TermsPage() {
         },
         {
           title: "Content",
-          body: <p>Questions, solutions, notes and the site itself belong to SkillSphere. You may use them for your own practice only; copying, selling or sharing them is not allowed. Practice and exam-pattern papers are made by us and are not official past papers.</p>,
+          body: <p>Questions, solutions and the site itself belong to SkillSphere. You may use them for your own practice only; copying, selling or sharing them is not allowed. Practice and exam-pattern papers are made by us and are not official past papers.</p>,
         },
         {
           title: "Payments and refunds",

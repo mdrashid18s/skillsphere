@@ -368,3 +368,48 @@ html[data-section] .section-pair {
 .q-editor .ProseMirror [data-resize-container]:hover [data-resize-handle], .q-editor .ProseMirror .ProseMirror-selectednode [data-resize-handle], .q-editor .ProseMirror [data-resize-state="true"] [data-resize-handle] { opacity: 1; }
 .q-editor .ProseMirror [data-type="math"].ProseMirror-selectednode { border-radius: 4px; background: rgba(59, 99, 246, 0.12); }
 .q-editor .ProseMirror [data-type="math"] { cursor: pointer; }
+
+/* ------------------------------------------------------------------ email editor (admin)
+ * The text areas of an email. Same sizes as RichTextHtml.php in the backend, so writing looks like the
+ * email; the variables come from EmailPage.tsx. Sizes are fixed: A−/A+ must not change what is sent. */
+.email-doc .ProseMirror { outline: none; min-height: 1.65em; font-size: var(--e-size); line-height: 1.65; color: var(--e-ink); text-align: var(--e-align); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; }
+.email-doc .ProseMirror:hover { outline: 1px solid rgba(122, 138, 224, 0.5); outline-offset: 6px; }
+.email-doc .ProseMirror:focus { outline: 1.5px solid #7A8AE0; outline-offset: 6px; }
+.email-doc p { margin: 0 0 var(--e-gap); }
+.email-title .ProseMirror { line-height: 1.2; }
+.email-doc :is(h1, h2, h3) { margin: 0 0 var(--e-gap); line-height: 1.3; font-weight: 700; color: var(--e-strong); }
+.email-doc h1 { font-size: 26px; }
+.email-doc h2 { font-size: 21px; }
+.email-doc h3 { font-size: 18px; }
+.email-doc strong { font-weight: 700; }
+.email-title strong { font-weight: 900; }
+.email-doc a { color: var(--e-link); text-decoration: underline; cursor: text; }
+.email-doc :is(ul, ol) { margin: 0 0 var(--e-gap); padding: 0 0 0 24px; text-align: left; }
+.email-doc ul { list-style: disc; }
+.email-doc ol { list-style: decimal; }
+.email-doc li { padding-left: 4px; }
+.email-doc li p { margin-bottom: 6px; }
+.email-doc hr { margin: 8px 0 24px; border: 0; border-top: 1px solid var(--e-line); }
+.email-doc table { width: 100%; margin: 0 0 var(--e-gap); border-collapse: collapse; table-layout: fixed; }
+.email-doc :is(th, td) { position: relative; padding: 8px 12px; border: 1px solid var(--e-line); vertical-align: top; text-align: left; font-weight: 400; }
+.email-doc th { background: var(--e-box); font-weight: 700; color: var(--e-strong); }
+.email-doc :is(th, td) p { margin: 0; }
+.email-doc .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgba(84, 104, 212, 0.18); pointer-events: none; }
+.email-field { padding: 1px 5px; border-radius: 6px; background: rgba(84, 104, 212, 0.16); box-shadow: inset 0 0 0 1px rgba(84, 104, 212, 0.35); white-space: nowrap; }
+.email-field.ProseMirror-selectednode { box-shadow: 0 0 0 2px #5468D4; }
+.email-image { margin: 0 0 var(--e-gap); line-height: 0; }
+.email-image-frame { position: relative; display: inline-block; max-width: 100%; }
+.email-image-frame img { width: 100%; height: auto; border-radius: 10px; }
+.email-image-corner { position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: #3E55C8; box-shadow: 0 1px 4px rgba(16, 24, 40, 0.4); cursor: nwse-resize; touch-action: none; opacity: 0; }
+.email-image:hover .email-image-corner, .ProseMirror-selectednode .email-image-corner { opacity: 1; }
+.email-image.ProseMirror-selectednode img { outline: 2px solid #5468D4; outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ announcement text
+ * The same look as the email texts above (.email-doc), with the variables of AnnouncementText.tsx:
+ * .rich-view is what readers see, .rich-box the editor in the admin panel. */
+.rich-view { font-size: var(--e-size); line-height: 1.65; color: var(--e-ink); overflow-wrap: anywhere; }
+.rich-view h4 { margin: 0 0 var(--e-gap); line-height: 1.3; font-weight: 700; color: var(--e-strong); }
+.rich-view a { cursor: pointer; }
+.rich-view > :last-child, .rich-box .ProseMirror > :last-child { margin-bottom: 0; }
+.rich-box .email-doc .ProseMirror { min-height: 240px; padding: 14px 16px; border-radius: 0; }
+.rich-box .email-doc .ProseMirror:hover, .rich-box .email-doc .ProseMirror:focus { outline: none; }

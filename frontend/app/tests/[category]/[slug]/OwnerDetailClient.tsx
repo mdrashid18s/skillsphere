@@ -679,7 +679,7 @@ export default function OwnerDetailClient({
                         <Crown className="h-4 w-4" /> {hasActivePlan ? "Your Active Plan" : "Complete Test Package"}
                       </p>
                       <h2 className="mt-3 font-display text-[28px] font-bold">
-                        {d.owner.shortName} package: {d.plan.testCount ? `${d.plan.testCount} tests` : "unlimited tests"} + notes
+                        {d.owner.shortName} package: {d.plan.testCount ? `${d.plan.testCount} tests` : "unlimited tests"}
                       </h2>
                       <ul className="mt-4 grid gap-2 text-sm text-navy-200 sm:grid-cols-2">
                         {[d.plan.testCount ? `${d.plan.testCount} tests on every subject and topic` : "Unlimited tests on every topic", ...d.plan.features, d.plan.durationDays ? `Valid for ${d.plan.durationDays} days` : "No expiry: use the tests at your own pace"].map((f) => (
@@ -691,7 +691,7 @@ export default function OwnerDetailClient({
                     </div>
                     <div className="rounded-2xl bg-white/[0.06] p-6 text-center ring-1 ring-inset ring-white/10">
                       <p className="font-display text-[40px] font-extrabold leading-none">{inr(d.plan.price)}</p>
-                      <p className="mt-1 text-sm text-navy-300">{d.plan.testCount ? `${d.plan.testCount} tests + notes` : "unlimited tests + notes"}</p>
+                      <p className="mt-1 text-sm text-navy-300">{d.plan.testCount ? `${d.plan.testCount} tests` : "unlimited tests"}</p>
                       {hasActivePlan ? (
                         <ButtonLink href="/dashboard" variant="accent" className="mt-5 w-full" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
                           Active · Open Dashboard

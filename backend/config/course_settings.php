@@ -42,7 +42,7 @@ return [
     'entrance_plans' => [
         'neet' => [
             'name' => 'NEET',
-            'description' => 'Complete NEET UG test package with practice tests, notes & all subjects',
+            'description' => 'Complete NEET UG test package with practice tests for all subjects',
             'price' => 1499,
             'test_count' => 120,
             'duration_days' => null, // null = lasts until all tests are consumed
@@ -55,7 +55,7 @@ return [
         ],
         'jee-main' => [
             'name' => 'JEE Main',
-            'description' => 'JEE Main test series with practice tests, PCM notes & chapter tests',
+            'description' => 'JEE Main test series with practice tests & chapter tests',
             'price' => 1499,
             'test_count' => 120,
             'duration_days' => null,
@@ -82,7 +82,7 @@ return [
 
         'bitsat' => [
             'name' => 'BITSAT',
-            'description' => 'BITSAT speed & accuracy test package with practice tests and notes',
+            'description' => 'BITSAT speed & accuracy test package with practice tests',
             'price' => 999,
             'test_count' => 100,
             'duration_days' => null,
@@ -211,7 +211,6 @@ return [
      */
     'feature_presets' => [
         'Adaptive analysis (50–60 min)',
-        'Chapter-wise notes',
         'Detailed solutions & result analysis',
         'Overall percentage & topic mastery',
         'Topic tests for every topic',

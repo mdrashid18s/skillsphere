@@ -61,79 +61,6 @@ export const paymentService = {
   receipt: (id: string): Promise<Receipt> => http.get(`/subscription/receipts/${encodeURIComponent(id)}`),
 };
 
-/* ------------------------------------------------------------------ notes */
-
-export interface NoteOwner {
-  category: "class" | "entrance";
-  id: string;
-  name: string;
-  level?: number | null;
-  total: number;
-  free: number;
-  unlocked: boolean;
-}
-
-export interface NoteItem {
-  id: string;
-  title: string;
-  category: "class" | "entrance";
-  classId?: string;
-  examId?: string;
-  ownerName?: string;
-  subjectId?: string;
-  subjectName?: string;
-  topicId?: string;
-  topicName?: string;
-  excerpt?: string;
-  body?: string;
-  hasFile: boolean;
-  fileName?: string;
-  fileSize?: number;
-  isFree: boolean;
-  isActive: boolean;
-  displayOrder: number;
-  locked: boolean;
-  updatedAt?: string;
-}
-
-export interface NotesPage {
-  owners: NoteOwner[];
-  selected: NoteOwner | null;
-  notes: NoteItem[];
-}
-
-/** Opens a protected PDF (the token can't go in a link, so the file is fetched and shown from memory). */
-async function openPdf(path: string, fileName = "notes.pdf"): Promise<void> {
-  const win = window.open("", "_blank");
-  const res = await fetch(API_BASE_URL + path, { headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}`, Accept: "application/pdf" } });
-  if (!res.ok) {
-    win?.close();
-    let message = "Couldn't open the file.";
-    try {
-      message = (await res.json()).message ?? message;
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(res.status, { message, code: "file_failed" });
-  }
-  const url = URL.createObjectURL(await res.blob());
-  if (win) win.location.href = url;
-  else {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.click();
-  }
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-export const notesService = {
-  list: (owner?: { category: string; id: string }): Promise<NotesPage> =>
-    DEMO_MODE ? Promise.resolve({ owners: [], selected: null, notes: [] }) : http.get("/notes", { query: owner ? { category: owner.category, ownerId: owner.id } : undefined }),
-  get: (id: string): Promise<NoteItem> => http.get(`/notes/${id}`),
-  openFile: (n: Pick<NoteItem, "id" | "fileName">) => openPdf(`/notes/${n.id}/file`, n.fileName),
-};
-
 /* ------------------------------------------------------------------ PYQ: one paper per subject per year */
 
 /** A subject's yearly PYQ papers. A paper is as long as the exam's paper for that subject. */
@@ -207,46 +134,6 @@ export const pyqService = {
     DEMO_MODE
       ? Promise.resolve({ owners: [], selected: null, selectedSubjectId: null, selectedYear: null, testMeta: null, questions: [] })
       : http.get("/pyqs", { query: params }),
-};
-
-export interface NoteInput {
-  category: "class" | "entrance";
-  classId?: string | null;
-  examId?: string | null;
-  subjectId?: string | null;
-  topicId?: string | null;
-  title: string;
-  body?: string;
-  file?: File | null;
-  removeFile?: boolean;
-  isFree: boolean;
-  isActive: boolean;
-  displayOrder?: number;
-}
-
-const toForm = (n: NoteInput) => {
-  const f = new FormData();
-  f.set("category", n.category);
-  if (n.classId) f.set("classId", n.classId);
-  if (n.examId) f.set("examId", n.examId);
-  if (n.subjectId) f.set("subjectId", n.subjectId);
-  if (n.topicId) f.set("topicId", n.topicId);
-  f.set("title", n.title);
-  f.set("body", n.body ?? "");
-  if (n.file) f.set("file", n.file);
-  if (n.removeFile) f.set("removeFile", "1");
-  f.set("isFree", n.isFree ? "1" : "0");
-  f.set("isActive", n.isActive ? "1" : "0");
-  f.set("displayOrder", String(n.displayOrder ?? 0));
-  return f;
-};
-
-export const adminNotesService = {
-  list: (q?: { category?: string; ownerId?: string; q?: string }): Promise<NoteItem[]> => http.get("/admin/notes", { query: q }),
-  save: (input: NoteInput, id?: string): Promise<NoteItem> => http.post(id ? `/admin/notes/${id}` : "/admin/notes", toForm(input), { timeout: 120_000 }),
-  setStatus: (id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> => http.put(`/admin/notes/${id}/status`, { isActive }),
-  remove: (id: string): Promise<void> => http.delete(`/admin/notes/${id}`),
-  openFile: (n: Pick<NoteItem, "id" | "fileName">) => openPdf(`/notes/${n.id}/file`, n.fileName),
 };
 
 /* ------------------------------------------------------------------ practice */
